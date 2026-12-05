@@ -15,6 +15,10 @@ the tools itself. They help if you want to point it at one.
 - "Why did my health drop?" (`check_settlement`, `live_population`)
 - "How much is pollution costing me in health?" (`check_settlement`)
 - "Is my maintenance keeping up?" (`live_maintenance`)
+- "Is my base getting worse? Since when?" (`live_history`)
+- "When did my health start falling, and what changed then?" (`live_history`, `check_settlement`)
+- "Show my power made against used over the last 12 months." (`live_history`)
+- "Has my maintenance ever kept up since I built the second depot?" (`live_history`)
 
 ## Food and farms
 
@@ -43,6 +47,7 @@ the tools itself. They help if you want to point it at one.
 - "Is my power keeping up, including short dips?" (`live_power`)
 - "Why are my oil boilers idle?" (`live_power`, `live_flow`)
 - "Which shafts have turbines but no generators?" (`live_power`)
+- "Watch my power for 5 minutes and tell me the worst dip." (`live_power` over 300 seconds)
 
 ## Supply and demand
 
@@ -62,6 +67,9 @@ the tools itself. They help if you want to point it at one.
 - "What should I research next?" (`live_research`)
 - "What makes electronics, and which recipe is cheapest?" (`get_product`, `get_recipe`)
 - "What does a rotary kiln cost to build and run?" (`get_building`)
+- "Plan a plastic line for later, with recipes I haven't researched yet." (`plan_production` with `anyRecipe`)
+- "Plan steel, but use the arc furnace instead of the blast furnace." (`plan_production` with `choices`)
+- "Find everything with sulfur in it." (`search`)
 
 ## Ships, world map and terrain
 
@@ -77,6 +85,11 @@ the tools itself. They help if you want to point it at one.
 - "Which belts in this area are the longest or zigzag the most?" (`live_layout`)
 - "Are any assemblies far from the storages that feed them?" (`live_layout`, `live_flow`)
 - "Where is there open ground next to the steel plant for three rows of assemblies?" (`live_layout`)
+
+## When something seems off
+
+- "Can you see my game?" (`live_status`: whether the game and its web server answer)
+- "I added a mod. Read the game data again." (`reload_data`)
 
 ## Broader questions
 
