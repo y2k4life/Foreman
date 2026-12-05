@@ -17,15 +17,20 @@ stockpile and power plant, and tells you what runs out next, why, and what to bu
 
 `docs/images/foreman.jpg` (1536 × 864, 16:9).
 
-## Screenshots (gallery)
+## Screenshots
 
-16:9, from the dashboard, no Windows user name, folders or save names visible:
+The Hub has no separate gallery: images go into the description, uploaded with the description editor (each with
+its own width and alignment). Published 2026-12-04 at https://coigame.com/Mod/1322 with, from `docs/images/`:
 
-1. Overview: vital signs and the trend cards.
-2. Products: running out, with countdowns.
-3. Machines: starved and backed up, worst first.
-4. Vitals history: maintenance made against used.
-5. Power: the short dips the game's statistics hide.
+- `vitals-history.png` under the hook
+- `overview.png` and `map.png` after Get started
+
+Others available: `products.png` (countdowns, fits "What runs out next?"), `machines.png`.
+
+## Tags
+
+Fit: Quality of Life, Ships, Storage, Settlement, Food, Research, World map. Not: Trains (nothing about trains),
+Balance (reads as a mod that changes game balance; Foreman is read-only).
 
 ## Description
 
