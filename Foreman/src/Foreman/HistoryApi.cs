@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Foreman.Domain.History;
+using Mafi;
+using Mafi.Collections;
+using Mafi.Collections.ImmutableCollections;
+using Mafi.Core.Buildings.Settlements;
+using Mafi.Core.Factory.ElectricPower;
+using Mafi.Core.Maintenance;
+using Mafi.Core.Population;
+using Mafi.Core.Simulation;
+using Mafi.Core.Stats;
+using Mafi.Core.WebApi;
+
+namespace Foreman;
+
+/// <summary>
+/// Read-only route for the death-spiral numbers over time, read from the statistics the game itself records (and
+/// keeps in the save): electricity, maintenance per tier, Unity, health, people and how well each need was met.
+/// Nothing is sampled here, so the history goes back to the start of the save.
+/// </summary>
+internal sealed class HistoryApi
+{
+    private const int MaxDays = 120;
+    private const int MaxMonths = 120;
+    private const int MaxYears = 100;
+
+    private readonly Option<ICalendar> _calendar;
+    private readonly Option<ElectricityManager> _electricity;
+    private readonly Option<MaintenanceManager> _maintenance;
+    private readonly Option<UpointsManager> _unity;
+    private readonly Option<PopsHealthManager> _health;
+    private readonly Option<SettlementsManager> _settlements;
+    private readonly Option<WorkersManager> _workers;
+
+    public HistoryApi(Option<ICalendar> calendar, Option<ElectricityManager> electricity, Option<MaintenanceManager> maintenance,
+        Option<UpointsManager> unity, Option<PopsHealthManager> health, Option<SettlementsManager> settlements, Option<WorkersManager> workers)
+    {
+        _calendar = calendar;
+        _electricity = electricity;
+        _maintenance = maintenance;
+        _unity = unity;
+        _health = health;
+        _settlements = settlements;
+        _workers = workers;
+    }
+
+    [WebRoute("/api/v1/mod/foreman/history", WebRouteStage.Sim, "GET",
+        "Foreman: the death-spiral numbers over time, from the statistics the game records: electricity generated, used " +
+        "and capacity; maintenance produced, used, stock and capacity per tier; Unity generated and spent; health " +
+        "generated and lost; population, housing, workers needed, born and lost; and how well each need was met (%). " +
+        "'range' = days (up to 120), months (default, up to 120) or years (up to 100); 'count' limits the values per " +
+        "series. Each series is oldest first and ends with the last full period.")]
+    private WebRouteResponse History(WebRouteRequest request)
+    {
+        if (!request.TryCheckParameters(ImmutableArray.Create("range", "count"), out WebRouteResponse error))
+        {
+            return error;
+        }
+
+        string range = request.TryGetQuery("range", out string r) ? r : "months";
+        int max = range switch
+        {
+            "days" => MaxDays,
+            "months" => MaxMonths,
+            "years" => MaxYears,
+            _ => 0,
+        };
+        if (max == 0)
+        {
+            return WebRouteResponse.Json("{\"error\":\"range must be days, months or years\"}");
+        }
+
+        int count = request.TryGetQuery("count", out string c) && int.TryParse(c, out int n) ? Math.Max(1, Math.Min(max, n)) : max;
+        return JsonDefaults.Response(Build(range, count));
+    }
+
+    internal HistoryResponse Build(string range, int count)
+    {
+        var response = new HistoryResponse { Range = range };
+        if (_calendar.HasValue)
+        {
+            var now = _calendar.Value.CurrentDate;
+            response.Now = new GameDay { Year = now.Year, Month = now.Month, Day = now.Day };
+        }
+
+        var reader = new SeriesReader(range, count, response.Series);
+        if (_electricity.HasValue)
+        {
+            ElectricityManager e = _electricity.Value;
+            reader.Add("power", "", "generated", "Generated", "kW", e.ProductionStats, v => v.Value);
+            reader.Add("power", "", "consumed", "Used", "kW", e.ConsumptionStats, v => v.Value);
+            reader.Add("power", "", "capacity", "Capacity", "kW", e.GenerationCapacityStats, v => v.Value);
+        }
+
+        if (_maintenance.HasValue)
+        {
+            foreach (IMaintenanceBufferReadonly b in _maintenance.Value.MaintenanceBuffers.Where(b => b.ShouldShowInUi))
+            {
+                string id = b.Product.Id.Value;
+                string name = b.Product.Strings.Name.TranslatedString;
+                reader.Add("maintenance", id, "produced", $"{name} produced", "per month", b.ProducedTotalStats, v => v.Value);
+                reader.Add("maintenance", id, "consumed", $"{name} used", "per month", b.ConsumedTotalStats, v => v.Value);
+                reader.Add("maintenance", id, "stock", $"{name} stock", "units", b.MonthlyQuantityStats, v => v.Value);
+                reader.Add("maintenance", id, "capacity", $"{name} capacity", "units", b.MonthlyCapacityStats, v => v.Value);
+            }
+        }
+
+        if (_unity.HasValue)
+        {
+            UpointsStats u = _unity.Value.Stats;
+            reader.Add("unity", "", "generated", "Generated", "per month", u.GeneratedTotalStats, v => v.ToDouble());
+            reader.Add("unity", "", "consumed", "Spent", "per month", u.ConsumedTotalStats, v => v.ToDouble());
+        }
+
+        if (_health.HasValue)
+        {
+            PopsHealthManager h = _health.Value;
+            reader.Add("health", "", "generated", "Gained", "% per month", h.HealthStats.GeneratedTotalStats, v => v);
+            reader.Add("health", "", "consumed", "Lost", "% per month", h.HealthStats.ConsumedTotalStats, v => v);
+            reader.Add("people", "", "born", "Born", "per month", h.BornTotal, v => v.ToDouble());
+            reader.Add("people", "", "lost", "Died or left", "per month", h.LostTotal, v => v.ToDouble());
+        }
+
+        if (_settlements.HasValue)
+        {
+            SettlementsManager s = _settlements.Value;
+            reader.Add("people", "", "population", "Population", "people", s.TotalPopulationStats, v => v);
+            reader.Add("people", "", "housing", "Housing", "people", s.TotalHousingStats, v => v);
+            AddNeeds(reader, s);
+        }
+
+        if (_workers.HasValue)
+        {
+            reader.Add("people", "", "workersNeeded", "Workers needed", "people", _workers.Value.TotalWorkersNeededStats, v => v);
+        }
+
+        return response;
+    }
+
+    /// <summary>
+    /// Each need's % met, over all settlements weighted by their population now (the game records it per settlement).
+    /// </summary>
+    private static void AddNeeds(SeriesReader reader, SettlementsManager manager)
+    {
+        var byNeed = new Dictionary<string, List<(PopNeed Need, int Population)>>();
+        foreach (Settlement settlement in manager.Settlements)
+        {
+            foreach (PopNeed need in settlement.AllNeeds.AsEnumerable().Where(n => n.ShouldBeShown || n.IsFoodNeed))
+            {
+                string id = need.Proto.Id.Value;
+                if (!byNeed.TryGetValue(id, out var list))
+                {
+                    byNeed[id] = list = new List<(PopNeed, int)>();
+                }
+
+                list.Add((need, settlement.Population));
+            }
+        }
+
+        foreach (var pair in byNeed.OrderBy(p => p.Key, StringComparer.Ordinal))
+        {
+            var series = pair.Value.Select(x => (Values: reader.Read(x.Need.CoverageStats, v => v.ToDouble() * 100), Weight: Math.Max(1, x.Population))).ToList();
+            int length = series.Max(x => x.Values.Count);
+            var combined = new List<double>(length);
+            for (int i = 0; i < length; i++)
+            {
+                // Series end at the same period: align them at the end.
+                double sum = 0;
+                double weight = 0;
+                foreach (var (values, w) in series)
+                {
+                    int index = i - (length - values.Count);
+                    if (index >= 0)
+                    {
+                        sum += values[index] * w;
+                        weight += w;
+                    }
+                }
+
+                combined.Add(Round(weight > 0 ? sum / weight : 0));
+            }
+
+            PopNeed first = pair.Value[0].Need;
+            reader.AddValues("needs", pair.Key, "met", $"{first.Proto.Strings.Name.TranslatedString} met", "%", combined);
+        }
+    }
+
+    private static double Round(double v) => Math.Round(v, 1);
+
+    /// <summary>Reads the game's series for one range, oldest first, and adds them to the answer.</summary>
+    private sealed class SeriesReader
+    {
+        private readonly string _range;
+        private readonly int _count;
+        private readonly List<HistorySeries> _series;
+
+        public SeriesReader(string range, int count, List<HistorySeries> series)
+        {
+            _range = range;
+            _count = count;
+            _series = series;
+        }
+
+        public void Add<T>(string group, string subject, string key, string name, string unit, ItemStats<T> stats, Func<T, double> value)
+        {
+            AddValues(group, subject, key, name, unit, Read(stats, value));
+        }
+
+        public void AddValues(string group, string subject, string key, string name, string unit, List<double> values)
+        {
+            _series.Add(new HistorySeries
+            {
+                Id = subject.Length > 0 ? $"{group}.{subject}.{key}" : $"{group}.{key}",
+                Group = group,
+                Subject = subject,
+                Name = name,
+                Unit = unit,
+                Values = values,
+            });
+        }
+
+        public List<double> Read<T>(ItemStats<T> stats, Func<T, double> value)
+        {
+            var raw = new Lyst<T>();
+            switch (_range)
+            {
+                case "days":
+                    stats.GetLastNDays(_count, raw);
+                    break;
+                case "years":
+                    stats.GetLastNYears(_count, raw);
+                    break;
+                default:
+                    stats.GetLastNMonths(_count, raw);
+                    break;
+            }
+
+            // The game lists newest first.
+            var values = new List<double>(raw.Count);
+            for (int i = raw.Count - 1; i >= 0; i--)
+            {
+                values.Add(Round(value(raw[i])));
+            }
+
+            return values;
+        }
+    }
+}

@@ -1,0 +1,8 @@
+# Store text files with LF in the repository; each checkout uses its platform's line endings.
+* text=auto
+
+# Binary files
+*.jpg binary
+*.png binary
+*.ico binary
+*.woff2 binary

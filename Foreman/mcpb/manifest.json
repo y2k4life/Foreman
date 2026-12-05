@@ -1,0 +1,44 @@
+{
+  "$schema": "https://raw.githubusercontent.com/anthropics/mcpb/main/schemas/mcpb-manifest-latest.schema.json",
+  "manifest_version": "0.3",
+  "name": "foreman",
+  "display_name": "Foreman for Captain of Industry",
+  "version": "1.0.0",
+  "description": "Ask about your Captain of Industry factory in plain English: what runs out next, why machines sit idle, and how many buildings fix it.",
+  "long_description": "Foreman reads your running Captain of Industry game through the Foreman mod and answers questions about it: the vital signs that start a death spiral, what is running out and when, starved and backed-up machines, power dips, food, workers, research, ships, and production plans that use your save's research and difficulty.\n\nNeeds the Foreman mod in the game and the game's web server on (console: web_api_start 3073 true, once). Read-only: it changes nothing in the game and connects only to the game on this computer.",
+  "author": {
+    "name": "Guy",
+    "url": "https://github.com/y2k4life"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/y2k4life/foreman"
+  },
+  "homepage": "https://github.com/y2k4life/foreman",
+  "license": "MIT",
+  "keywords": ["captain of industry", "game", "factory", "mod"],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/Foreman.Advisor.exe",
+    "mcp_config": {
+      "command": "${__dirname}/server/Foreman.Advisor.exe",
+      "args": [],
+      "env": {
+        "COI_WEB_API_PORT": "${user_config.game_port}"
+      }
+    }
+  },
+  "user_config": {
+    "game_port": {
+      "type": "number",
+      "title": "Game web API port",
+      "description": "The port given to web_api_start in the game. Leave 3073 unless you changed it.",
+      "default": 3073,
+      "required": false
+    }
+  },
+  "compatibility": {
+    "platforms": ["win32"]
+  },
+  "tools": []
+}

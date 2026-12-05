@@ -1,0 +1,24 @@
+using System.Collections.Generic;
+
+namespace Foreman.Domain.Buildings;
+
+public sealed class MachineInfo
+{
+    public int Id { get; set; }
+
+    public string Building { get; set; } = "";
+
+    public string Name { get; set; } = "";
+
+    public List<string> Recipes { get; set; } = new List<string>();
+
+    public bool Constructed { get; set; }
+
+    public bool Paused { get; set; }
+
+    public string State { get; set; } = "";
+
+    public Productivity? LastMonth { get; set; }
+
+    public Productivity? LastYear { get; set; }
+}

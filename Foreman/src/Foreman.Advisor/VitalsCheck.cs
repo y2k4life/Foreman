@@ -1,0 +1,117 @@
+using System.Text;
+using Foreman.Domain.Population;
+using Foreman.Domain.Unity;
+using Foreman.Domain.Vitals;
+using static Foreman.Advisor.Planner;
+
+namespace Foreman.Advisor;
+
+/// <summary>
+/// Formats the Foreman vitals route (<c>/api/v1/mod/foreman/vitals</c>): the things that start a death spiral, each with
+/// a fixed verdict computed in the mod (<c>VitalsReport.cs</c>), so the MCP tools and the dashboard show the same rows
+/// from one set of rules. <see cref="Table"/> heads check_base and check_settlement; <see cref="FoodDetail"/> and
+/// <see cref="HealthDetail"/> are check_settlement's detail.
+/// </summary>
+internal sealed class VitalsCheck
+{
+    private static readonly LiveClient s_client = new LiveClient();
+
+    private readonly VitalsResponse? _vitals;
+    private readonly string? _error;
+
+    private VitalsCheck(VitalsResponse? vitals, string? error)
+    {
+        _vitals = vitals;
+        _error = error;
+    }
+
+    public static async Task<VitalsCheck> LoadAsync()
+    {
+        try
+        {
+            return new VitalsCheck(await s_client.GetAsync<VitalsResponse>("/api/v1/mod/foreman/vitals"), null);
+        }
+        catch (LiveException ex)
+        {
+            return new VitalsCheck(null, "VITALS: the vitals route is not available: rebuild the Foreman mod (it needs " +
+                $"/api/v1/mod/foreman/vitals) and restart the game. ({ex.Message})");
+        }
+    }
+
+    public string Table()
+    {
+        if (_vitals is null)
+        {
+            return _error + "\n";
+        }
+
+        var text = new StringBuilder();
+        text.AppendLine("VITALS (what starts a death spiral; same rows in the same order every run; CRITICAL = act now, " +
+            "WATCH = going the wrong way; times in game months, 1 month = 1 minute):");
+        foreach (VitalsRow row in _vitals.Rows)
+        {
+            text.AppendLine($"  {row.Area,-12} {row.Level.ToString().ToUpperInvariant(),-8} {row.Status}");
+            text.AppendLine($"  {"",-12} {"",-8} -> {row.Why}");
+        }
+
+        text.AppendLine($"  VERDICT: {_vitals.Verdict}");
+        return text.ToString();
+    }
+
+    /// <summary>One line per food: demand against average production, by food group.</summary>
+    public string FoodDetail()
+    {
+        if (_vitals is null || _vitals.Foods.Count == 0)
+        {
+            return "";
+        }
+
+        var text = new StringBuilder();
+        text.AppendLine("FOOD (per game month; average made = the farms' yearly estimate over their rotation for crops, " +
+            "last year's output for the rest; stored = markets + storages):");
+        foreach (IGrouping<string, FoodBalance> group in _vitals.Foods.GroupBy(food => food.Category).OrderBy(group => group.Key))
+        {
+            string benefit = group.Any(food => food.HealthGroup) ? "health +4% when on sale" : "no health benefit";
+            text.AppendLine($"  {group.Key.Replace("FoodCategory_", "")} ({benefit}):");
+            foreach (FoodBalance food in group)
+            {
+                string notOnSale = food.OnSale ? "" : ", NOT ON SALE";
+                text.AppendLine($"    {food.Name}: eaten {Fmt(food.Eaten)}, average made {Fmt(food.Average)}, " +
+                    $"last month {Fmt(food.LastMonthMade)}, stored {Fmt(food.Stored)}{notOnSale} -> {food.Verdict}");
+            }
+        }
+
+        text.AppendLine("  When a food runs out, people eat its share from the other foods (same group first). Running out " +
+            "costs only that group's health bonus on those days; starving needs all food gone.");
+        return text.ToString();
+    }
+
+    /// <summary>Health by cause and Unity by source.</summary>
+    public string HealthDetail()
+    {
+        var text = new StringBuilder();
+        if (_vitals?.Health is { } health)
+        {
+            text.AppendLine($"HEALTH {Fmt(health.LastMonth)}% last month, by cause (pollution shows as a loss):");
+            foreach (HealthCause cause in health.Causes)
+            {
+                text.AppendLine($"  {(cause.Change >= 0 ? "+" : "")}{Fmt(cause.Change)}% {cause.Name}");
+            }
+        }
+
+        if (_vitals?.Unity is { } unity)
+        {
+            string made = Join(unity.Generated.Select(source => $"{source.Name} +{Fmt(source.LastMonth)}"));
+            string spent = Join(unity.Consumed.Select(source => $"{source.Name} -{Fmt(source.LastMonth)}"));
+            text.AppendLine($"UNITY last month: made {made}; spent {spent}");
+        }
+
+        return text.ToString();
+
+        static string Join(IEnumerable<string> parts)
+        {
+            string joined = string.Join(", ", parts);
+            return joined.Length > 0 ? joined : "nothing";
+        }
+    }
+}

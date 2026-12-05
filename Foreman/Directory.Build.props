@@ -1,0 +1,7 @@
+<Project>
+	<!-- Release builds keep no local folder in the DLL or pdb: source paths become /_/ relative to each project. -->
+	<PropertyGroup Condition="'$(Configuration)' == 'Release'">
+		<PathMap>$(MSBuildProjectDirectory)=/_/</PathMap>
+		<Deterministic>true</Deterministic>
+	</PropertyGroup>
+</Project>
