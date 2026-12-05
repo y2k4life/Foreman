@@ -1,0 +1,41 @@
+# Changelog
+
+What changed in each version of Foreman: the mod, its dashboard and the AI advisor. Versions are `0.9.x` while
+Foreman is in preview (early and middle game). Each version is a [release on GitHub](https://github.com/y2k4life/foreman/releases)
+and the same mod zip on the Captain of Industry Mod Hub.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Changed
+
+- Dashboard: the Map page's header says "by status or type", matching its two color modes.
+
+### For developers
+
+- GitHub Actions: every pull request into `develop` or `main` checks the dashboard (lint, types, tests, build, static
+  export) and the advisor (tests). A merge into `main` drafts the release with the advisor exe and the Claude Desktop
+  bundle.
+
+## [0.9.1] - 2026-12-04
+
+First public preview (Beta). Needs Captain of Industry 0.8.8 (Update 4); verified on 0.8.8d.
+
+### Added
+
+- **Dashboard served by the game** at http://localhost:3073/foreman, after `web_api_start 3073 true` in the game
+  console. Nothing else to install. Pages: overview, vital signs and their history, machines (working, starved,
+  backed up), products with countdowns to empty, storages, balancers, power, maintenance, Unity, research, people and
+  food, farms, ships and imports, wells, world, map and terrain.
+- **Vital signs**: ten rows that warn of a death spiral before the game does (power, maintenance, supplies, workers,
+  food, health, Unity, housing, needs, waste), each critical, watch or ok by fixed thresholds.
+- **Read-only JSON routes** under `/api/v1/mod/foreman/` on the game's own web API, for your own tools: buildings,
+  network, ships, maintenance, Unity, alerts, farms, world, wells, layout, population, power (sampled every step),
+  research, terrain, vitals, recipes and history.
+- **AI advisor (optional)**: an MCP server with 33 tools that answers questions about your running game and plans
+  production for your save's research and difficulty. `foreman-advisor.mcpb` for Claude Desktop; `Foreman.Advisor.exe`
+  for Claude Code, VS Code, Cursor, LM Studio and other apps (stdio, or `--http` for a local HTTP server).
+
+[Unreleased]: https://github.com/y2k4life/foreman/compare/v0.9.1...develop
+[0.9.1]: https://github.com/y2k4life/foreman/releases/tag/v0.9.1
