@@ -24,7 +24,7 @@ your browser, next to the game, and, if you use an AI assistant, lets you ask ab
 ## Get started
 
 1. Install the Foreman mod: from the in-game mod browser, or download `Foreman_<version>.zip` from
-   [Releases](https://github.com/y2k4life/foreman/releases/latest) and extract it into
+   [Releases](https://github.com/y2k4life/foreman/releases) and extract it into
    `%APPDATA%\Captain of Industry\Mods`, so you have `Mods\Foreman\manifest.json`.
 2. Load a game with the mod, open the console with the `` ` `` key and type:
    ```
@@ -47,7 +47,7 @@ The game must be running with the mod and the web server on (steps 1 and 2 above
 
 ### Claude Desktop
 
-1. Download `foreman-advisor.mcpb` from [Releases](https://github.com/y2k4life/foreman/releases/latest).
+1. Download `foreman-advisor.mcpb` from [Releases](https://github.com/y2k4life/foreman/releases).
 2. Open it with Claude Desktop to show the install dialog. Or, in Claude Desktop: **Settings** > **Desktop app** >
    **Manage** next to **Extensions** > **Advanced settings** > **Extension Developer** > **Install Extension...**,
    and pick the file.
@@ -55,7 +55,7 @@ The game must be running with the mod and the web server on (steps 1 and 2 above
 
 ### Other apps
 
-Download `Foreman.Advisor.exe` from [Releases](https://github.com/y2k4life/foreman/releases/latest) and put it in a
+Download `Foreman.Advisor.exe` from [Releases](https://github.com/y2k4life/foreman/releases) and put it in a
 folder of your choice. The steps below use `C:\Games\Foreman\Foreman.Advisor.exe`; use your own path. It needs no
 installation and nothing else (.NET is inside).
 
