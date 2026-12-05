@@ -8,6 +8,8 @@ machine, stockpile and power plant, and tells you what runs out next, why, and w
 Foreman is a mod for [Captain of Industry](https://www.captain-of-industry.com/). It adds a live page you open in
 your browser, next to the game, and, if you use an AI assistant, lets you ask about your factory in plain English.
 
+**[Get it on the Captain of Industry Mod Hub](https://coigame.com/Mod/1322)**
+
 > **Early version (0.9).** Foreman grows with the game: it covers the early and middle game today; nuclear power,
 > rockets and space come later. Ideas and bug reports are welcome in [Issues](https://github.com/y2k4life/foreman/issues).
 
@@ -23,7 +25,7 @@ your browser, next to the game, and, if you use an AI assistant, lets you ask ab
 
 ## Get started
 
-1. Install the Foreman mod: from the in-game mod browser, or download `Foreman_<version>.zip` from
+1. Install the Foreman mod: from the [Mod Hub](https://coigame.com/Mod/1322) (or the in-game mod browser), or download `Foreman_<version>.zip` from
    [Releases](https://github.com/y2k4life/foreman/releases) and extract it into
    `%APPDATA%\Captain of Industry\Mods`, so you have `Mods\Foreman\manifest.json`.
 2. Load a game with the mod, open the console with the `` ` `` key and type:
