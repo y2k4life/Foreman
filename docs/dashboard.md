@@ -1,0 +1,116 @@
+# The Foreman dashboard
+
+A live view of your factory in the browser, served by the game itself: nothing to install besides the mod.
+
+## Open it
+
+1. Load a save with Foreman.
+2. Open the console with the `` ` `` key and type `web_api_start 3073 true` (once; the game remembers it).
+3. Go to **http://localhost:3073/foreman** in your browser.
+
+It works on the PC that runs the game only: the game's web server answers only on `localhost`. It reads, never
+changes anything, and refreshes on its own every few seconds. If the game stops answering, the pages say so and pick
+up again when it is back.
+
+![Overview](images/overview.png)
+
+## How it reads your base
+
+- **Last month by default.** Rates are per game month (1 minute at normal speed). Pages with a period picker also show
+  this month, this year, last year or the whole game.
+- **Machine states**, as a share of machine time:
+  - **Starved**: waiting for input 20% of the time or more.
+  - **Backed up**: output full 20% of the time or more.
+  - **Cannot work**: no power, workers or maintenance 10% of the time or more.
+
+  Flares, smoke stacks and waste dumps wait for input by design, so they are never "starved".
+- **Storages**: full at 95%, low under 15%.
+- **Running out**: a product is short only when it falls both last month and over the year. Short in just one of the
+  two is uneven (ship loads, harvests and mining come in batches), and a shortfall the stock covers for 10 hours or
+  more is a slow drift, not a countdown. When a product's storage is full while its makers wait, the problem is
+  delivery (move it), not too few machines.
+
+## The pages
+
+### Overview
+
+What needs attention now: the vital signs, what runs out next with a countdown, machines that are starved or backed
+up, and full or empty storages, with the history of the main numbers.
+
+### Vitals
+
+![Vitals history](images/vitals-history.png)
+
+The ten numbers that start a death spiral, each **Critical**, **Watch** or **OK** by fixed thresholds, so the verdict
+doesn't change between two looks: power, maintenance, supplies (what power, vehicles and maintenance run on), workers,
+food, health, Unity, housing, needs and waste. Below them: each food eaten against what is made, health by cause, Unity
+by source, and charts going back to the start of the save, to see whether something is getting worse and since when.
+
+### Map
+
+![Map](images/map.png)
+
+Your buildings, belts and pipes from above. Color by **status** (working, starved, backed up, paused, not built) or by
+**type**. Search by building id or name (including names you gave in game), zoom with Ctrl + wheel, and click a
+building for its details.
+
+### Terrain
+
+The map as land, sea depth and ore, island by island: what ore each island holds, and the cheapest sea crossing with
+its depth, to plan a causeway.
+
+### Storages
+
+Every storage with its product, fill, and what feeds it and what it feeds. Storages that no belt or pipe reaches show
+as trucks only.
+
+### Machines
+
+![Machines](images/machines.png)
+
+Machine time per building and recipe: working, starved, backed up, cannot work. The total at the top weighs each
+group by its number of running machines.
+
+### Balancers
+
+Each balancer's inputs and outputs with their priorities, to check who gets served first from a shared belt.
+
+### Products
+
+![Products](images/products.png)
+
+Every product: stock, made, used and net, and how long the stock lasts when it falls. The countdown follows the trend
+of the last minutes when there is one, so a dip that is already recovering doesn't raise an alarm.
+
+### Power
+
+Grid capacity, demand and use, and the short drops the game's monthly numbers hide. Each power plant with its shafts,
+turbines, generators, boilers and auto-balance, and a verdict per plant. A plant that burns by-products whenever they
+arrive is judged by whether its turbines keep getting steam, not by its fuel gaps.
+
+### Research
+
+What is being researched, the queue, the labs and their speed, and what is left to unlock.
+
+### People
+
+Population, housing and the homeless, free and missing workers, workers by building, and food stock per settlement.
+
+### Farms
+
+Each farm's crop, time to harvest, water and fertility, and whether the stock lasts until the next harvest.
+
+### Ships
+
+Cargo ships, cargo depots, mines and oil rigs on the world map, and whether imports keep up: deliveries are limited by
+the ships' round trips and by what the mines make, and the island's storage has to last between two deliveries. Also
+what one more ship would change.
+
+### World
+
+The main ship, map locations, enemies (your battle score against theirs) and what repairs cost.
+
+## Your own tools
+
+Every number on these pages comes from read-only JSON routes under `http://localhost:3073/api/v1/mod/foreman/`.
+Anything that can read JSON can use them.
