@@ -7,7 +7,8 @@ import { mockResponse } from "@/lib/coi/mock"
 const GAME_API = process.env.COI_WEB_API ?? "http://127.0.0.1:3073"
 const ALLOWED = ["api/v1/game-info", "api/v1/server-info", "api/v1/products", "api/v1/icons", "api/v1/mod/foreman"]
 
-export async function GET(request: NextRequest, ctx: RouteContext<"/api/coi/[...path]">) {
+// Typed directly, not with the generated RouteContext: `npm run export` leaves this route out, so that type is missing there.
+export async function GET(request: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params
   const route = path.join("/")
   if (!ALLOWED.some((prefix) => route === prefix || route.startsWith(prefix + "/"))) {
