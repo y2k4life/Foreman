@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The mod's links include its Mod Hub page.
 - Dashboard: the Map page's header says "by status or type", matching its two color modes.
 
 ### For developers
