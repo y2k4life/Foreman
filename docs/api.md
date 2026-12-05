@@ -14,10 +14,11 @@ these routes, nothing else.
   building ids such as `Product_IronOre`) stay as the game writes them.
 - **Units:** rates are per game month (1 month = 1 minute at normal speed) unless a field says otherwise; power is in
   kW; percentages are 0-100.
-- **Errors:** an unknown query parameter is rejected with a message naming the allowed ones. A route that needs a
-  loaded game answers `{"error": "..."}` without one.
-- **The game's own routes** (products, stats, icons and the list of every route) are under `/api/v1/`. The game's
-  `/api/v1/routes` lists all routes, Foreman's included, with these descriptions.
+- **Errors:** an unknown query parameter is rejected:
+  `{"error":"invalidParameter","parameter":"bogus","message":"Unknown parameter 'bogus'. Allowed parameters: seconds, series."}`.
+  A route that needs a loaded game answers `{"error": "..."}` without one.
+- **The game's own routes** (products, stats, icons) are under `/api/v1/`. `http://localhost:3073/routes` lists every
+  route, Foreman's included, with these descriptions.
 
 ## Routes
 
@@ -66,22 +67,46 @@ Paths below are relative to `/api/v1/mod/foreman/`.
 | `recipes` | | The data that doesn't change while a game runs: products, buildings (costs, workers, maintenance, power, tier, unlocking research), every recipe in every building (per cycle and per minute), crops and animal farms, settlement needs per 100 people, and the research tree with what each node unlocks. Base rates. `version` changes only when the data does, so a client can keep its copy |
 | `recipes/state` | | What changes during a game: the buildings, recipes and crops unlocked now, and the multipliers in effect (maintenance, farm yield and water, rain, food and settlement consumption, housing, Unity, construction cost, research, solar, mining, fuel), in percent (100 = base), each already combining difficulty, edicts and research. Building costs in `recipes` are already scaled by the game |
 
-## Example
+## Examples
 
-`GET http://localhost:3073/api/v1/mod/foreman/vitals`, shortened. The values are made up to show the shape:
+Real responses from a game in progress, shortened (`...` marks what was cut).
+
+`GET /api/v1/mod/foreman/vitals`:
 
 ```json
 {
   "note": "Rates per game month (1 month = 1 minute). Levels: critical = act now, watch = going the wrong way, ok.",
   "rows": [
-    { "area": "Power", "level": "ok", "status": "...", "why": "..." },
-    { "area": "Maintenance", "level": "watch", "status": "...", "why": "..." }
+    {
+      "area": "POWER",
+      "level": "watch",
+      "status": "demand 3.34 MW (peak 5.46 MW in 60 s), generators up to 32 MW if the boilers give enough steam",
+      "why": "a generator shaft is down to 22.3% charge: the turbines are not keeping up"
+    },
+    {
+      "area": "MAINTENANCE",
+      "level": "ok",
+      "status": "Maintenance I 4052/4200, needs 369.95/month",
+      "why": "Maintenance I near full: the depots wait for room, so made < used is normal"
+    },
+    ...
   ],
-  "verdict": "...",
-  "foods": [
-    { "product": "Product_Potato", "name": "Potato", "eaten": 12.5, "average": 15.0, "stored": 300, "verdict": "..." }
-  ],
-  "thresholds": { "criticalMinutes": 0, "watchMinutes": 0, "healthWatch": 0 }
+  ...
+}
+```
+
+`GET /api/v1/mod/foreman/history?range=years&count=3`:
+
+```json
+{
+  "note": "Each series is oldest first and ends with the last full period before 'now' ...",
+  "range": "years",
+  "now": { "year": 292, "month": 12, "day": 1 },
+  "series": [
+    { "id": "power.generated", "group": "power", "subject": "", "name": "Generated", "unit": "kW", "values": [6201.0, 6472.0, 5501.0] },
+    { "id": "power.consumed", "group": "power", "subject": "", "name": "Used", "unit": "kW", "values": [6209.0, 6475.0, 5511.0] },
+    ...
+  ]
 }
 ```
 
