@@ -8,6 +8,9 @@ machine, stockpile and power plant, and tells you what runs out next, why, and w
 Foreman is a mod for [Captain of Industry](https://www.captain-of-industry.com/). It adds a live page you open in
 your browser, next to the game, and, if you use an AI assistant, lets you ask about your factory in plain English.
 
+> **Early version (0.9).** Foreman grows with the game: it covers the early and middle game today; nuclear power,
+> rockets and space come later. Ideas and bug reports are welcome in [Issues](https://github.com/y2k4life/foreman/issues).
+
 ## What it tells you
 
 - **Is my base healthy?** Ten vital signs (power, maintenance, supplies, workers, food, health, Unity, housing,

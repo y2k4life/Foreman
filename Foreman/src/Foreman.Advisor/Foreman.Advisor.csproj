@@ -5,6 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <Version>0.9.1</Version>
     <!-- dotnet publish -r win-x64: one self-contained exe, no .NET install needed. -->
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>

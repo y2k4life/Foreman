@@ -64,14 +64,16 @@ If you use an AI app on your computer (Claude Desktop, Claude Code, VS Code, Cur
 
 Every number comes from read-only JSON routes under `http://localhost:3073/api/v1/mod/foreman/` (the game's `/routes` lists them), for your own tools and spreadsheets.
 
+**Early version.** Foreman grows with the game: it covers the early and middle game today; nuclear power, rockets and space come later. Ideas and bug reports are welcome on GitHub.
+
 Foreman is a fan-made mod, not affiliated with or endorsed by MaFi Games.
 ```
 
 ## Changelog
 
 ```markdown
-### 1.0.0
-First release: the dashboard served by the game at /foreman, vital signs, countdowns, machine states, history,
+### 0.9.1
+First public preview (Beta): the dashboard served by the game at /foreman, vital signs, countdowns, machine states, history,
 power, farms, ships, wells, research, map and terrain; read-only JSON routes; optional AI advisor on GitHub.
 ```
 

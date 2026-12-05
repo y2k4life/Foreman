@@ -3,7 +3,7 @@
   "manifest_version": "0.3",
   "name": "foreman",
   "display_name": "Foreman for Captain of Industry",
-  "version": "1.0.0",
+  "version": "0.9.1",
   "description": "Ask about your Captain of Industry factory in plain English: what runs out next, why machines sit idle, and how many buildings fix it.",
   "long_description": "Foreman reads your running Captain of Industry game through the Foreman mod and answers questions about it: the vital signs that start a death spiral, what is running out and when, starved and backed-up machines, power dips, food, workers, research, ships, and production plans that use your save's research and difficulty.\n\nNeeds the Foreman mod in the game and the game's web server on (console: web_api_start 3073 true, once). Read-only: it changes nothing in the game and connects only to the game on this computer.",
   "author": {
