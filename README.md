@@ -47,6 +47,9 @@ that support local MCP servers. AI chat in a web browser cannot reach your compu
 
 The game must be running with the mod and the web server on (steps 1 and 2 above).
 
+Not sure what to ask? See [what to ask the advisor](docs/prompts.md): examples for the vital signs, food and farms,
+power, production plans, ships and the map.
+
 ### Claude Desktop
 
 1. Download `foreman-advisor.mcpb` from [Releases](https://github.com/y2k4life/foreman/releases).
