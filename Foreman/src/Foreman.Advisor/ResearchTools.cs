@@ -85,7 +85,7 @@ public static class ResearchTools
             var ready = nodes.Values
                 .Where(node => !IsDone(node) && node.State != "InProgress" && !node.LockedByCondition
                     && node.Parents.All(parent => nodes.TryGetValue(parent, out ResearchNodeInfo? parentNode) && IsDone(parentNode)))
-                .OrderBy(node => node.Cost)
+                .OrderBy(Remaining)
                 .ToList();
             if (ready.Count > 0)
             {

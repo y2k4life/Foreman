@@ -14,6 +14,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Shorter mod description (148 characters), so the Mod Hub and the mod browser show it whole.
 - Dashboard: the Map page's header says "by status or type", matching its two color modes.
 
+### Fixed
+
+- Research: nodes the game no longer offers but keeps for old saves (Storage, Deconstruction efficiency I and II,
+  Heavy oil cracking) are left out, as in the game's research window. They showed as ready to research and counted in
+  the "done of total" figure.
+- Advisor: the "ready to research" list is sorted by the steps still left, as it says, not by the full cost.
+
 ### For developers
 
 - GitHub Actions: every pull request into `develop` or `main` checks the dashboard (lint, types, tests, build, static
