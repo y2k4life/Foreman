@@ -5,7 +5,7 @@ export type NavItem = { title: string; url: string; icon: LucideIcon; descriptio
 export const NAV: NavItem[] = [
   { title: "Overview", url: "/", icon: LayoutDashboardIcon, description: "What needs attention right now" },
   { title: "Vitals", url: "/vitals", icon: HeartPulseIcon, description: "What starts a death spiral, with a fixed verdict per row" },
-  { title: "Map", url: "/map", icon: MapIcon, description: "Buildings and belts on the map, colored by status" },
+  { title: "Map", url: "/map", icon: MapIcon, description: "Buildings and belts on the map, by status or type" },
   { title: "Terrain", url: "/terrain", icon: MountainIcon, description: "Land, sea depth and ore, to plan crossings to other islands" },
   { title: "Storages", url: "/storages", icon: WarehouseIcon, description: "Fill, contents and connections" },
   { title: "Machines", url: "/machines", icon: FactoryIcon, description: "Machine time by building and recipe" },
