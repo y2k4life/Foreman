@@ -1,0 +1,49 @@
+# Checks every pull request into develop or main, and every push to them.
+# The mod itself is not built here: it compiles against the game's DLLs, which are not in the repository. Build and
+# test it locally (see "Every release" in the docs) before merging develop into main.
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dashboard:
+    name: Dashboard
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Foreman.Dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Foreman.Dashboard/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
+      # The static export the mod ships at /foreman.
+      - run: npm run export
+
+  advisor:
+    name: Advisor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test Foreman/test/Foreman.Advisor.Tests -c Release
