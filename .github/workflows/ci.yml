@@ -32,6 +32,8 @@ jobs:
           cache-dependency-path: Foreman.Dashboard/package-lock.json
       - run: npm ci
       - run: npm run lint
+      # Next generates the route and layout types (RouteContext, LayoutProps) into .next; a clean checkout has none.
+      - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run build
