@@ -18,6 +18,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Dashboard: a Water page. It shows the water stock and its flow, the settlement's water need, the groundwater reserves,
   where water comes from and goes, and the waste water the settlement makes, with the health that water pollution costs.
+- Dashboard: a Pollution page. It shows the health lost to air, water, vehicle and ship pollution, air and water
+  pollution per month over the last year, which buildings and recipes make it, and how much less exhaust pollutes
+  through a scrubber than up a smoke stack.
 
 ### For developers
 
