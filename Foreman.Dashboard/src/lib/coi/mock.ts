@@ -2,6 +2,8 @@
 // real early-game base so the dashboard can be developed and reviewed without the game running. The header shows a
 // "Demo data" badge whenever this is active.
 import type {
+  GameData,
+  GameState,
   Balancer,
   Buildings,
   Flow,
@@ -554,6 +556,8 @@ export function mockResponse(route: string, params: URLSearchParams): Response {
     case "api/v1/mod/foreman/research": return json(research())
     case "api/v1/mod/foreman/terrain": return json(terrain())
     case "api/v1/mod/foreman/vitals": return json(vitals())
+    case "api/v1/mod/foreman/recipes": return json(gameData())
+    case "api/v1/mod/foreman/recipes/state": return json(gameState())
     case "api/v1/mod/foreman/history": return json(vitalsHistory(params))
   }
   if (route.startsWith("api/v1/icons/")) return new Response(null, { status: 404 }) // no icons offline
@@ -958,5 +962,54 @@ function vitalsHistory(params: URLSearchParams): History {
     range,
     now: { year: 58, month: 7, day: 12 },
     series,
+  }
+}
+
+/** /api/v1/mod/foreman/recipes: only the foods, crops and the tofu recipe, which the Food page reads. */
+function gameData(): GameData {
+  const food = (product: string, category: string, per100PopsPerMonth: number, unityProvided: number) =>
+    ({ product, category, categoryHasHealthBenefit: category !== "FoodCategory_Treats", per100PopsPerMonth, unityProvided })
+  const crop = (farm: string, name: string, product: string, yieldPerHarvest: number, months: number, waterPerDay: number, fertilityPerDayPct: number) =>
+    ({ farm, crop: `Crop_${name}`, product, yieldPerHarvest, daysToGrow: months * 30, yieldPerMonth: yieldPerHarvest / months, waterPerDay, fertilityPerDayPct })
+  return {
+    version: "mock",
+    recipes: [
+      {
+        key: "FoodProcessor:TofuProduction",
+        recipeId: "TofuProduction",
+        building: "FoodProcessor",
+        inputs: [{ product: "Product_Soybean", quantity: 6 }, { product: "Product_Water", quantity: 4 }],
+        outputs: [{ product: "Product_Tofu", quantity: 8 }, { product: "Product_AnimalFeed", quantity: 3 }],
+      },
+    ],
+    farming: {
+      farmCrops: [
+        crop("FarmT1", "Potato", "Product_Potato", 58, 3, 1.2, 0.35),
+        crop("FarmT1", "Corn", "Product_Corn", 66, 4, 1.33, 0.4),
+        crop("FarmT1", "Vegetables", "Product_Vegetables", 60, 4, 1.07, 0.35),
+        crop("FarmT1", "Soybeans", "Product_Soybean", 22, 4, 1.2, 0.5),
+      ],
+    },
+    settlement: {
+      foods: [
+        food("Product_Potato", "FoodCategory_Carbs", 4.2, 0.15),
+        food("Product_Corn", "FoodCategory_Carbs", 3, 0.15),
+        food("Product_Bread", "FoodCategory_Carbs", 2, 0.3),
+        food("Product_Tofu", "FoodCategory_Protein", 1.8, 0.3),
+        food("Product_Vegetables", "FoodCategory_Vitamins", 4.2, 0.2),
+        food("Product_Snack", "FoodCategory_Treats", 2.6, 0.25),
+      ],
+    },
+  }
+}
+
+/** /api/v1/mod/foreman/recipes/state: an early save with the four field crops and the tofu plant. */
+function gameState(): GameState {
+  return {
+    version: "mock",
+    unlockedBuildings: ["FarmT1", "FoodProcessor"],
+    unlockedRecipes: ["FoodProcessor:TofuProduction"],
+    unlockedCrops: ["Crop_Potato", "Crop_Corn", "Crop_Vegetables", "Crop_Soybeans"],
+    multipliers: { farmYieldPct: 100, foodConsumptionPct: 100 },
   }
 }

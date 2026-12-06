@@ -21,6 +21,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dashboard: a Pollution page. It shows the health lost to air, water, vehicle and ship pollution, air and water
   pollution per month over the last year, which buildings and recipes make it, and how much less exhaust pollutes
   through a scrubber than up a smoke stack.
+- Dashboard: a Food page. It shows eaten against made for carbs, protein, vitamins and treats, how many people one farm
+  feeds with each crop, each food's stock over the last year, each food on the market shelf and in storage, and which
+  food counts as what (eaten per 100 people, Unity).
 
 ### For developers
 

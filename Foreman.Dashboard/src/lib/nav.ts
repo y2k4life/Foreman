@@ -1,4 +1,4 @@
-import { BoxesIcon, CloudFogIcon, DropletIcon, FlaskConicalIcon, HeartPulseIcon, FactoryIcon, GitForkIcon, GlobeIcon, LayoutDashboardIcon, MapIcon, MountainIcon, ShipIcon, SproutIcon, UsersIcon, WarehouseIcon, ZapIcon, type LucideIcon } from "lucide-react"
+import { BoxesIcon, UtensilsIcon, CloudFogIcon, DropletIcon, FlaskConicalIcon, HeartPulseIcon, FactoryIcon, GitForkIcon, GlobeIcon, LayoutDashboardIcon, MapIcon, MountainIcon, ShipIcon, SproutIcon, UsersIcon, WarehouseIcon, ZapIcon, type LucideIcon } from "lucide-react"
 
 export type NavItem = { title: string; url: string; icon: LucideIcon; description: string }
 
@@ -16,6 +16,7 @@ export const NAV: NavItem[] = [
   { title: "Pollution", url: "/pollution", icon: CloudFogIcon, description: "Health lost to pollution, and which buildings make it" },
   { title: "Research", url: "/research", icon: FlaskConicalIcon, description: "Progress, queue, labs and what is left to unlock" },
   { title: "People", url: "/people", icon: UsersIcon, description: "Population, housing, workers and food" },
+  { title: "Food", url: "/food", icon: UtensilsIcon, description: "Carbs, protein, vitamins and treats: eaten vs made, shelf vs storage, best crops" },
   { title: "Farms", url: "/farms", icon: SproutIcon, description: "Crops, harvests, water and fertility" },
   { title: "Ships", url: "/ships", icon: ShipIcon, description: "Cargo ships, oil rigs and whether imports keep up" },
   { title: "World", url: "/world", icon: GlobeIcon, description: "Main ship, locations, enemies and repairs" },
