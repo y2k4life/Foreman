@@ -50,6 +50,8 @@ const PRODUCTS: [id: string, name: string, kind: string, stored: number, capacit
   ["Product_CrudeOil", "Crude oil", "Fluid", 772, 1200, 0, 60],
   ["Product_Water", "Water", "Fluid", 1314, 800, 344, 155],
   ["Product_WasteWater", "Waste water", "Fluid", 4, 200, 22, 22],
+  ["Product_Virtual_PollutedAir", "Air pollution", "Virtual", 0, 0, 96, 0],
+  ["Product_Virtual_PollutedWater", "Water pollution", "Virtual", 0, 0, 22, 0],
   ["Product_Sulfur", "Sulfur", "Loose", 2, 200, 6, 6],
   ["Product_Acid", "Acid", "Fluid", 200, 200, 6, 0],
   ["Product_SourWater", "Sour water", "Fluid", 3, 200, 12, 24],
@@ -140,6 +142,8 @@ const SOURCES: Record<string, { produced: [string, number, string?][]; consumed:
   Product_Sulfur: { produced: [["Sour water stripper", 6, "SourWaterStripping"]], consumed: [["Rubber maker", 3, "RubberProductionDiesel"], ["Mixer", 3, "SulfurNeutralization"]] },
   Product_Water: { produced: [["Groundwater pump", 330], ["Sour water stripper", 14, "SourWaterStripping"]], consumed: [["Irrigated Farm", 101], ["Boiler (gas)", 24], ["Water facility", 22], ["Cooled caster", 8]] },
   Product_WasteWater: { produced: [["Water facility", 22]], consumed: [["Liquid dump", 22, "OceanWasteWaterPumping"]] },
+  Product_Virtual_PollutedAir: { produced: [["Smoke stack (large)", 60, "SmokeStackExhaust"], ["Smoke stack", 21, "SmokeStackCarbonDioxide"], ["Exhaust scrubber", 15, "ExhaustFiltering"]], consumed: [] },
+  Product_Virtual_PollutedWater: { produced: [["Liquid dump", 22, "OceanWasteWaterPumping"]], consumed: [] },
   Product_CopperOre: { produced: [], consumed: [["Blast furnace", 20, "CopperSmeltingT1"]] },
   Product_MechanicalParts: { produced: [["Assembly III", 16, "MechPartsSteelAssembly"]], consumed: [["Maintenance depot", 8], ["Assembly II", 4, "VehicleParts1Assembly"], ["Assembly II", 2, "LabEquipment1Assembly"]] },
 }
@@ -687,6 +691,8 @@ function population(): Population {
       causes: [
         { category: "AirPollution", name: "Air pollution", change: -6.5, max: -6.5 },
         { category: "WaterPollution", name: "Water pollution", change: -2.4, max: -2.4 },
+        { category: "AirPollutionVehicles", name: "Vehicles pollution", change: -1.2, max: -1.2 },
+        { category: "AirPollutionShips", name: "Ships pollution", change: -0.6, max: -0.6 },
         { category: "WasteInSettlement", name: "Waste in settlement", change: -4, max: -4 },
         { category: "Base", name: "Base", change: 10, max: 10 },
         { category: "Food", name: "Food", change: 1.5, max: 3 },
