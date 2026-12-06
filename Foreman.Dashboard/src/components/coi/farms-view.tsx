@@ -35,12 +35,13 @@ const keeps = (f: Farm, show: Show) =>
   (show === "empty" && !f.crop) ||
   (show === "paused" && f.paused)
 
-const COLUMNS: SortColumns<Farm, "farm" | "crop" | "growth" | "harvest" | "water" | "fertility"> = {
+const COLUMNS: SortColumns<Farm, "farm" | "crop" | "growth" | "harvest" | "water" | "fertilizer" | "fertility"> = {
   farm: (f) => f.title ?? f.name,
   crop: (f) => f.crop?.name,
   growth: (f) => f.crop?.growth,
   harvest: (f) => (f.crop?.product ? f.crop.monthsToHarvest : null),
-  water: (f) => (f.soilWaterCapacity > 0 ? f.soilWater / f.soilWaterCapacity : null),
+  water: (f) => (f.irrigationWaterCapacity ? (f.irrigationWater ?? 0) / f.irrigationWaterCapacity : null),
+  fertilizer: (f) => (f.fertilizerCapacity ? (f.fertilizer ?? 0) / f.fertilizerCapacity : null),
   fertility: (f) => f.fertility,
 }
 
@@ -97,7 +98,7 @@ export function FarmsView() {
             <Card>
               <CardHeader>
                 <CardTitle>Farms</CardTitle>
-                <CardDescription>Current crop, growth, harvest, water and fertility</CardDescription>
+                <CardDescription>Current crop, growth, harvest, irrigation water, fertilizer and fertility</CardDescription>
                 <CardAction className="flex flex-wrap justify-end gap-2">
                   <TableSearch value={query} onChange={setQuery} placeholder="Filter farm or crop" />
                   <FilterSelect
@@ -126,7 +127,10 @@ export function FarmsView() {
                           Harvest in
                         </SortableHead>
                         <SortableHead sorter={sorted.sorter} column="water" className="w-44">
-                          Soil water
+                          Irrigation tank
+                        </SortableHead>
+                        <SortableHead sorter={sorted.sorter} column="fertilizer" className="w-44">
+                          Fertilizer
                         </SortableHead>
                         <SortableHead sorter={sorted.sorter} column="fertility" align="right">
                           Fertility
@@ -137,7 +141,7 @@ export function FarmsView() {
                     <TableBody>
                       {sorted.rows.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
+                          <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
                             {farms.length === 0 ? "No crop farms built." : "No farm matches."}
                           </TableCell>
                         </TableRow>
@@ -224,13 +228,20 @@ function FarmRow({ farm: f, names }: { farm: Farm; names: Names }) {
         )}
       </TableCell>
       <TableCell>
-        <FillMeter quantity={f.soilWater} capacity={f.soilWaterCapacity} />
+        {f.irrigationWaterCapacity ? (
+          <FillMeter quantity={f.irrigationWater ?? 0} capacity={f.irrigationWaterCapacity} showAmount={false} />
+        ) : (
+          <span className="text-muted-foreground">–</span>
+        )}
         {c?.missingWater && (
           <div className="mt-1 flex items-center gap-1 text-xs text-status-serious">
             {c.willDrySoon ? <TriangleAlertIcon className="size-3" /> : <DropletsIcon className="size-3" />}
             {c.willDrySoon ? "Will dry out soon" : `No water for ${c.daysMissingWater} days`}
           </div>
         )}
+      </TableCell>
+      <TableCell>
+        {f.fertilizerCapacity ? <FillMeter quantity={f.fertilizer ?? 0} capacity={f.fertilizerCapacity} showAmount={false} /> : <span className="text-muted-foreground">–</span>}
       </TableCell>
       <TableCell className="text-right tabular-nums">
         {f.fertility}%

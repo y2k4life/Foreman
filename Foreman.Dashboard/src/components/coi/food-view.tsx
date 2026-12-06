@@ -64,7 +64,7 @@ function foodRows(foods: VitalsFood[], population: Population | undefined, stats
 
 /**
  * Food in one place: what each category eats against what is made, which food belongs to which category, how many
- * people one farm feeds with each crop, the stock over the last year, and each food on the market shelf vs in storage.
+ * workers one farm feeds with each crop, the stock over the last year, and each food on the market shelf vs in storage.
  */
 export function FoodView() {
   const { data: vitals, error, isLoading } = useVitals()
@@ -85,7 +85,7 @@ export function FoodView() {
       <SectionCards offline={!!error && !vitals}>
         <StatCard
           loading={!population}
-          label="People"
+          label="Workers"
           value={population ? fmt(population.population, 0) : "–"}
           badge={population ? <Verdict badIcon={TriangleAlertIcon} ok={!population.starving} okText="Fed" badText="Starving" /> : undefined}
           headline={population ? `${fmt(population.monthsOfFood, 0)} months of food in the markets` : undefined}
@@ -176,7 +176,7 @@ function CategoryChart({ rows, loading }: { rows: FoodRow[]; loading: boolean })
           <HeartPulseIcon className="size-4" />
           Eaten vs made, by category
         </CardTitle>
-        <CardDescription>Per minute. People split evenly over the categories on sale; any food in a category counts for it</CardDescription>
+        <CardDescription>Per minute. Workers split evenly over the categories on sale; any food in a category counts for it</CardDescription>
       </CardHeader>
       <CardContent>
         {loading ? (
@@ -218,7 +218,7 @@ function mainFarm(farms: Farms | undefined, data: GameData): string | undefined 
 }
 
 /**
- * How many people one farm feeds growing only this crop, at full fertility and the save's farm yield and food
+ * How many workers one farm feeds growing only this crop, at full fertility and the save's farm yield and food
  * consumption. A crop that is not a food itself counts through one unlocked recipe (soybeans to tofu).
  */
 function cropPoints(data: GameData, state: GameState | undefined, farm: string, names: Names): CropPoint[] {
@@ -260,9 +260,9 @@ function cropPoints(data: GameData, state: GameState | undefined, farm: string, 
   return points.sort((a, b) => b.people - a.people)
 }
 
-const CROP_CONFIG = { people: { label: "People fed" } } satisfies ChartConfig
+const CROP_CONFIG = { people: { label: "Workers fed" } } satisfies ChartConfig
 
-/** People one farm feeds with each crop, colored by food category: which crop is the better use of a farm. */
+/** Workers one farm feeds with each crop, colored by food category: which crop is the better use of a farm. */
 function CropChart({ names }: { names: Names }) {
   const { data, error } = useGameData()
   const { data: state } = useGameState()
@@ -275,7 +275,7 @@ function CropChart({ names }: { names: Names }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <SproutIcon className="size-4" />
-          People one farm feeds
+          Workers one farm feeds
         </CardTitle>
         <CardDescription>
           {farm ? names(farm) : "Farm"} growing only that crop, at full fertility and this save&apos;s yield and food consumption
@@ -290,7 +290,7 @@ function CropChart({ names }: { names: Names }) {
           <p className="text-sm text-muted-foreground">No food crop unlocked.</p>
         ) : (
           <>
-            <ChartContainer config={CROP_CONFIG} className="aspect-auto w-full" style={{ height: 40 + points.length * 36 }} aria-label="People one farm feeds per crop">
+            <ChartContainer config={CROP_CONFIG} className="aspect-auto w-full" style={{ height: 40 + points.length * 36 }} aria-label="Workers one farm feeds per crop">
               <BarChart data={points} layout="vertical" margin={{ left: 8, right: 16 }}>
                 <CartesianGrid horizontal={false} />
                 <XAxis type="number" tickLine={false} axisLine={false} tickFormatter={(v: number) => fmt(v, 0)} />
@@ -303,7 +303,7 @@ function CropChart({ names }: { names: Names }) {
                         const p = item.payload as CropPoint
                         return (
                           <div className="flex flex-col gap-0.5">
-                            <span className="font-medium tabular-nums">{fmt(p.people, 0)} people ({categoryName(p.category)})</span>
+                            <span className="font-medium tabular-nums">{fmt(p.people, 0)} workers ({categoryName(p.category)})</span>
                             <span className="text-muted-foreground tabular-nums">{fmt(p.perMonth)} a month from the farm</span>
                             <span className="text-muted-foreground tabular-nums">
                               Fertility {fmt(p.fertility, 2)}%/day, water {fmt(p.water, 0)}/month
@@ -457,7 +457,7 @@ function FoodTable({ rows, names }: { rows: FoodRow[]; names: Names }) {
   )
 }
 
-/** Every food the game has, by category, with how much 100 people eat a month and the Unity it gives. */
+/** Every food the game has, by category, with how much 100 workers eat a month and the Unity it gives. */
 function WhatCounts({ names }: { names: Names }) {
   const { data } = useGameData()
   const { data: state } = useGameState()
@@ -467,8 +467,8 @@ function WhatCounts({ names }: { names: Names }) {
       <CardHeader>
         <CardTitle>Which food counts as what</CardTitle>
         <CardDescription>
-          Eaten per 100 people a month in this save{eatPct !== 100 ? ` (${fmt(eatPct, 0)}% food consumption)` : ""}: less eaten
-          means each unit feeds more people. Unity per food delivered
+          Eaten per 100 workers a month in this save{eatPct !== 100 ? ` (${fmt(eatPct, 0)}% food consumption)` : ""}: less eaten
+          means each unit feeds more workers. Unity per food delivered
         </CardDescription>
       </CardHeader>
       <CardContent>

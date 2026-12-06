@@ -16,9 +16,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dashboard: the Balancers page and the balancers section on the Overview are gone. They listed each balancer's settings
   without saying whether anything was wrong. The mod's network route still has the balancers, for the Foreman Advisor
   and the Map.
+- Dashboard: the Farms table shows each farm's irrigation tank as a bar instead of its soil water, because an empty
+  tank is the cause and dry soil only follows; the crop's missing-water warnings stay under it.
+- Dashboard: "People" is now "Workers" in the menu and on the population, food, vitals and pollution pages.
 
 ### Added
 
+- Mod: the farms route has each farm's irrigation tank (`irrigationWater`, `irrigationWaterCapacity`) and fertilizer tank
+  (`fertilizer`, `fertilizerCapacity`).
+- Dashboard: a Fertilizer column in the Farms table, a bar for the fertilizer in each farm's tank.
 - Dashboard: a Water page. It shows the water stock and its flow, the settlement's water need, the groundwater reserves,
   where water comes from and goes, and the waste water the settlement makes, with the health that water pollution costs.
 - Dashboard: a Pollution page. It shows the health lost to air, water, vehicle and ship pollution, air and water
