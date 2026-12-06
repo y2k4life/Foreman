@@ -668,3 +668,41 @@ export type History = {
   now: GameDay
   series: HistorySeries[]
 }
+
+/** /api/v1/mod/foreman/recipes: the game data read from the prototypes. Only the parts the dashboard reads. */
+export type GameFood = {
+  product: string
+  category: string
+  categoryHasHealthBenefit: boolean
+  /** Eaten per 100 people a month at the base rate; the save's multiplier is in GameState. */
+  per100PopsPerMonth: number
+  unityProvided: number
+}
+export type GameFarmCrop = {
+  farm: string
+  crop: string
+  product: string
+  yieldPerHarvest: number
+  daysToGrow: number
+  /** Base yield per month while the farm grows only this crop. */
+  yieldPerMonth: number
+  waterPerDay: number
+  fertilityPerDayPct: number
+}
+export type GameRecipeIo = { product: string; quantity: number; perMinute?: number }
+export type GameRecipe = { key: string; recipeId: string; building: string; inputs: GameRecipeIo[]; outputs: GameRecipeIo[] }
+export type GameData = {
+  version: string
+  recipes: GameRecipe[]
+  farming: { farmCrops: GameFarmCrop[] }
+  settlement: { foods: GameFood[] }
+}
+
+/** /api/v1/mod/foreman/recipes/state: what the save has unlocked, and its multipliers in percent. */
+export type GameState = {
+  version: string
+  unlockedBuildings: string[]
+  unlockedRecipes: string[]
+  unlockedCrops?: string[]
+  multipliers: { farmYieldPct: number; foodConsumptionPct: number } & Record<string, number>
+}
