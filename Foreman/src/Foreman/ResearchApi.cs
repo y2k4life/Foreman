@@ -53,11 +53,19 @@ internal sealed class ResearchApi
             response.HasActiveLab = rm.HasActiveLab;
             response.Current = rm.CurrentResearch.HasValue ? Describe(rm.CurrentResearch.Value) : null;
             response.Queue = rm.ResearchQueue.AsEnumerable().Select(Describe).ToList();
-            response.ResearchedCount = rm.ResearchedNodes.Count;
-            response.NodeCount = rm.AllNodes.Length;
+            // A save keeps nodes the game no longer offers (Storage, Deconstruction efficiency, ...) so old saves
+            // load; the research window hides them with IsNotAvailable(), and so does this route.
+            List<ResearchNode> shown = rm.AllNodes.AsEnumerable().Where(x => !x.IsNotAvailable()).ToList();
+            response.ResearchedCount = rm.ResearchedNodes.AsEnumerable().Count(x => !x.IsNotAvailable());
+            response.NodeCount = shown.Count;
             if (withNodes)
             {
-                response.Nodes = rm.AllNodes.AsEnumerable().Select(Describe).OrderBy(x => x.Id).ToList();
+                var shownIds = new HashSet<string>(shown.Select(x => x.Proto.Id.Value), StringComparer.Ordinal);
+                response.Nodes = shown.Select(Describe).OrderBy(x => x.Id).ToList();
+                foreach (ResearchNodeInfo info in response.Nodes)
+                {
+                    info.Parents.RemoveAll(parent => !shownIds.Contains(parent));
+                }
             }
         }
 

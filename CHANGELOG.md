@@ -19,6 +19,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dashboard: a Water page. It shows the water stock and its flow, the settlement's water need, the groundwater reserves,
   where water comes from and goes, and the waste water the settlement makes, with the health that water pollution costs.
 
+### Fixed
+
+- Research: nodes the game no longer offers but keeps for old saves (Storage, Deconstruction efficiency I and II,
+  Heavy oil cracking) are left out, as in the game's research window. They showed as ready to research and counted in
+  the "done of total" figure.
+- Advisor: the "ready to research" list is sorted by the steps still left, as it says, not by the full cost.
+
 ### For developers
 
 - GitHub Actions: every pull request into `develop` or `main` checks the dashboard (lint, types, tests, build, static
