@@ -1,7 +1,6 @@
 // Pure views over the raw API data. Every page reads through these, so a rule (what "full" or "starved" means)
 // lives in exactly one place. Thresholds match the Foreman.Advisor's check_base.
 import type {
-  Balancer,
   CargoShip,
   Farm,
   Flow,
@@ -132,28 +131,6 @@ export function totalTime(groups: GroupView[]): Productivity & { machines: numbe
 export function machinesOfGroup(network: Network, g: Pick<MachineGroup, "building" | "recipes">): NetworkNode[] {
   const key = [...g.recipes].sort().join(",")
   return network.nodes.filter((n) => n.kind === "machine" && n.building === g.building && [...(n.recipes ?? [])].sort().join(",") === key)
-}
-
-// ---------------------------------------------------------------- balancers
-
-export type BalancerSide = { port: string; priority: boolean; ends: NetworkNode[]; open: boolean }
-export type BalancerView = { balancer: Balancer; inputs: BalancerSide[]; outputs: BalancerSide[]; hasPriority: boolean }
-
-export function balancersOf(network: Network, graph: Graph = graphOf(network)): BalancerView[] {
-  return network.balancers.map((balancer) => {
-    const side = (s: "in" | "out") =>
-      balancer.ports
-        .filter((p) => p.side === s)
-        .map((p) => {
-          const ends = [...new Set(p.ends.map((e) => e.id))].map((id) => graph.byId.get(id)).filter((n): n is NetworkNode => !!n)
-          return { port: p.name, priority: p.priority, ends, open: ends.length === 0 }
-        })
-        // Prioritized ports first: that is the order the balancer serves them in.
-        .sort((a, b) => Number(b.priority) - Number(a.priority))
-    const inputs = side("in")
-    const outputs = side("out")
-    return { balancer, inputs, outputs, hasPriority: balancer.ports.some((p) => p.priority) }
-  })
 }
 
 // ---------------------------------------------------------------- products
