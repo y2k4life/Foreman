@@ -37,7 +37,7 @@ function lastMonth(stats: ProductStats | undefined, id: string): number | undefi
 }
 
 /**
- * Pollution and what it costs: the health each kind takes from the people, air and water pollution per minute over
+ * Pollution and what it costs: the health each kind takes from the workers, air and water pollution per minute over
  * the last year, and which buildings and recipes made it. Vehicles and ships show only as health: the game does not
  * break them down.
  */

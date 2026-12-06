@@ -216,6 +216,12 @@ export type Farm = {
   fertility: number
   fertilityTarget: number
   fertilityNeededPerDay: number
+  /** Water in the irrigation tank; missing when the game runs an older Foreman that does not send it. */
+  irrigationWater?: number
+  irrigationWaterCapacity?: number
+  /** Fertilizer in the farm's own tank; missing when the game runs an older Foreman that does not send it. */
+  fertilizer?: number
+  fertilizerCapacity?: number
   rotation: (string | null)[]
   rotationIndex: number
   rotationMonths: number
@@ -307,7 +313,7 @@ export type Wells = {
   reserves: WellReserve[]
 }
 
-/** /api/v1/mod/foreman/population: people, housing and workers, and per settlement its food and needs. */
+/** /api/v1/mod/foreman/population: workers, housing and jobs, and per settlement its food and needs. */
 export type WorkersByBuilding = { building: string; name: string; count: number; needed: number; assigned: number }
 export type HousingModule = { id: number; building: string; name: string; population: number; capacity: number }
 export type SettlementFood = {
@@ -674,7 +680,7 @@ export type GameFood = {
   product: string
   category: string
   categoryHasHealthBenefit: boolean
-  /** Eaten per 100 people a month at the base rate; the save's multiplier is in GameState. */
+  /** Eaten per 100 workers a month at the base rate; the save's multiplier is in GameState. */
   per100PopsPerMonth: number
   unityProvided: number
 }

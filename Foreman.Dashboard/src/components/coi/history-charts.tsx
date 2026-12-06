@@ -218,7 +218,7 @@ function chartsOf(history: History, period: string): { main: ChartSpec[]; mainte
             { key: "needed", label: "Needed", kind: "demand", values: aligned(find("people.workersNeeded"), length) },
             { key: "housing", label: "Housing", kind: "limit", values: aligned(find("people.housing"), length) },
           ],
-          short: "More workers needed than people",
+          short: "More workers needed than there are",
         },
         "",
       ),

@@ -34,6 +34,18 @@ public sealed class FarmInfo
 
     public double FertilityNeededPerDay { get; set; }
 
+    /// <summary>Water in the farm's irrigation tank, delivered by pipe, waiting to go into the soil.</summary>
+    public int IrrigationWater { get; set; }
+
+    /// <summary>Size of the irrigation tank; 0 for farms without irrigation.</summary>
+    public int IrrigationWaterCapacity { get; set; }
+
+    /// <summary>Fertilizer held in the farm's own tank, waiting to be spread.</summary>
+    public int Fertilizer { get; set; }
+
+    /// <summary>Size of the farm's fertilizer tank; 0 for farms without irrigation and fertilizer support.</summary>
+    public int FertilizerCapacity { get; set; }
+
     public List<string> Rotation { get; set; } = new List<string>();
 
     public int RotationIndex { get; set; }
