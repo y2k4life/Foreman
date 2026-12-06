@@ -1,4 +1,4 @@
-import { BoxesIcon, FlaskConicalIcon, HeartPulseIcon, FactoryIcon, GitForkIcon, GlobeIcon, LayoutDashboardIcon, MapIcon, MountainIcon, ShipIcon, SproutIcon, UsersIcon, WarehouseIcon, ZapIcon, type LucideIcon } from "lucide-react"
+import { BoxesIcon, DropletIcon, FlaskConicalIcon, HeartPulseIcon, FactoryIcon, GitForkIcon, GlobeIcon, LayoutDashboardIcon, MapIcon, MountainIcon, ShipIcon, SproutIcon, UsersIcon, WarehouseIcon, ZapIcon, type LucideIcon } from "lucide-react"
 
 export type NavItem = { title: string; url: string; icon: LucideIcon; description: string }
 
@@ -12,6 +12,7 @@ export const NAV: NavItem[] = [
   { title: "Balancers", url: "/balancers", icon: GitForkIcon, description: "Inputs, outputs and priorities" },
   { title: "Products", url: "/products", icon: BoxesIcon, description: "Stock, production and consumption" },
   { title: "Power", url: "/power", icon: ZapIcon, description: "Grid demand, power drops, turbines and boilers" },
+  { title: "Water", url: "/water", icon: DropletIcon, description: "Stock, groundwater, the settlement's water and waste water" },
   { title: "Research", url: "/research", icon: FlaskConicalIcon, description: "Progress, queue, labs and what is left to unlock" },
   { title: "People", url: "/people", icon: UsersIcon, description: "Population, housing, workers and food" },
   { title: "Farms", url: "/farms", icon: SproutIcon, description: "Crops, harvests, water and fertility" },
