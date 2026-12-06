@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The mod's links include its Mod Hub page.
 - Shorter mod description (148 characters), so the Mod Hub and the mod browser show it whole.
 - Dashboard: the Map page's header says "by status or type", matching its two color modes.
+- Dashboard: the Balancers page and the balancers section on the Overview are gone. They listed each balancer's settings
+  without saying whether anything was wrong. The mod's network route still has the balancers, for the Foreman Advisor
+  and the Map.
 
 ### Added
 
