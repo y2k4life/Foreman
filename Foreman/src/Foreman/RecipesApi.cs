@@ -205,16 +205,31 @@ internal sealed class RecipesApi
         }
     }
 
+    /// <summary>
+    /// Whether the research window shows the node: the same rule as <c>ResearchNode.IsNotAvailable()</c>. Nodes kept
+    /// only so old saves load (Storage, Deconstruction efficiency, Heavy oil cracking) are not available, and neither
+    /// is a node without property changes whose unlocks are all hidden.
+    /// </summary>
+    private static bool IsShown(ResearchNodeProto node)
+    {
+        if (node.IsNotAvailable)
+        {
+            return false;
+        }
+
+        return node.PropertiesPerIncrement.IsNotEmpty || node.Units.AsEnumerable().Any(unit => !unit.HideInUI);
+    }
+
     private static Dictionary<string, List<string>> AddResearch(ProtosDb db, List<R.ResearchNode> research)
     {
         var unlockedBy = new Dictionary<string, List<string>>();
-        foreach (ResearchNodeProto node in db.All<ResearchNodeProto>().OrderBy(n => n.Id.Value, StringComparer.Ordinal))
+        foreach (ResearchNodeProto node in db.All<ResearchNodeProto>().Where(IsShown).OrderBy(n => n.Id.Value, StringComparer.Ordinal))
         {
             var data = new R.ResearchNode
             {
                 Id = node.Id.Value,
                 Name = node.Strings.Name.TranslatedString,
-                Parents = node.Parents.Select(x => x.Id.Value).ToList(),
+                Parents = node.Parents.AsEnumerable().Where(IsShown).Select(x => x.Id.Value).ToList(),
                 MaxResearchCount = node.MaxResearchCount,
             };
             foreach (IProto unlocked in UnlockedProtos(node))
