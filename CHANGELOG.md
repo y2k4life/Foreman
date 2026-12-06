@@ -14,6 +14,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Shorter mod description (148 characters), so the Mod Hub and the mod browser show it whole.
 - Dashboard: the Map page's header says "by status or type", matching its two color modes.
 
+### Added
+
+- Dashboard: a Water page. It shows the water stock and its flow, the settlement's water need, the groundwater reserves,
+  where water comes from and goes, and the waste water the settlement makes, with the health that water pollution costs.
+
 ### For developers
 
 - GitHub Actions: every pull request into `develop` or `main` checks the dashboard (lint, types, tests, build, static

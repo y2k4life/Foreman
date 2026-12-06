@@ -13,15 +13,16 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { useHistory, useNames, useNetwork, useSources, useStats, useTrends } from "@/hooks/use-coi"
-import { fmt, productRows, readableId, storageTotals, storagesOf, timeLeft, type ProductRow, type TimeLeft } from "@/lib/coi/derive"
+import { useHistory, useNames, useNetwork, useStats, useTrends } from "@/hooks/use-coi"
+import { fmt, productRows, storageTotals, storagesOf, timeLeft, type ProductRow, type TimeLeft } from "@/lib/coi/derive"
 import { describeTrend, fittedLine, isRecent, netPoints, TREND_MINUTES, type Trend } from "@/lib/coi/trend"
-import type { Period, ProductSources, SourceRow, SourcesSide } from "@/lib/coi/types"
+import type { Period } from "@/lib/coi/types"
 
 import { FilterSelect, SortableHead, TableSearch, matches, useSorted, type SortColumns } from "./data-table"
 import { FillMeter } from "./fill-meter"
 import { LiveState } from "./live-state"
 import { ProtoIcon } from "./proto-icon"
+import { Sources } from "./source-list"
 import { Hint } from "./hint"
 import { StatusBadge } from "./status"
 
@@ -419,66 +420,6 @@ function TrendChart({ id, stored }: { id: string; stored: number }) {
           </ComposedChart>
         </ChartContainer>
       )}
-    </div>
-  )
-}
-
-function Sources({ id }: { id: string }) {
-  const { data, error } = useSources(id, "lastMonth")
-  const entry = data?.products[id]
-  return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h3 className="text-sm font-medium">Where it comes from and goes</h3>
-        <p className="text-xs text-muted-foreground">Last month, by building and recipe</p>
-      </div>
-      {error ? (
-        <p className="text-sm text-muted-foreground">Sources are not available.</p>
-      ) : !data || !entry ? (
-        <Skeleton className="h-32 w-full" />
-      ) : (
-        <>
-          <SourceList title="Produced by" side={entry.produced} names={data.names} color="var(--chart-1)" />
-          <SourceList title="Consumed by" side={entry.consumed} names={data.names} color="var(--chart-2)" />
-        </>
-      )}
-    </div>
-  )
-}
-
-function sourceLabel(row: SourceRow, names: ProductSources["names"]) {
-  const name = (key?: string) => (key ? (names[key] ?? readableId(key)) : undefined)
-  if (row.type === "recipe") return { who: name(row.machine) ?? "Machine", how: name(row.recipe) }
-  if (row.entity) return { who: name(row.entity)!, how: undefined }
-  return { who: row.type.charAt(0).toUpperCase() + readableId(row.type).slice(1).toLowerCase(), how: undefined }
-}
-
-/** Each source as a share bar of the side's total, largest first. */
-function SourceList({ title, side, names, color }: { title: string; side: SourcesSide; names: ProductSources["names"]; color: string }) {
-  const rows = [...side.rows].sort((a, b) => b.quantity - a.quantity)
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between text-xs text-muted-foreground">
-        <span className="font-medium uppercase tracking-wide">{title}</span>
-        <span className="tabular-nums">{fmt(side.total)} total</span>
-      </div>
-      {rows.length === 0 && <p className="text-sm text-muted-foreground">Nothing last month.</p>}
-      {rows.map((row, i) => {
-        const { who, how } = sourceLabel(row, names)
-        const share = side.total > 0 ? (100 * row.quantity) / side.total : 0
-        return (
-          <div key={i} className="flex flex-col gap-1">
-            <div className="flex items-baseline gap-2 text-sm">
-              <span className="truncate">{who}</span>
-              {how && <span className="truncate text-xs text-muted-foreground">{how}</span>}
-              <span className="ml-auto tabular-nums">{fmt(row.quantity)}</span>
-            </div>
-            <div className="h-1.5 w-full rounded-full bg-muted">
-              <div className="h-full rounded-full" style={{ width: `${share}%`, background: color }} />
-            </div>
-          </div>
-        )
-      })}
     </div>
   )
 }
