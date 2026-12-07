@@ -1,5 +1,5 @@
 using Foreman.Advisor.Extensions;
-using Foreman.Domain.Network;
+using Foreman.Application.Domain.Network;
 
 namespace Foreman.Advisor;
 

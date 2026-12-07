@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Foreman.Domain.Terrain;
+using Foreman.Application.Domain.Terrain;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Buildings.Mine;

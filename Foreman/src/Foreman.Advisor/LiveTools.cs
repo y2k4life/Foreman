@@ -1,11 +1,11 @@
 using System.ComponentModel;
 using System.Text;
-using Foreman.Domain.Recipes;
-using Foreman.Domain.Game;
+using Foreman.Application.Domain.Recipes;
+using Foreman.Application.Domain.Game;
 using Foreman.Advisor.Extensions;
-using Foreman.Domain;
-using Foreman.Domain.Buildings;
-using Foreman.Domain.Network;
+using Foreman.Application.Domain;
+using Foreman.Application.Domain.Buildings;
+using Foreman.Application.Domain.Network;
 using ModelContextProtocol.Server;
 using static Foreman.Advisor.Planner;
 

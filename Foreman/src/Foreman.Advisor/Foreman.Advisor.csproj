@@ -22,7 +22,7 @@
 
   <!-- The same response models the mod writes, so both sides of the JSON contract are the same classes. -->
   <ItemGroup>
-    <ProjectReference Include="..\Foreman.Domain\Foreman.Domain.csproj" />
+    <ProjectReference Include="..\Foreman.Application\Foreman.Application.csproj" />
   </ItemGroup>
 
 </Project>

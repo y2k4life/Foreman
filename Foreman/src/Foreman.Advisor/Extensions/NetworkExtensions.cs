@@ -1,4 +1,4 @@
-using Foreman.Domain.Network;
+using Foreman.Application.Domain.Network;
 
 namespace Foreman.Advisor.Extensions;
 

@@ -9,7 +9,9 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Foreman.Advisor", "src\Fore
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Foreman.Advisor.Tests", "test\Foreman.Advisor.Tests\Foreman.Advisor.Tests.csproj", "{9B78CA53-F557-4274-AF33-92A97E0AA8C3}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Foreman.Domain", "src\Foreman.Domain\Foreman.Domain.csproj", "{1E14727E-075B-442C-8052-4BEC68F82C45}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Foreman.Application", "src\Foreman.Application\Foreman.Application.csproj", "{1E14727E-075B-442C-8052-4BEC68F82C45}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Foreman.Application.Tests", "test\Foreman.Application.Tests\Foreman.Application.Tests.csproj", "{8FA6FF41-EE72-427E-90C1-99748A5562BC}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -69,6 +71,18 @@ Global
 		{1E14727E-075B-442C-8052-4BEC68F82C45}.Release|x64.Build.0 = Release|Any CPU
 		{1E14727E-075B-442C-8052-4BEC68F82C45}.Release|x86.ActiveCfg = Release|Any CPU
 		{1E14727E-075B-442C-8052-4BEC68F82C45}.Release|x86.Build.0 = Release|Any CPU
+		{8FA6FF41-EE72-427E-90C1-99748A5562BC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8FA6FF41-EE72-427E-90C1-99748A5562BC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8FA6FF41-EE72-427E-90C1-99748A5562BC}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{8FA6FF41-EE72-427E-90C1-99748A5562BC}.Debug|x64.Build.0 = Debug|Any CPU
+		{8FA6FF41-EE72-427E-90C1-99748A5562BC}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{8FA6FF41-EE72-427E-90C1-99748A5562BC}.Debug|x86.Build.0 = Debug|Any CPU
+		{8FA6FF41-EE72-427E-90C1-99748A5562BC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8FA6FF41-EE72-427E-90C1-99748A5562BC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8FA6FF41-EE72-427E-90C1-99748A5562BC}.Release|x64.ActiveCfg = Release|Any CPU
+		{8FA6FF41-EE72-427E-90C1-99748A5562BC}.Release|x64.Build.0 = Release|Any CPU
+		{8FA6FF41-EE72-427E-90C1-99748A5562BC}.Release|x86.ActiveCfg = Release|Any CPU
+		{8FA6FF41-EE72-427E-90C1-99748A5562BC}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -1,5 +1,5 @@
 using System;
-using Foreman.Domain;
+using Foreman.Application.Domain;
 using Mafi.Core.Factory;
 
 namespace Foreman;

@@ -7,7 +7,7 @@ namespace Foreman;
 
 /// <summary>
 /// The one set of JSON settings every route writes with. Property names come out in camelCase from the naming
-/// strategy, so the models in <c>Foreman.Domain</c> need <see cref="JsonPropertyAttribute"/> only where the JSON
+/// strategy, so the models in <c>Foreman.Application.Domain</c> need <see cref="JsonPropertyAttribute"/> only where the JSON
 /// name is not the camelCase of the property name.
 /// </summary>
 internal static class JsonDefaults

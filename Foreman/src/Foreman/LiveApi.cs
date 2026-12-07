@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Foreman.Domain;
-using Foreman.Domain.Buildings;
+using Foreman.Application.Domain;
+using Foreman.Application.Domain.Buildings;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Entities;

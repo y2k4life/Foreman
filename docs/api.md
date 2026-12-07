@@ -110,7 +110,7 @@ Real responses from a game in progress, shortened (`...` marks what was cut).
 }
 ```
 
-The response models are public C# classes in `Foreman/src/Foreman.Domain`, one folder per route. They are the
+The response models are public C# classes in `Foreman/src/Foreman.Application/Domain`, one folder per route. They are the
 reference for every field.
 
 ## Compatibility

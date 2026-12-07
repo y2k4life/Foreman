@@ -1,5 +1,5 @@
 using System.Text;
-using Foreman.Domain.Recipes;
+using Foreman.Application.Domain.Recipes;
 using static Foreman.Advisor.Planner;
 
 namespace Foreman.Advisor;

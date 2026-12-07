@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Foreman.Domain.Alerts;
-using Foreman.Domain.Maintenance;
-using Foreman.Domain.Unity;
+using Foreman.Application.Domain.Alerts;
+using Foreman.Application.Domain.Maintenance;
+using Foreman.Application.Domain.Unity;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Entities;

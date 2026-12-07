@@ -19,7 +19,7 @@ using Mafi.Core.Prototypes;
 using Mafi.Core.Research;
 using Mafi.Core.UnlockingTree;
 using Mafi.Core.WebApi;
-using R = Foreman.Domain.Recipes;
+using R = Foreman.Application.Domain.Recipes;
 
 namespace Foreman;
 

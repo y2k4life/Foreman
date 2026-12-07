@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The application layer shared by the mod (net48, the game's Mono runtime) and the advisor (net10.0), and the home
+    of logic unit tested without the game. No game DLLs and no Newtonsoft, so CI builds and tests all of it.
+    Domain/: the JSON contract, Foreman's response models and the game's own web API models (data only).
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Foreman.Application</RootNamespace>
+    <Authors>Guy</Authors>
+    <Description>Foreman's application layer: the models of the Foreman mod's web API routes and the game's own web API, and the logic the mod and the advisor share.</Description>
+  </PropertyGroup>
+
+</Project>

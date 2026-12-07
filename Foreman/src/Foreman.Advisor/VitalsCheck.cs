@@ -1,7 +1,7 @@
 using System.Text;
-using Foreman.Domain.Population;
-using Foreman.Domain.Unity;
-using Foreman.Domain.Vitals;
+using Foreman.Application.Domain.Population;
+using Foreman.Application.Domain.Unity;
+using Foreman.Application.Domain.Vitals;
 using static Foreman.Advisor.Planner;
 
 namespace Foreman.Advisor;
