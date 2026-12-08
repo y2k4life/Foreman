@@ -84,7 +84,7 @@ export function RunOutLine({ row, speedUsed }: { row: VitalsRow; speedUsed: numb
 }
 
 /**
- * The death-spiral check from the mod: the same ten rows in the same order every read, each with a fixed verdict.
+ * The death-spiral check from the mod: the same ten rows in the same order every read, each with its level and run-out.
  * `compact` (Overview) shows the reason only for rows that are not OK.
  */
 export function VitalsCard({ compact = false }: { compact?: boolean }) {
