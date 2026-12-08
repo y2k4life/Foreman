@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Foreman.Application.Domain.Wells;
+using Foreman.Application.Http;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core;
@@ -52,6 +53,8 @@ internal sealed class WellsApi
         "this year's rain, and the pump speed when a groundwater reserve is empty (difficulty setting).")]
     private WebRouteResponse Wells(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray<string>.Empty, out WebRouteResponse error))
         {
             return error;
@@ -157,7 +160,7 @@ internal sealed class WellsApi
             r.DrawPerMonth = Round(r.Pumps.Where(p => p.Constructed && !p.Paused).Sum(p => p.DrawPerMonth ?? 0));
         }
 
-        return JsonDefaults.Response(response);
+        return RouteJson.Response(response, timer);
     }
 
     /// <summary>What the pump makes per month at full speed: its recipes' output of the mined product.</summary>

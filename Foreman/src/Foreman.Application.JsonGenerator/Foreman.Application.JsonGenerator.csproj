@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Roslyn incremental source generator behind the Foreman JSON writer: at build time it writes one Write method
+    per class reachable from the types named in [JsonWriterRoots] (Foreman.Application/Json), calling JsonByteWriter.
+    Its generated source compiles into Foreman.Application.dll; the source generator itself does not ship. It runs
+    inside the compiler, so it targets netstandard2.0.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <Authors>Guy</Authors>
+    <Description>Source generator for the Foreman JSON writer.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.11.0" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

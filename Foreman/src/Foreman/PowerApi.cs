@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using Foreman.Application.Domain;
 using Foreman.Application.Domain.Power;
+using Foreman.Application.Http;
 using Mafi;
 using Mafi.Base;
 using Mafi.Base.Prototypes.Machines.PowerGenerators;
@@ -57,6 +58,8 @@ internal sealed class PowerApi
         "flywheels; steam boilers. Power in kW.")]
     private WebRouteResponse Power(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray.Create("seconds", "series"), out WebRouteResponse error))
         {
             return error;
@@ -69,7 +72,7 @@ internal sealed class PowerApi
         }
 
         bool series = request.TryGetQuery("series", out string sr) && sr == "true";
-        return JsonDefaults.Response(Build(seconds, series));
+        return RouteJson.Response(Build(seconds, series), timer);
     }
 
     /// <summary>The route's answer as an object; <see cref="VitalsApi"/> reads it too.</summary>

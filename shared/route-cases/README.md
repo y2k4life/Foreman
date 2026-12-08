@@ -1,0 +1,14 @@
+# Route cases
+
+One answer per Foreman route, used by the tests of the Foreman JSON writer: each case is read into its response class
+and written with both the Foreman writer and Newtonsoft, which must give the same values in the same order.
+
+- Trimmed from real answers of a running game: every list keeps its first 3 items, plus later items that bring a
+  property the kept ones lack. They test the writer, not the game, so ids and indexes do not line up.
+- No player text: every `title` (a building's custom name) and alert `about` is replaced with `Building <n>`.
+  one node in `network.json` has a made-up name with characters that need escaping (quote, backslash, tab, a control
+  character, emoji, U+2028, accented and CJK letters).
+- `alerts.json` is made up: no alert was showing when the answers were taken.
+
+File names follow the route and its query: `power_seconds_120_series_true.json` is
+`/api/v1/mod/foreman/power?seconds=120&series=true`.

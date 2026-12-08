@@ -1,0 +1,134 @@
+{
+ "note": "Rates per game month (1 month = 1 minute). Levels: critical = act now, watch = going the wrong way, ok.",
+ "rows": [
+  {
+   "area": "POWER",
+   "level": "watch",
+   "status": "demand 12.27 MW (peak 13.74 MW in 28 s), generators up to 32 MW if the boilers give enough steam",
+   "why": "a generator shaft is down to 11.1% charge: the turbines are not keeping up"
+  },
+  {
+   "area": "MAINTENANCE",
+   "level": "ok",
+   "status": "Maintenance I 3949/4200, needs 417.18/month",
+   "why": "Maintenance I near full: the depots wait for room, so made < used is normal"
+  },
+  {
+   "area": "SUPPLIES",
+   "level": "critical",
+   "status": "10 products that power, vehicles, maintenance and farms run on",
+   "why": "Diesel (vehicles): stored 3720, last year 41 made / 43.33 used per month, holds; Fertilizer I (farms): stored 1, last year 42.5 made / 42.67 used per month, ~6 months left; Water (boilers): stored 4611, last year 417.17 made / 398.42 used per month, holds; Coal (boilers): stored 4861, last year 45.83 made / 50.83 used per month, holds; Light oil (boilers): stored 0, last year 34.17 made / 36.75 used per month, EMPTY and made slower than used; power is still met, other boilers make up for it; Heavy oil (boilers): stored 0, last year 14 made / 15 used per month, EMPTY and made slower than used; power is still met, other boilers make up for it; Ammonia (fertilizer): stored 7, last year 18 made / 17 used per month, holds; Oxygen (fertilizer): stored 537, last year 57 made / 34.5 used per month, holds; Mechanical Parts (maintenance): stored 513, last year 21.33 made / 21.67 used per month, holds; Electronics (maintenance): stored 1500, last year 10 made / 10.83 used per month, holds"
+  }
+ ],
+ "verdict": "Look at SUPPLIES, POWER, NEEDS first.",
+ "foods": [
+  {
+   "product": "Product_Corn",
+   "name": "Corn",
+   "category": "FoodCategory_Carbs",
+   "healthGroup": true,
+   "eaten": 8.88,
+   "farmAverage": 0,
+   "yearMade": 0,
+   "lastMonthMade": 0,
+   "average": 0,
+   "stored": 0,
+   "onSale": false,
+   "minutesLeft": 0,
+   "verdict": "not made: on sale only until the stock is gone"
+  },
+  {
+   "product": "Product_Potato",
+   "name": "Potato",
+   "category": "FoodCategory_Carbs",
+   "healthGroup": true,
+   "eaten": 24.9,
+   "farmAverage": 28.5,
+   "yearMade": 22.33,
+   "lastMonthMade": 70,
+   "average": 28.5,
+   "stored": 994,
+   "onSale": true,
+   "verdict": "keeps up"
+  },
+  {
+   "product": "Product_Tofu",
+   "name": "Tofu",
+   "category": "FoodCategory_Protein",
+   "healthGroup": true,
+   "eaten": 10.66,
+   "farmAverage": 0,
+   "yearMade": 10.67,
+   "lastMonthMade": 8,
+   "average": 10.67,
+   "stored": 1355,
+   "onSale": true,
+   "verdict": "keeps up"
+  }
+ ],
+ "health": {
+  "lastMonth": 20.53,
+  "thisMonth": 0,
+  "causes": [
+   {
+    "category": "HealthPointsCat_WaterPollution",
+    "name": "Water pollution",
+    "change": -6.6,
+    "max": -6.6
+   },
+   {
+    "category": "HealthPointsCat_AirPollution",
+    "name": "Air pollution",
+    "change": -3.71,
+    "max": -3.71
+   },
+   {
+    "category": "HealthPointsCat_AirPollutionVehicles",
+    "name": "Vehicles pollution",
+    "change": -0.93,
+    "max": -0.93
+   }
+  ]
+ },
+ "unity": {
+  "available": true,
+  "stored": 152,
+  "cap": 152,
+  "changeLastMonth": 0,
+  "possibleChangeLastMonth": 4.13,
+  "generated": [
+   {
+    "category": "UpointsStatsCat_Services",
+    "name": "Services",
+    "lastMonth": 5.32
+   },
+   {
+    "category": "UpointsCat_Edict",
+    "name": "Edicts",
+    "lastMonth": 1
+   },
+   {
+    "category": "UpointsCat_Health",
+    "name": "Health",
+    "lastMonth": 0.59
+   }
+  ],
+  "consumed": [
+   {
+    "category": "UpointsCat_Edict",
+    "name": "Edicts",
+    "lastMonth": 2
+   },
+   {
+    "category": "UpointsStatsCat_WorldMapMines",
+    "name": "World map mines",
+    "lastMonth": 0.8
+   }
+  ]
+ },
+ "thresholds": {
+  "criticalMinutes": 120,
+  "watchMinutes": 600,
+  "healthWatch": 5
+ }
+}

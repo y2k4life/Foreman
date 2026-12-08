@@ -1,0 +1,441 @@
+{
+ "version": "c41826b76203a744",
+ "products": [
+  {
+   "id": "Product_Acid",
+   "name": "Acid",
+   "type": "Fluid",
+   "isStorable": true,
+   "isWaste": true,
+   "isRecyclable": false,
+   "radioactivity": 0,
+   "isPower": false,
+   "isRawResource": false,
+   "producedBy": [
+    "IndustrialMixerT2:AcidMixMixing",
+    "IndustrialMixer:AcidMixMixing"
+   ],
+   "consumedBy": [
+    "MicrochipMachineT2:MicrochipMachineT2_MicrochipProdStage1A",
+    "MicrochipMachineT2:MicrochipMachineT2_MicrochipProdStage1B",
+    "MicrochipMachineT2:MicrochipMachineT2_MicrochipProdStage1C"
+   ]
+  },
+  {
+   "id": "Product_Alumina",
+   "name": "Alumina",
+   "type": "Loose",
+   "isStorable": true,
+   "isWaste": false,
+   "isRecyclable": false,
+   "radioactivity": 0,
+   "isPower": false,
+   "isRawResource": false,
+   "producedBy": [
+    "RotaryKilnGas:AluminaCalcificationGas",
+    "RotaryKilnGas:AluminaCalcificationHydrogen"
+   ],
+   "consumedBy": [
+    "AluminumCell:AluminumElectrolysis",
+    "SiliconCrystallizer:AluminaCrystallization"
+   ]
+  },
+  {
+   "id": "Product_Aluminum",
+   "name": "Aluminum",
+   "type": "Countable",
+   "isStorable": true,
+   "isWaste": false,
+   "isRecyclable": false,
+   "radioactivity": 0,
+   "isPower": false,
+   "isRawResource": false,
+   "producedBy": [
+    "CasterT2:AluminumCasting",
+    "Caster:AluminumCasting"
+   ],
+   "consumedBy": [
+    "AssemblyRoboticT2:SolarCellMonoAssemblyT1",
+    "AssemblyRoboticT2:ConsumerElectronicsAssemblyT1",
+    "AssemblyRoboticT2:CompositePanelAssembly"
+   ]
+  }
+ ],
+ "buildings": [
+  {
+   "id": "AirSeparator",
+   "name": "Air separator",
+   "description": "Performs a cryogenic distillation process at temperatures reaching -200 °C to separate atmospheric air into its primary components - oxygen and nitrogen.",
+   "kind": "MachineProto",
+   "category": "smelting_ironCategory",
+   "categoryName": "Iron",
+   "workers": 6,
+   "maintenanceProduct": "Product_Virtual_MaintenanceT1",
+   "maintenancePerMonth": 6,
+   "electricityConsumedKw": 400,
+   "electricityProducedKw": 0,
+   "mechPowerProducedKw": 0,
+   "computingConsumed": 0,
+   "buildCosts": [
+    {
+     "product": "Product_ConstructionParts2",
+     "quantity": 100
+    }
+   ],
+   "tier": 0,
+   "unlockedBy": [
+    "ResearchBiofuel",
+    "ResearchSteelSmelting"
+   ],
+   "recipes": [
+    "AirSeparator:AirSeparation"
+   ]
+  },
+  {
+   "id": "AlloyMixer",
+   "name": "Alloy mixer",
+   "description": "Mixes two molten metals to produce a uniform, high-quality alloy.",
+   "kind": "MachineProto",
+   "category": "smelting_titaniumCategory",
+   "categoryName": "Titanium",
+   "workers": 12,
+   "maintenanceProduct": "Product_Virtual_MaintenanceT2",
+   "maintenancePerMonth": 8,
+   "electricityConsumedKw": 1000,
+   "electricityProducedKw": 0,
+   "mechPowerProducedKw": 0,
+   "computingConsumed": 0,
+   "buildCosts": [
+    {
+     "product": "Product_ConstructionParts4",
+     "quantity": 100
+    }
+   ],
+   "tier": 0,
+   "unlockedBy": [
+    "ResearchTitaniumSmelting"
+   ],
+   "recipes": [
+    "AlloyMixer:TitaniumAlloyMixing"
+   ]
+  },
+  {
+   "id": "AluminumCell",
+   "name": "Aluminum cell",
+   "description": "Uses electrolysis to extract pure aluminum from molten alumina. Consumes large amounts of electricity and carbon electrodes needs periodic replacements.",
+   "kind": "MachineProto",
+   "category": "smelting_aluminumCategory",
+   "categoryName": "Aluminum",
+   "workers": 14,
+   "maintenanceProduct": "Product_Virtual_MaintenanceT2",
+   "maintenancePerMonth": 12,
+   "electricityConsumedKw": 8000,
+   "electricityProducedKw": 0,
+   "mechPowerProducedKw": 0,
+   "computingConsumed": 0,
+   "buildCosts": [
+    {
+     "product": "Product_ConstructionParts4",
+     "quantity": 300
+    }
+   ],
+   "tier": 0,
+   "unlockedBy": [
+    "ResearchAluminumSmelting"
+   ],
+   "recipes": [
+    "AluminumCell:AluminumElectrolysis"
+   ]
+  },
+  {
+   "id": "ArcFurnace",
+   "name": "Arc furnace",
+   "description": "Melts metals via a powerful electric arc. The arc is deployed using graphite anodes that are partially spent during the process due to the high heat. Beware that the furnace consumes a significant amount of power. It would be polite to notify your local power plant before turning this on.",
+   "kind": "MachineProto",
+   "category": "smelting_siliconCategory",
+   "categoryName": "Silicon",
+   "workers": 12,
+   "maintenanceProduct": "Product_Virtual_MaintenanceT1",
+   "maintenancePerMonth": 8,
+   "electricityConsumedKw": 4000,
+   "electricityProducedKw": 0,
+   "mechPowerProducedKw": 0,
+   "computingConsumed": 0,
+   "buildCosts": [
+    {
+     "product": "Product_ConstructionParts3",
+     "quantity": 160
+    }
+   ],
+   "tier": 0,
+   "nextTier": "ArcFurnace2",
+   "previousTier": "SmeltingFurnaceT2",
+   "unlockedBy": [
+    "ResearchArcFurnaceT1"
+   ],
+   "recipes": [
+    "ArcFurnace:IronSmeltingArcScrapT1",
+    "ArcFurnace:IronSmeltingArcT1",
+    "ArcFurnace:CopperSmeltingArcScrapT1"
+   ]
+  }
+ ],
+ "recipes": [
+  {
+   "key": "AirSeparator:AirSeparation",
+   "recipeId": "AirSeparation",
+   "building": "AirSeparator",
+   "durationSec": 20,
+   "electricityKw": 400,
+   "computingConsumed": 0,
+   "workers": 6,
+   "inputs": [],
+   "outputs": [
+    {
+     "product": "Product_Oxygen",
+     "quantity": 12,
+     "perMinute": 36
+    },
+    {
+     "product": "Product_Nitrogen",
+     "quantity": 12,
+     "perMinute": 36
+    }
+   ]
+  },
+  {
+   "key": "AlloyMixer:TitaniumAlloyMixing",
+   "recipeId": "TitaniumAlloyMixing",
+   "building": "AlloyMixer",
+   "durationSec": 20,
+   "electricityKw": 1000,
+   "computingConsumed": 0,
+   "workers": 12,
+   "inputs": [
+    {
+     "product": "Product_MoltenTitanium",
+     "quantity": 32,
+     "perMinute": 96
+    },
+    {
+     "product": "Product_MoltenAluminum",
+     "quantity": 4,
+     "perMinute": 12
+    }
+   ],
+   "outputs": [
+    {
+     "product": "Product_MoltenTitaniumAlloy",
+     "quantity": 36,
+     "perMinute": 108
+    }
+   ]
+  },
+  {
+   "key": "AluminumCell:AluminumElectrolysis",
+   "recipeId": "AluminumElectrolysis",
+   "building": "AluminumCell",
+   "durationSec": 40,
+   "electricityKw": 8000,
+   "computingConsumed": 0,
+   "workers": 14,
+   "inputs": [
+    {
+     "product": "Product_Alumina",
+     "quantity": 16,
+     "perMinute": 24
+    },
+    {
+     "product": "Product_Graphite",
+     "quantity": 4,
+     "perMinute": 6
+    }
+   ],
+   "outputs": [
+    {
+     "product": "Product_MoltenAluminum",
+     "quantity": 16,
+     "perMinute": 24
+    },
+    {
+     "product": "Product_CarbonDioxide",
+     "quantity": 12,
+     "perMinute": 18
+    }
+   ]
+  }
+ ],
+ "farming": {
+  "farmCrops": [
+   {
+    "farm": "FarmT4",
+    "crop": "Crop_Potato",
+    "product": "Product_Potato",
+    "yieldPerHarvest": 87,
+    "daysToGrow": 90,
+    "yieldPerMonth": 29,
+    "waterPerDay": 1.5,
+    "fertilityPerDayPct": 0.437
+   },
+   {
+    "farm": "FarmT4",
+    "crop": "Crop_Corn",
+    "product": "Product_Corn",
+    "yieldPerHarvest": 99,
+    "daysToGrow": 120,
+    "yieldPerMonth": 24.75,
+    "waterPerDay": 1.663,
+    "fertilityPerDayPct": 0.5
+   },
+   {
+    "farm": "FarmT4",
+    "crop": "Crop_Wheat",
+    "product": "Product_Wheat",
+    "yieldPerHarvest": 87,
+    "daysToGrow": 180,
+    "yieldPerMonth": 14.5,
+    "waterPerDay": 1.324,
+    "fertilityPerDayPct": 0.437
+   }
+  ],
+  "animalFarms": [
+   {
+    "id": "ChickenFarm",
+    "animal": "Product_Chicken",
+    "animalsCapacity": 500,
+    "fullFarmInputsPerMonth": [
+     {
+      "product": "Product_AnimalFeed",
+      "quantity": 15
+     },
+     {
+      "product": "Product_Water",
+      "quantity": 18
+     }
+    ],
+    "fullFarmOutputsPerMonth": [
+     {
+      "product": "Product_Eggs",
+      "quantity": 7.5
+     },
+     {
+      "product": "Product_ChickenCarcass",
+      "quantity": 10
+     }
+    ]
+   }
+  ]
+ },
+ "settlement": {
+  "modules": [
+   {
+    "id": "SettlementHouseholdGoodsModule",
+    "need": "HouseholdGoodsNeed",
+    "input": "Product_HouseholdGoods",
+    "inputPer100PopsPerMonth": 1,
+    "electricityConsumedKw": 150
+   },
+   {
+    "id": "SettlementHouseholdAppliancesModule",
+    "need": "HouseholdAppliancesNeed",
+    "input": "Product_HouseholdAppliances",
+    "inputPer100PopsPerMonth": 0.7,
+    "electricityConsumedKw": 200
+   },
+   {
+    "id": "SettlementConsumerElectronicsModule",
+    "need": "ConsumerElectronicsNeed",
+    "input": "Product_ConsumerElectronics",
+    "inputPer100PopsPerMonth": 0.36,
+    "electricityConsumedKw": 350
+   },
+   {
+    "id": "SettlementWaterModule",
+    "need": "WaterNeed",
+    "input": "Product_Water",
+    "inputPer100PopsPerMonth": 4.8,
+    "output": "Product_WasteWater",
+    "outputPer100PopsPerMonth": 4,
+    "electricityConsumedKw": 100
+   }
+  ],
+  "foods": [
+   {
+    "product": "Product_Potato",
+    "category": "FoodCategory_Carbs",
+    "categoryHasHealthBenefit": true,
+    "per100PopsPerMonth": 4.2,
+    "unityProvided": 0.150390625
+   },
+   {
+    "product": "Product_Corn",
+    "category": "FoodCategory_Carbs",
+    "categoryHasHealthBenefit": true,
+    "per100PopsPerMonth": 3,
+    "unityProvided": 0.150390625
+   },
+   {
+    "product": "Product_Bread",
+    "category": "FoodCategory_Carbs",
+    "categoryHasHealthBenefit": true,
+    "per100PopsPerMonth": 2,
+    "unityProvided": 0.2998046875
+   }
+  ],
+  "hospitalSuppliesPer100PopsPerMonth": [
+   {
+    "product": "Product_MedicalSupplies",
+    "quantity": 0.5
+   },
+   {
+    "product": "Product_MedicalSupplies2",
+    "quantity": 0.5
+   },
+   {
+    "product": "Product_MedicalSupplies3",
+    "quantity": 0.5
+   }
+  ],
+  "computingPer100Pops": 5.76,
+  "electricityKwPer100Pops": 109.961
+ },
+ "research": [
+  {
+   "id": "ResearchAdvancedLogisticsControl",
+   "name": "Advanced logistics control",
+   "parents": [
+    "ResearchFuelStation"
+   ],
+   "unlocks": [
+    "TechnologyCustomRoutes"
+   ],
+   "maxResearchCount": 1
+  },
+  {
+   "id": "ResearchAdvancedSmelting",
+   "name": "Advanced smelting",
+   "parents": [
+    "ResearchResearchLab3"
+   ],
+   "unlocks": [
+    "SmeltingFurnaceT2",
+    "Product_IronScrap",
+    "Product_Coal"
+   ],
+   "maxResearchCount": 1
+  },
+  {
+   "id": "ResearchAluminumSmelting",
+   "name": "Aluminum smelting",
+   "parents": [
+    "ResearchResearchLab4"
+   ],
+   "unlocks": [
+    "AluminumCell",
+    "Product_Alumina",
+    "Product_Graphite"
+   ],
+   "maxResearchCount": 1
+  }
+ ]
+}

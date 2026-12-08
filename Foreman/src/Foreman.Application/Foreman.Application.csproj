@@ -14,4 +14,11 @@
     <Description>Foreman's application layer: the models of the Foreman mod's web API routes and the game's own web API, and the logic the mod and the advisor share.</Description>
   </PropertyGroup>
 
+  <!-- The source generator writes the JSON writer's Write methods into this project at build time; it is a compiler
+  plugin only (analyzer), not a reference: nothing of it ships. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Foreman.Application.JsonGenerator\Foreman.Application.JsonGenerator.csproj"
+      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
 </Project>

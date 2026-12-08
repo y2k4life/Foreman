@@ -1,0 +1,145 @@
+{
+ "population": 1481,
+ "homeless": 0,
+ "housingCapacity": 1540,
+ "freeHousing": 59,
+ "populationChangeLastMonth": 0,
+ "starvedLastMonth": 0,
+ "starving": false,
+ "monthsOfFood": 23,
+ "freeWorkers": 246,
+ "freeWorkersOrMissing": 246,
+ "workersWithheld": 0,
+ "workersNeeded": 1200,
+ "workersAssigned": 1200,
+ "workersByBuilding": [
+  {
+   "building": "AssemblyElectrifiedT2",
+   "name": "Assembly III",
+   "count": 20,
+   "needed": 160,
+   "assigned": 160
+  },
+  {
+   "building": "SmeltingFurnaceT2",
+   "name": "Blast furnace II",
+   "count": 5,
+   "needed": 90,
+   "assigned": 90
+  },
+  {
+   "building": "OilRigCost1",
+   "name": "Oil rig",
+   "count": 1,
+   "needed": 72,
+   "assigned": 72
+  }
+ ],
+ "health": {
+  "lastMonth": 20.53,
+  "thisMonth": 0,
+  "causes": [
+   {
+    "category": "HealthPointsCat_WaterPollution",
+    "name": "Water pollution",
+    "change": -6.6,
+    "max": -6.6
+   },
+   {
+    "category": "HealthPointsCat_AirPollution",
+    "name": "Air pollution",
+    "change": -3.71,
+    "max": -3.71
+   },
+   {
+    "category": "HealthPointsCat_AirPollutionVehicles",
+    "name": "Vehicles pollution",
+    "change": -0.93,
+    "max": -0.93
+   }
+  ]
+ },
+ "settlements": [
+  {
+   "id": 14,
+   "population": 1481,
+   "housingCapacity": 1540,
+   "freeHousing": 59,
+   "starving": false,
+   "starvedLastMonth": 0,
+   "monthsOfFood": 23,
+   "landfill": 0.28,
+   "landfillLimit": 308,
+   "wastePenalty": 0,
+   "housing": [
+    {
+     "id": 14,
+     "building": "HousingT2",
+     "name": "Housing II",
+     "population": 140,
+     "capacity": 140
+    },
+    {
+     "id": 15,
+     "building": "HousingT2",
+     "name": "Housing II",
+     "population": 140,
+     "capacity": 140
+    },
+    {
+     "id": 68,
+     "building": "HousingT2",
+     "name": "Housing II",
+     "population": 140,
+     "capacity": 140
+    }
+   ],
+   "foods": [
+    {
+     "product": "Product_Bread",
+     "name": "Bread",
+     "category": "FoodCategory_Carbs",
+     "perMonth": 0,
+     "stored": 0,
+     "capacity": 0,
+     "satisfied": false
+    },
+    {
+     "product": "Product_Corn",
+     "name": "Corn",
+     "category": "FoodCategory_Carbs",
+     "perMonth": 8.88,
+     "stored": 0,
+     "capacity": 0,
+     "satisfied": false
+    },
+    {
+     "product": "Product_Potato",
+     "name": "Potato",
+     "category": "FoodCategory_Carbs",
+     "perMonth": 24.9,
+     "stored": 399,
+     "capacity": 400,
+     "satisfied": true
+    }
+   ],
+   "needs": [
+    {
+     "need": "FoodNeed",
+     "name": "Food",
+     "metLastMonth": 100
+    },
+    {
+     "need": "PowerNeed",
+     "name": "Electricity",
+     "metLastMonth": 100
+    },
+    {
+     "need": "WaterNeed",
+     "name": "Water",
+     "metLastMonth": 98
+    }
+   ]
+  }
+ ]
+}

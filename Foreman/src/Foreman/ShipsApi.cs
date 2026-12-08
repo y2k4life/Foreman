@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Foreman.Application.Domain.Ships;
+using Foreman.Application.Http;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Buildings.Cargo;
@@ -42,6 +43,8 @@ internal sealed class ShipsApi
         "Times are in game months, rates per month. A ship on a mine or oil rig only departs when it can fill its hold.")]
     private WebRouteResponse Ships(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray<string>.Empty, out WebRouteResponse error))
         {
             return error;
@@ -55,7 +58,7 @@ internal sealed class ShipsApi
                 ? _worldMap.Value.Mines.AsEnumerable().Select(DescribeMine).OrderBy(x => x.Id).ToList()
                 : new List<MineInfo>(),
         };
-        return JsonDefaults.Response(response);
+        return RouteJson.Response(response, timer);
     }
 
     private static ShipInfo DescribeShip(CargoShipV2 ship)
