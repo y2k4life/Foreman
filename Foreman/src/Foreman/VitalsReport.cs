@@ -150,16 +150,17 @@ internal sealed class VitalsReport
 
     /// <summary>
     /// The game keeps no months for a statistic that was always 0 (diesel never made), and fewer for one that started
-    /// later: the missing older months are 0. Pads the shorter series at the oldest end to the longer one's length.
+    /// later: the missing older months are 0. Pads both at the oldest end to the save's age in months (the population
+    /// series, kept from the start), or to the longer one.
     /// </summary>
-    private static (List<double> A, List<double> B) Aligned(List<double> a, List<double> b)
+    private (List<double> A, List<double> B) Aligned(List<double> a, List<double> b)
     {
-        int count = Math.Max(a.Count, b.Count);
+        int count = Math.Max(Math.Max(a.Count, b.Count), Series("people.population").Count);
         return (Enumerable.Repeat(0.0, count - a.Count).Concat(a).ToList(), Enumerable.Repeat(0.0, count - b.Count).Concat(b).ToList());
     }
 
     /// <summary>a − b per month, oldest first; a month one of them lacks counts as 0 there.</summary>
-    private static List<double> Minus(List<double> a, List<double> b)
+    private List<double> Minus(List<double> a, List<double> b)
     {
         (List<double> left, List<double> right) = Aligned(a, b);
         return left.Select((value, i) => value - right[i]).ToList();
