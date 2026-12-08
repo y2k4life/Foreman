@@ -78,9 +78,10 @@ jobs:
           | ``Foreman_$v.zip`` | The mod, with the dashboard inside. Extract into ``%APPDATA%\Captain of Industry\Mods``. |
           | ``foreman-advisor.mcpb`` | Optional: the AI advisor for Claude Desktop. |
           | ``Foreman.Advisor.exe`` | Optional: the AI advisor for Claude Code, VS Code, Cursor, LM Studio and other local AI apps. |
+          | ``THIRD-PARTY-NOTICES.md`` | The licenses of the third-party code in the mod, its dashboard and the advisor. |
 
           Setup: see the [README](https://github.com/${{ github.repository }}#get-started).
           "@
           gh release create "v$v" --repo $env:GITHUB_REPOSITORY @flags --target $env:GITHUB_SHA `
             --title "Foreman $v" --notes $notes --generate-notes `
-            artifacts/advisor/Foreman.Advisor.exe artifacts/foreman-advisor.mcpb
+            artifacts/advisor/Foreman.Advisor.exe artifacts/foreman-advisor.mcpb THIRD-PARTY-NOTICES.md
