@@ -749,7 +749,9 @@ internal sealed class VitalsReport
                 ProductBalance balance = BalanceOf(_foodProducts.TryGetValue(food.Product, out ProductProto product) ? product : null);
                 double farmAverage = farmYieldPerMonth.TryGetValue(food.Product, out double perMonth) ? perMonth : 0;
                 double average = farmAverage > 0 ? farmAverage : balance.YearMade;
-                double stored = balance.Stored + food.Stored;
+                // The market's food sits in a global buffer, which the game already counts in the product's stored
+                // total; adding it again counted it twice. The larger of the two covers either case.
+                double stored = Math.Max(balance.Stored, food.Stored);
 
                 var line = new FoodBalance
                 {
