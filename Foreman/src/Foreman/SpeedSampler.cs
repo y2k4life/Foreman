@@ -19,6 +19,9 @@ internal sealed class SpeedSampler
     /// <summary>Real seconds of unpaused play the measure is taken over.</summary>
     private const double WindowSeconds = 60;
 
+    /// <summary>The shortest span measured from: half the window, so a late sample does not hide the speed.</summary>
+    private const double MinSeconds = 30;
+
     /// <summary>One sample a real second is plenty.</summary>
     private const double SampleEverySeconds = 1;
 
@@ -41,7 +44,7 @@ internal sealed class SpeedSampler
 
     /// <summary>
     /// Game speed over the last minute of unpaused play at the chosen speed, between 0.1x and the chosen speed; null
-    /// until there is a minute of it.
+    /// until there are 30 seconds of it.
     /// </summary>
     public double? Measured
     {
@@ -62,7 +65,7 @@ internal sealed class SpeedSampler
                 }
 
                 double seconds = last.Seconds - first.Seconds;
-                if (seconds < WindowSeconds - SampleEverySeconds)
+                if (seconds < MinSeconds)
                 {
                     return null;
                 }

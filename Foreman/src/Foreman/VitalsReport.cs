@@ -148,17 +148,30 @@ internal sealed class VitalsReport
     private List<double> Series(string id) =>
         _history?.Series.FirstOrDefault(series => series.Id == id)?.Values ?? new List<double>();
 
-    /// <summary>a − b for the months both have, oldest first.</summary>
+    /// <summary>
+    /// The game keeps no months for a statistic that was always 0 (diesel never made), and fewer for one that started
+    /// later: the missing older months are 0. Pads the shorter series at the oldest end to the longer one's length.
+    /// </summary>
+    private static (List<double> A, List<double> B) Aligned(List<double> a, List<double> b)
+    {
+        int count = Math.Max(a.Count, b.Count);
+        return (Enumerable.Repeat(0.0, count - a.Count).Concat(a).ToList(), Enumerable.Repeat(0.0, count - b.Count).Concat(b).ToList());
+    }
+
+    /// <summary>a − b per month, oldest first; a month one of them lacks counts as 0 there.</summary>
     private static List<double> Minus(List<double> a, List<double> b)
     {
-        int count = Math.Min(a.Count, b.Count);
-        return Enumerable.Range(0, count).Select(i => a[a.Count - count + i] - b[b.Count - count + i]).ToList();
+        (List<double> left, List<double> right) = Aligned(a, b);
+        return left.Select((value, i) => value - right[i]).ToList();
     }
 
     /// <summary>A stock's run-out from its monthly made and used; null without the history.</summary>
     private VitalsRunOut StockRunOut(string measure, string unit, double stored, List<double> made, List<double> used,
-        VitalsLevel max = VitalsLevel.Critical) =>
-        RunOutRules.Stock(measure, unit, stored, Trend.OfFlows(made, used, null), _speed, max);
+        VitalsLevel max = VitalsLevel.Critical)
+    {
+        (List<double> madeMonths, List<double> usedMonths) = Aligned(made, used);
+        return RunOutRules.Stock(measure, unit, stored, Trend.OfFlows(madeMonths, usedMonths, null), _speed, max);
+    }
 
     /// <summary>A level's run-out to <paramref name="line"/> from its monthly values; null when the game has none.</summary>
     private VitalsRunOut LevelRunOut(string measure, string unit, double now, List<double> values, double line, string lineText,
