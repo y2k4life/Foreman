@@ -66,7 +66,7 @@ export function RunOutLine({ row, speedUsed }: { row: VitalsRow; speedUsed: numb
       text = `${r.measure}: too little history yet`
       break
     case "batches":
-      text = `${r.measure}: one load seen, waiting for the next`
+      text = `${r.measure}: one big month seen (a delivery or a new source), waiting for more`
       break
     default:
       text =
@@ -84,7 +84,7 @@ export function RunOutLine({ row, speedUsed }: { row: VitalsRow; speedUsed: numb
 }
 
 /**
- * The death-spiral check from the mod: the same ten rows in the same order every read, each with a fixed verdict.
+ * The death-spiral check from the mod: the same ten rows in the same order every read, each with its level and run-out.
  * `compact` (Overview) shows the reason only for rows that are not OK.
  */
 export function VitalsCard({ compact = false }: { compact?: boolean }) {

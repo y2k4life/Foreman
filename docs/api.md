@@ -28,7 +28,7 @@ Paths below are relative to `/api/v1/mod/foreman/`.
 
 | Route | Parameters | What it returns |
 |---|---|---|
-| `vitals` | | The death-spiral check: fixed rows (power, maintenance, supplies, workers, food, health, Unity, housing, needs, waste), each `critical`, `watch` or `ok` from fixed thresholds, with a status and why; an overall verdict; every food's demand against average production; health by cause; Unity by source |
+| `vitals` | | The death-spiral check: fixed rows (power, maintenance, supplies, workers, food, health, Unity, housing, needs, waste), each `critical`, `watch` or `ok` from what is happening now (`levelNow`) and when it runs out at its trend (`runOut`: game months, and real minutes at the measured speed; watch under 60, critical under 30), with a status and why; the speeds used; an overall verdict; every food's demand against average production; health by cause; Unity by source |
 | `history` | `range` = `days` (up to 120), `months` (default, up to 120) or `years` (up to 100); `count` = values per series | The vitals numbers over time from the game's own statistics, back to the start of the save: electricity generated, used and capacity; maintenance produced, used, stock and capacity per tier; Unity generated and spent; health gained and lost; population, housing, workers needed, born and lost; each need's % met. Oldest first; every series ends with the last full period |
 | `alerts` | | The game's active notifications: message, kind, style (`critical`, `warning`, `success`) and the building or vehicle they are about |
 

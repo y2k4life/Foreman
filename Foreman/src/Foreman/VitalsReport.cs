@@ -148,17 +148,31 @@ internal sealed class VitalsReport
     private List<double> Series(string id) =>
         _history?.Series.FirstOrDefault(series => series.Id == id)?.Values ?? new List<double>();
 
-    /// <summary>a − b for the months both have, oldest first.</summary>
-    private static List<double> Minus(List<double> a, List<double> b)
+    /// <summary>
+    /// The game keeps no months for a statistic that was always 0 (diesel never made), and fewer for one that started
+    /// later: the missing older months are 0. Pads both at the oldest end to the save's age in months (the population
+    /// series, kept from the start), or to the longer one.
+    /// </summary>
+    private (List<double> A, List<double> B) Aligned(List<double> a, List<double> b)
     {
-        int count = Math.Min(a.Count, b.Count);
-        return Enumerable.Range(0, count).Select(i => a[a.Count - count + i] - b[b.Count - count + i]).ToList();
+        int count = Math.Max(Math.Max(a.Count, b.Count), Series("people.population").Count);
+        return (Enumerable.Repeat(0.0, count - a.Count).Concat(a).ToList(), Enumerable.Repeat(0.0, count - b.Count).Concat(b).ToList());
+    }
+
+    /// <summary>a − b per month, oldest first; a month one of them lacks counts as 0 there.</summary>
+    private List<double> Minus(List<double> a, List<double> b)
+    {
+        (List<double> left, List<double> right) = Aligned(a, b);
+        return left.Select((value, i) => value - right[i]).ToList();
     }
 
     /// <summary>A stock's run-out from its monthly made and used; null without the history.</summary>
     private VitalsRunOut StockRunOut(string measure, string unit, double stored, List<double> made, List<double> used,
-        VitalsLevel max = VitalsLevel.Critical) =>
-        RunOutRules.Stock(measure, unit, stored, Trend.OfFlows(made, used, null), _speed, max);
+        VitalsLevel max = VitalsLevel.Critical)
+    {
+        (List<double> madeMonths, List<double> usedMonths) = Aligned(made, used);
+        return RunOutRules.Stock(measure, unit, stored, Trend.OfFlows(madeMonths, usedMonths, null), _speed, max);
+    }
 
     /// <summary>A level's run-out to <paramref name="line"/> from its monthly values; null when the game has none.</summary>
     private VitalsRunOut LevelRunOut(string measure, string unit, double now, List<double> values, double line, string lineText,
@@ -370,7 +384,14 @@ internal sealed class VitalsReport
 
         // "On paper": the game's capacity counts generators that may lack steam or fuel, and a month's use hides the
         // peaks; the fuels are under SUPPLIES and the drops are the rule above.
-        List<double> headroom = Minus(Series("power.capacity"), Series("power.consumed"));
+        // No grid yet (nothing made or used power in the months read): 0 headroom is not a shortage.
+        List<double> used = Series("power.consumed");
+        if (!used.Any(kw => kw > 0) && grid.DemandKw <= 0)
+        {
+            return row;
+        }
+
+        List<double> headroom = Minus(Series("power.capacity"), used);
         return RunOutRules.Apply(row, LevelRunOut("power headroom on paper", "kW", headroom.LastOrDefault(), headroom, 0, "0 kW"));
     }
 
@@ -386,7 +407,9 @@ internal sealed class VitalsReport
             if (kind.Stored <= 0 && kind.NeededPerMonth > 0)
             {
                 level = VitalsLevel.Critical;
-                why.Add($"{kind.Name} is EMPTY: buildings and vehicles break down, including the ones that make maintenance");
+                why.Add(kind.Capacity <= 0
+                    ? $"no {kind.Name} depot or storage yet, and buildings need {Format(kind.NeededPerMonth)}/month: build a maintenance depot before they break down"
+                    : $"{kind.Name} is EMPTY: buildings and vehicles break down, including the ones that make maintenance");
             }
             else if (kind.Capacity > 0 && kind.Stored >= kind.Capacity * 0.9)
             {
@@ -726,7 +749,9 @@ internal sealed class VitalsReport
                 ProductBalance balance = BalanceOf(_foodProducts.TryGetValue(food.Product, out ProductProto product) ? product : null);
                 double farmAverage = farmYieldPerMonth.TryGetValue(food.Product, out double perMonth) ? perMonth : 0;
                 double average = farmAverage > 0 ? farmAverage : balance.YearMade;
-                double stored = balance.Stored + food.Stored;
+                // The market's food sits in a global buffer, which the game already counts in the product's stored
+                // total; adding it again counted it twice. The larger of the two covers either case.
+                double stored = Math.Max(balance.Stored, food.Stored);
 
                 var line = new FoodBalance
                 {

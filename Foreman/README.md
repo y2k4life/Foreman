@@ -88,22 +88,27 @@ lists every route.
 `check_base` and `check_settlement` start with the same VITALS table. It is computed in the Foreman mod
 (`/api/v1/mod/foreman/vitals`, `VitalsApi.cs`) and only formatted here (`VitalsCheck.cs`), so the dashboard's Vitals page
 shows exactly the same rows. Always the same ten rows, in this order, each **CRITICAL** (act now), **WATCH** (going the
-wrong way) or **OK**, from fixed thresholds, so two runs on the same game give the same verdicts:
+wrong way) or **OK**. Each row is judged twice: what is happening now (the table below), and when it runs out at its
+trend. That run-out is in real minutes at the speed the game really runs (measured over the last minute of play):
+**WATCH** under 60 real minutes, **CRITICAL** under 30, so CRITICAL still leaves time to fix it. The row takes the worse
+of the two. The same game read twice gives the same verdicts; a faster speed brings the run-out closer.
 
-| Row | CRITICAL | WATCH |
-|---|---|---|
-| Power | demand not met in any sim step of the last 60 s | a generator shaft under 25% charge; peak demand over 80% of what the generators can give |
-| Maintenance | a maintenance kind is empty, or falling with < 120 months left | falling with < 600 months left; a depot short of input, workers or power |
-| Supplies | what vehicles (diesel), boilers, maintenance depots and farms (fertilizer) run on: empty and made slower than used, or < 120 months left | < 600 months left; a boiler fuel that is out while power is still met; a fertilizer ingredient |
-| Workers | workers withheld (starving) or missing | under 3% spare |
-| Food | starving, or < 3 months of food | < 6 months; the only food of a health group made slower than eaten |
-| Health | below 0% (population shrinks, Unity falls) | under 5%, or a disease going round |
-| Unity | falling, and empty or < 120 months left | falling |
-| Housing | | homeless |
+| Row | CRITICAL now | WATCH now | Runs out (trend of the last 24 game months) |
+|---|---|---|---|
+| Power | demand not met in the last 2 game seconds | demand not met in the last minute; a generator shaft under 25% charge; peak demand over 80% of what the generators can give | headroom on paper (capacity − use) reaching 0 |
+| Maintenance | a maintenance kind is empty | a depot short of input, workers or power | each kind's stock (not when over 90% full: the depots wait for room) |
+| Supplies | what vehicles (diesel), boilers, maintenance depots and farms (fertilizer) run on: empty and made slower than used | a boiler fuel that is out while power is still met; a fertilizer ingredient | each product's stock; boiler fuels and fertilizer ingredients no worse than WATCH |
+| Workers | workers withheld (starving) or missing | under 3% spare | spare workers (population − workers needed) reaching 0 |
+| Food | starving | the only food of a health group made slower than eaten | the game's own months of food, worst settlement |
+| Health | below 0% (population shrinks, Unity falls) | under 5%, or a disease going round | net health (gained − lost) reaching 0% |
+| Unity | empty | falling | the Unity stock |
+| Housing | | homeless | free housing reaching 0, no worse than WATCH |
 | Needs | a need (other than food) under 80% met | under 100% |
 | Waste | | over the limit (costs health) or above 80% of it |
 
-"Months left" uses last year's made and used rates (1 month = 1 minute). Notes that are not a risk by themselves
+A game month is 1 minute at 1x; the run-out divides by the speed. A row that got better in the last few months says
+"checking" instead of warning, one that got worse counts at once, a stock with one big month (a delivery, or a new source just started) waits for more months,
+and under 8 game months of history there is no run-out yet. Notes that are not a risk by themselves
 (Unity at the cap, housing full, a shaft with turbines but no generators, one food short while others of its group
 keep up) are shown on OK rows. A VERDICT line names the rows to look at first. The rows need the mod rebuilt with
 the vitals route; without it the table says so and the rest of `check_base` still runs.

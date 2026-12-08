@@ -8,7 +8,7 @@ namespace Foreman.Advisor;
 
 /// <summary>
 /// Formats the Foreman vitals route (<c>/api/v1/mod/foreman/vitals</c>): the things that start a death spiral, each with
-/// a fixed verdict computed in the mod (<c>VitalsReport.cs</c>), so the MCP tools and the dashboard show the same rows
+/// a level computed in the mod from now and from its run-out in real minutes (<c>VitalsReport.cs</c>), so the MCP tools and the dashboard show the same rows
 /// from one set of rules. <see cref="Table"/> heads check_base and check_settlement; <see cref="FoodDetail"/> and
 /// <see cref="HealthDetail"/> are check_settlement's detail.
 /// </summary>
@@ -38,6 +38,9 @@ internal sealed class VitalsCheck
         }
     }
 
+    /// <summary>The speed the vitals times use (measured, else chosen); 1 without the route.</summary>
+    public double SpeedUsed => _vitals?.SpeedUsed is double speed && speed > 0 ? speed : 1;
+
     public string Table()
     {
         if (_vitals is null)
@@ -47,8 +50,8 @@ internal sealed class VitalsCheck
 
         var text = new StringBuilder();
         string speed = _vitals.MeasuredSpeed is double measured
-            ? $"the game runs at {Fmt(measured)}x (chosen {_vitals.Speed}x)"
-            : $"the chosen speed {_vitals.Speed}x (not measured yet)";
+            ? $"{Fmt(measured)}x, the speed the game runs at (chosen {_vitals.Speed}x)"
+            : $"{_vitals.Speed}x, the chosen speed (not measured yet)";
         text.AppendLine("VITALS (what starts a death spiral; same rows in the same order every run; CRITICAL = runs out within " +
             $"{Fmt(_vitals.Thresholds.RedMinutes)} real minutes or broken now, WATCH = within {Fmt(_vitals.Thresholds.YellowMinutes)}; " +
             $"1 game month = 1 minute at 1x, real minutes at {speed}{(_vitals.Paused ? ", paused" : "")}):");

@@ -233,7 +233,8 @@ public static class LiveTools
         "STARVED (which input is short), CAN'T WORK; plus workers and electricity, the game's alerts, maintenance and " +
         "Unity trend, the farms for crops that are running out (next harvest against stock) and the main ship. " +
         "It starts with a VITALS table: the things that start a death spiral (power, maintenance, supplies, workers, " +
-        "food, health, Unity, housing, needs, waste), always the same rows with fixed CRITICAL / WATCH / OK verdicts. " +
+        "food, health, Unity, housing, needs, waste), always the same rows, each CRITICAL / WATCH / OK from what is happening now and from when it runs out at its trend, " +
+        "in real minutes at the game's measured speed (WATCH under 60, CRITICAL under 30). " +
         "Use this for 'check my base'. Report the VITALS rows in the order given, with their verdicts, before the details; " +
         "check_settlement has the food, health and Unity detail.")]
     public static async Task<string> CheckBase(DataStore store)
@@ -254,6 +255,8 @@ public static class LiveTools
                 Network = network != null ? new Network(network) : null,
                 History = await TryHistoryAsync(null, TrendMinutes),
             };
+            VitalsCheck vitals = await VitalsCheck.LoadAsync();
+            check.Speed = vitals.SpeedUsed;
             var shortIds = check.ShortProducts.ToList();
             if (shortIds.Count > 0)
             {
@@ -261,7 +264,6 @@ public static class LiveTools
                     $"/api/v1/products/sources?period={year.QueryName}&ids=" + Uri.EscapeDataString(string.Join(",", shortIds)));
             }
 
-            VitalsCheck vitals = await VitalsCheck.LoadAsync();
             return vitals.Table() + "\n" + check.Run() + await BaseTools.SummaryAsync(data, shortIds, check.ShortRates);
         }
         catch (LiveException ex)
@@ -273,7 +275,7 @@ public static class LiveTools
     [McpServerTool(Name = "check_settlement"), Description(
         "Check the people side of the running game: the same VITALS table as check_base (power, maintenance, the supplies " +
         "power, vehicles and maintenance run on, workers, food, health, Unity, housing, settlement needs, waste; each with " +
-        "a fixed CRITICAL / WATCH / OK verdict), then every food's demand against its average production by food group, " +
+        "CRITICAL / WATCH / OK from now and from its run-out in real minutes), then every food's demand against its average production by food group, " +
         "health by cause (pollution included) and Unity by source. Use this for 'how are my people / food / health / " +
         "Unity'. Report the VITALS rows in the order given, with their verdicts, before anything else.")]
     public static async Task<string> CheckSettlement(DataStore store)

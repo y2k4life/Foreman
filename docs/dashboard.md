@@ -41,9 +41,10 @@ up, and full or empty storages, with the history of the main numbers.
 
 ![Vitals history](images/vitals-history.png)
 
-The ten numbers that start a death spiral, each **Critical**, **Watch** or **OK** by fixed thresholds, so the verdict
-doesn't change between two looks: power, maintenance, supplies (what power, vehicles and maintenance run on), workers,
-food, health, Unity, housing, needs and waste. Below them: each food eaten against what is made, health by cause, Unity
+The ten numbers that start a death spiral: power, maintenance, supplies (what power, vehicles and maintenance run on),
+workers, food, health, Unity, housing, needs and waste. Each is **Critical**, **Watch** or **OK** from what is happening
+now and from when it runs out at its trend: a coloured line under the row says "runs out in ~35 min", in real minutes
+at the speed the game really runs. Watch under 60 minutes, Critical under 30, so Critical still leaves time to fix it. Below them: each food eaten against what is made, health by cause, Unity
 by source, and charts going back to the start of the save, to see whether something is getting worse and since when.
 
 ### Map

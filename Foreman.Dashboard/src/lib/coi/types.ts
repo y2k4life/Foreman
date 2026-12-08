@@ -616,7 +616,7 @@ export type Terrain = {
   mineTowers: MineTowerArea[]
 }
 
-/** /api/v1/mod/foreman/vitals: the death-spiral check, computed in the mod with fixed thresholds (same rows every read). */
+/** /api/v1/mod/foreman/vitals: the death-spiral check, computed in the mod (same rows every read; levels from now and from the run-out in real minutes). */
 export type VitalsLevel = "ok" | "watch" | "critical"
 
 /** How a run-out was worked out (see VitalsRunOut.cs). */

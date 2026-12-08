@@ -95,8 +95,9 @@ public sealed class Trend
     public int Batches { get; private set; }
 
     /// <summary>
-    /// Points in the fitted months far from the rest (loads: a ship, a harvest), counted even when there are too few for
-    /// <see cref="Batches"/>. One load alone cannot tell the average: between two loads the series only falls.
+    /// Points in the fitted months far above the rest (loads coming in: a ship, a harvest; not a one-off use), counted
+    /// even when there are too few for <see cref="Batches"/>. One load alone cannot tell the average: between two loads
+    /// the series only falls.
     /// </summary>
     public int Loads { get; private set; }
 
@@ -299,7 +300,7 @@ public sealed class Trend
         var trend = new Trend
         {
             Mean = mean, Slope = b, SlopeError = se, N = n, ChangedMonthsAgo = changed, MeanBefore = before, Batches = batchCount,
-            Loads = FarPoints(y).Count,
+            Loads = FarPoints(y).Count(i => y[i] > Median(y.ToList())),
         };
         // The series now: the line at the last point when the slope counts, else the plain average.
         trend.Rate = trend.SlopeCounts ? a + b * n : mean;

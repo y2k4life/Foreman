@@ -19,6 +19,9 @@ internal sealed class SpeedSampler
     /// <summary>Real seconds of unpaused play the measure is taken over.</summary>
     private const double WindowSeconds = 60;
 
+    /// <summary>The shortest span measured from: half the window, so a late sample does not hide the speed.</summary>
+    private const double MinSeconds = 30;
+
     /// <summary>One sample a real second is plenty.</summary>
     private const double SampleEverySeconds = 1;
 
@@ -27,6 +30,7 @@ internal sealed class SpeedSampler
     private readonly object _lock = new object();
     private readonly Queue<Sample> _samples = new Queue<Sample>();
     private int _windowSpeed;
+    private double? _measured;
 
     public SpeedSampler(ISimLoopEvents simLoop)
     {
@@ -41,7 +45,7 @@ internal sealed class SpeedSampler
 
     /// <summary>
     /// Game speed over the last minute of unpaused play at the chosen speed, between 0.1x and the chosen speed; null
-    /// until there is a minute of it.
+    /// until there are 30 seconds of it. A pause keeps it; a speed change or a load starts again.
     /// </summary>
     public double? Measured
     {
@@ -49,28 +53,34 @@ internal sealed class SpeedSampler
         {
             lock (_lock)
             {
-                if (_samples.Count < 2)
-                {
-                    return null;
-                }
-
-                Sample first = _samples.Peek();
-                Sample last = default;
-                foreach (Sample sample in _samples)
-                {
-                    last = sample;
-                }
-
-                double seconds = last.Seconds - first.Seconds;
-                if (seconds < WindowSeconds - SampleEverySeconds)
-                {
-                    return null;
-                }
-
-                double speed = (last.Step - first.Step) / seconds / TicksPerSecondAt1x;
-                return Math.Round(Math.Max(0.1, Math.Min(speed, _windowSpeed)), 2);
+                return _measured;
             }
         }
+    }
+
+    /// <summary>The speed over the samples in the window; null under 30 seconds. Called under the lock.</summary>
+    private double? FromSamples()
+    {
+        if (_samples.Count < 2)
+        {
+            return null;
+        }
+
+        Sample first = _samples.Peek();
+        Sample last = default;
+        foreach (Sample sample in _samples)
+        {
+            last = sample;
+        }
+
+        double seconds = last.Seconds - first.Seconds;
+        if (seconds < MinSeconds)
+        {
+            return null;
+        }
+
+        double speed = (last.Step - first.Step) / seconds / TicksPerSecondAt1x;
+        return Math.Round(Math.Max(0.1, Math.Min(speed, _windowSpeed)), 2);
     }
 
     // Runs on the sim thread after every step, and also while paused.
@@ -82,6 +92,11 @@ internal sealed class SpeedSampler
             int speed = _simLoop.SimSpeedMult;
             if (_simLoop.IsSimPaused || speed != _windowSpeed)
             {
+                if (speed != _windowSpeed)
+                {
+                    _measured = null;
+                }
+
                 _samples.Clear();
                 _windowSpeed = speed;
                 if (_simLoop.IsSimPaused)
@@ -100,6 +115,8 @@ internal sealed class SpeedSampler
             {
                 _samples.Dequeue();
             }
+
+            _measured = FromSamples() ?? _measured;
         }
     }
 
