@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Vitals: the power row is red only while power is short now (the last 2 game seconds), then yellow "short N s ago" for the rest of the minute; it was red for a whole minute after any dip. The power route has `lastShortSecondsAgo`.
 - Dashboard: the Vitals rows show the run-out line in its colour; the Food page's "lasts" times are real minutes.
 - Foreman Advisor: the VITALS table shows each row's run-out.
+- Vitals: before the first power plant, the power row no longer turns red for "0 kW headroom".
 - Vitals: with no maintenance depot yet, the maintenance row says so ("build a maintenance depot") instead of "EMPTY"; still critical.
 - Foreman Advisor: `check_base` gives times left as game months and real minutes at the speed the game runs (from the vitals route); before, "min" meant game months.
 

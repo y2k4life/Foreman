@@ -370,7 +370,14 @@ internal sealed class VitalsReport
 
         // "On paper": the game's capacity counts generators that may lack steam or fuel, and a month's use hides the
         // peaks; the fuels are under SUPPLIES and the drops are the rule above.
-        List<double> headroom = Minus(Series("power.capacity"), Series("power.consumed"));
+        // No grid yet (nothing made or used power in the months read): 0 headroom is not a shortage.
+        List<double> used = Series("power.consumed");
+        if (!used.Any(kw => kw > 0) && grid.DemandKw <= 0)
+        {
+            return row;
+        }
+
+        List<double> headroom = Minus(Series("power.capacity"), used);
         return RunOutRules.Apply(row, LevelRunOut("power headroom on paper", "kW", headroom.LastOrDefault(), headroom, 0, "0 kW"));
     }
 
