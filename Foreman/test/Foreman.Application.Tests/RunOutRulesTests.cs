@@ -168,6 +168,19 @@ public sealed class RunOutRulesTests
     }
 
     [Fact]
+    public void OneOffUseIsNotALoad()
+    {
+        // Diesel never made, 400 stored, used once (2 units) in 13 months: not a delivery, and it holds.
+        Trend? trend = Trend.OfFlows(Months(13, _ => 0), Months(13, k => k == 10 ? 2 : 0), null);
+        VitalsRunOut runOut = RunOutRules.Stock("Diesel stock", "units", 400, trend, 1);
+
+        Assert.NotNull(trend);
+        Assert.Equal(0, trend.Loads);
+        Assert.NotEqual("batches", runOut.State);
+        Assert.Equal(VitalsLevel.Ok, runOut.Level);
+    }
+
+    [Fact]
     public void YoungSaveIsTooRecent()
     {
         VitalsRunOut runOut = RunOutRules.Stock("Diesel stock", "units", 500, Trend.OfFlows(Months(3, _ => 0), Months(3, _ => 50), null), 1);

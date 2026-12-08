@@ -50,8 +50,8 @@ internal sealed class VitalsCheck
 
         var text = new StringBuilder();
         string speed = _vitals.MeasuredSpeed is double measured
-            ? $"the game runs at {Fmt(measured)}x (chosen {_vitals.Speed}x)"
-            : $"the chosen speed {_vitals.Speed}x (not measured yet)";
+            ? $"{Fmt(measured)}x, the speed the game runs at (chosen {_vitals.Speed}x)"
+            : $"{_vitals.Speed}x, the chosen speed (not measured yet)";
         text.AppendLine("VITALS (what starts a death spiral; same rows in the same order every run; CRITICAL = runs out within " +
             $"{Fmt(_vitals.Thresholds.RedMinutes)} real minutes or broken now, WATCH = within {Fmt(_vitals.Thresholds.YellowMinutes)}; " +
             $"1 game month = 1 minute at 1x, real minutes at {speed}{(_vitals.Paused ? ", paused" : "")}):");
