@@ -21,6 +21,9 @@ public static class RunOutRules
     /// <summary>Runs out within this many real minutes: critical (red).</summary>
     public const double RedMinutes = 30;
 
+    /// <summary>Real minutes past which a run-out is not counted down: the row holds (10 hours).</summary>
+    public const double HoldsMinutes = 600;
+
     /// <summary>The slowest speed counted, so a game that barely runs does not give endless minutes.</summary>
     private const double MinSpeed = 0.1;
 
@@ -200,6 +203,15 @@ public static class RunOutRules
         }
 
         double minutes = RealMinutes(months, speed);
+        if (minutes >= HoldsMinutes && runOut.State is not "estimate" and not "now")
+        {
+            // A countdown many hours away helps nobody: it holds, as check_base says past 10 hours.
+            runOut.State = runOut.State == "average" ? "average" : "holds";
+            runOut.Level = VitalsLevel.Ok;
+            runOut.Text = $"{runOut.Measure}: holds (not at {runOut.Line} for over {FormatMinutes(HoldsMinutes)} at this rate)";
+            return runOut;
+        }
+
         runOut.GameMonthsLeft = Round(months);
         runOut.RealMinutesLeft = Round(minutes);
         runOut.Level = LevelOf(minutes, runOut.MaxLevel);

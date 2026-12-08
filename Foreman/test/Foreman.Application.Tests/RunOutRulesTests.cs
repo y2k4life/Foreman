@@ -181,6 +181,19 @@ public sealed class RunOutRulesTests
     }
 
     [Fact]
+    public void HoursAwayHolds()
+    {
+        // 400 stored, falling 0.12 a month: 3,333 game months, 18.5 hours at 3x. No countdown: it holds.
+        Trend? trend = Trend.OfFlows(Months(16, _ => 0), Months(16, _ => 0.12), null);
+        VitalsRunOut runOut = RunOutRules.Stock("Diesel stock", "units", 400, trend, 3);
+
+        Assert.Equal("holds", runOut.State);
+        Assert.Equal(VitalsLevel.Ok, runOut.Level);
+        Assert.Null(runOut.RealMinutesLeft);
+        Assert.Contains("over ~10 h", runOut.Text);
+    }
+
+    [Fact]
     public void YoungSaveIsTooRecent()
     {
         VitalsRunOut runOut = RunOutRules.Stock("Diesel stock", "units", 500, Trend.OfFlows(Months(3, _ => 0), Months(3, _ => 50), null), 1);
