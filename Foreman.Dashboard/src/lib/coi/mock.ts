@@ -33,6 +33,7 @@ import type {
   Unity,
   Vitals,
   VitalsLevel,
+  VitalsRow,
   VitalsRunOut,
   World,
 } from "./types"
@@ -75,8 +76,24 @@ const flow = (perMonth: number, month: number): Flow => {
   return [Math.round(perMonth * (month / 30)), perMonth, Math.round(perMonth * months), perMonth * 12, perMonth * 12 * 58]
 }
 
+/**
+ * The demo walks one real minute per step through an 8-minute cycle so every alert can be seen without the game:
+ * maintenance ok -> watch -> critical -> ok for 3 minutes (recovered), then the speed goes from 2x to 3x for 2 minutes
+ * (levels changed by the speed, then back without "recovered").
+ */
+const DEMO_MAINTENANCE_MONTHS = [200, 80, 40, 200, 200, 200, 120, 120] as const
+
+function demoStep(): number {
+  return Math.floor(Date.now() / 60_000) % DEMO_MAINTENANCE_MONTHS.length
+}
+
+/** Chosen speed in the demo, and what the game "manages" at it. */
+function demoSpeed(): { chosen: number; measured: number } {
+  return demoStep() >= 6 ? { chosen: 3, measured: 3 } : { chosen: 2, measured: 1.8 }
+}
+
 function gameInfo(): GameInfo {
-  return { date: DATE, tick: 1_254_000, isPaused: false, speed: 1, gameId: "demo", sessionId: "demo" }
+  return { date: DATE, tick: 1_254_000, isPaused: false, speed: demoSpeed().chosen, gameId: "demo", sessionId: "demo" }
 }
 
 function catalog(): ProductCatalog {
@@ -846,10 +863,17 @@ function layoutMachines(): MachineDetail[] {
   }))
 }
 
+/** A row whose level comes from its run-out (worse of now and the run-out). */
+function withRunOut(row: Omit<VitalsRow, "runOut">, runOut: VitalsRunOut): VitalsRow {
+  const rank = { ok: 0, watch: 1, critical: 2 } as const
+  return { ...row, level: rank[runOut.level] > rank[row.levelNow] ? runOut.level : row.levelNow, runOut }
+}
+
 /** /api/v1/mod/foreman/vitals: oil backed up by full diesel storage (supplies watch), tofu short (food watch), a cold going round. */
 function vitals(): Vitals {
-  // Chosen 2x, the game manages 1.8x: 1 game month is a third of a real minute.
-  const speed = 1.8
+  // Chosen 2x, the game manages 1.8x (3x in the last 2 minutes of the demo cycle).
+  const speed = demoSpeed().measured
+  const maintenanceMonths = DEMO_MAINTENANCE_MONTHS[demoStep()]
   const runOut = (
     measure: string,
     unit: string,
@@ -904,7 +928,10 @@ function vitals(): Vitals {
     verdict: "Look at SUPPLIES, FOOD, HEALTH first.",
     rows: [
       { area: "POWER", level: "ok", levelNow: "ok", status: "demand 7.29 MW (peak 8.12 MW in 60 s), generators up to 24 MW if the boilers give enough steam", why: "note: 1 shaft(s) have turbines but no generators (shaft 4530): their steam makes no electricity", runOut: runOut("power headroom on paper", "kW", 16710, -12, null, "holds", "power headroom on paper: not heading for 0 kW at this rate") },
-      { area: "MAINTENANCE", level: "watch", levelNow: "ok", status: "Maintenance I 4004/4200, needs 329.76/month", why: "Maintenance I near full: the depots wait for room, so made < used is normal", runOut: runOut("Maintenance I stock", "units", 4004, -50, 80, "trend", "Maintenance I stock: empty in ~44 min (80 game months at 1.8x), made − used -50 a game month") },
+      withRunOut(
+        { area: "MAINTENANCE", level: "ok", levelNow: "ok", status: "Maintenance I 4004/4200, needs 329.76/month", why: "Maintenance I falling: the depots get less Mechanical parts than they need" },
+        runOut("Maintenance I stock", "units", 4004, -50, maintenanceMonths, "trend", `Maintenance I stock: empty in ~${Math.round(maintenanceMonths / speed)} min (${maintenanceMonths} game months at ${speed}x), made − used -50 a game month`),
+      ),
       { area: "SUPPLIES", level: "watch", levelNow: "watch", status: "14 products that power, vehicles, maintenance and farms run on", why: "Diesel (vehicles): stored 3400, last year 28 made / 37.33 used per month, holds; Ammonia (fertilizer): stored 676, last year 4 made / 7.33 used per month, ~203 months left; Light oil (boilers): stored 0, last year 23.33 made / 25.5 used per month, EMPTY and made slower than used; power is still met, other boilers make up for it", runOut: runOut("Ammonia stock", "units", 676, -3.33, 203, "trend", "Ammonia stock: not heading for empty in the next ~2 h (203 game months at 1.8x)", "watch") },
       { area: "WORKERS", level: "watch", levelNow: "ok", status: "1112 of 1112 assigned, 113 free", why: "enough spare for new buildings", runOut: runOut("spare workers", "people", 113, -2, 56.5, "trend", "spare workers: at 0 spare in ~31 min (56.5 game months at 1.8x), falling 2 people a game month") },
       { area: "FOOD", level: "critical", levelNow: "watch", status: "16 months of food; 3 of 3 health food groups on sale (Carbs, Protein, Vitamins)", why: "Tofu made 6.67/month on average, eaten 7.56/month: 10 stored lasts ~11 months (the only Protein food that is made: -4% health on the days it is out)", runOut: runOut("food", "months", 16, 0, 16, "estimate", "food: empty in ~9 min (16 game months at 1.8x), the game's own estimate") },
@@ -936,7 +963,7 @@ function vitals(): Vitals {
     },
     unity: unity(),
     thresholds: { yellowMinutes: 60, redMinutes: 30, healthWatch: 5 },
-    speed: 2,
+    speed: demoSpeed().chosen,
     measuredSpeed: speed,
     speedUsed: speed,
     paused: false,

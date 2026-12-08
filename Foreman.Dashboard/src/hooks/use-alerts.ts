@@ -1,0 +1,280 @@
+"use client"
+
+import * as React from "react"
+
+import { useGameInfo, useVitals } from "@/hooks/use-coi"
+import {
+  DEFAULT_PREFS,
+  levelCounts,
+  parseStore,
+  snooze as snoozeRow,
+  stepAlerts,
+  STORE_KEY,
+  type AlertEvent,
+  type AlertMemory,
+  type AlertPrefs,
+  type AlertStore,
+} from "@/lib/coi/alerts"
+
+/** Only the tab holding this lock plays sounds and sends notifications; the others show badges and toasts. */
+const SPEAKER_LOCK = "foreman-alerts"
+
+/** The speaking tab passes its events to the other tabs, so every open tab shows the same toasts. */
+const CHANNEL = "foreman-alerts"
+
+export type NotifyPermission = NotificationPermission | "unsupported"
+
+export type AlertsState = {
+  prefs: AlertPrefs
+  setPrefs: (prefs: AlertPrefs) => void
+  memory: AlertMemory | undefined
+  /** Silences a row for this many play minutes. */
+  snooze: (area: string, minutes: number) => void
+  setMuted: (area: string, muted: boolean) => void
+  /** This tab holds the lock: it plays the sound and sends the notifications. */
+  speaking: boolean
+  /** The page was clicked once since it loaded, so sound can play. */
+  soundReady: boolean
+  permission: NotifyPermission
+  /** The one click browsers need: unlocks sound and asks for notifications. */
+  enable: () => Promise<void>
+  counts: { watch: number; critical: number }
+  /** Plays the alert sound now (the speaking tab, sound unlocked). */
+  playSound: (volume?: number) => void
+}
+
+export const AlertsContext = React.createContext<AlertsState | null>(null)
+
+/** The alerts state, from the AlertWatcher in the page frame. */
+export function useAlertsState(): AlertsState {
+  const state = React.useContext(AlertsContext)
+  if (!state) {
+    throw new Error("useAlertsState needs the AlertWatcher in DashboardShell")
+  }
+
+  return state
+}
+
+// The settings and memory live in localStorage, read through useSyncExternalStore: other tabs' changes arrive as
+// "storage" events, this tab's own writes notify the listeners directly.
+const SERVER_STORE: AlertStore = { prefs: DEFAULT_PREFS }
+const listeners = new Set<() => void>()
+let cachedRaw: string | null | undefined
+let cachedStore: AlertStore = SERVER_STORE
+/** This page's copy when localStorage cannot be written (full or blocked). */
+let fallbackRaw: string | null = null
+
+function rawStore(): string | null {
+  try {
+    return window.localStorage.getItem(STORE_KEY) ?? fallbackRaw
+  } catch {
+    return fallbackRaw
+  }
+}
+
+function readStore(): AlertStore {
+  const raw = rawStore()
+  if (raw !== cachedRaw) {
+    cachedRaw = raw
+    cachedStore = parseStore(raw)
+  }
+
+  return cachedStore
+}
+
+function writeStore(store: AlertStore) {
+  const raw = JSON.stringify(store)
+  fallbackRaw = raw
+  try {
+    window.localStorage.setItem(STORE_KEY, raw)
+  } catch {
+    // Storage full or blocked: alerts still work for this page.
+  }
+
+  listeners.forEach((listener) => listener())
+}
+
+function subscribeStore(listener: () => void) {
+  listeners.add(listener)
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === STORE_KEY) {
+      listener()
+    }
+  }
+
+  window.addEventListener("storage", onStorage)
+  return () => {
+    listeners.delete(listener)
+    window.removeEventListener("storage", onStorage)
+  }
+}
+
+const noSubscribe = () => () => {}
+const notificationPermission = (): NotifyPermission => (typeof Notification === "undefined" ? "unsupported" : Notification.permission)
+
+/** Two short tones made in code, no sound file. */
+function playTones(context: AudioContext, volume: number) {
+  const start = context.currentTime
+  for (const [offset, frequency] of [
+    [0, 880],
+    [0.22, 660],
+  ] as const) {
+    const oscillator = context.createOscillator()
+    const gain = context.createGain()
+    oscillator.type = "sine"
+    oscillator.frequency.value = frequency
+    gain.gain.setValueAtTime(0, start + offset)
+    gain.gain.linearRampToValueAtTime(volume, start + offset + 0.02)
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.2)
+    oscillator.connect(gain).connect(context.destination)
+    oscillator.start(start + offset)
+    oscillator.stop(start + offset + 0.21)
+  }
+}
+
+/**
+ * Runs the alert logic once per new /vitals answer in the speaking tab, keeps the settings and memory in
+ * localStorage, and hands each event to `deliver` (toasts in every tab; sound and notification only when `speaking`).
+ */
+export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) => void): AlertsState {
+  const vitals = useVitals()
+  const info = useGameInfo()
+  const store = React.useSyncExternalStore(subscribeStore, readStore, () => SERVER_STORE)
+  const noLocks = React.useSyncExternalStore(noSubscribe, () => !navigator.locks, () => false)
+  const browserPermission = React.useSyncExternalStore(noSubscribe, notificationPermission, () => "unsupported" as const)
+  const [lockHeld, setLockHeld] = React.useState(false)
+  const [soundReady, setSoundReady] = React.useState(false)
+  const [askedPermission, setAskedPermission] = React.useState<NotifyPermission | null>(null)
+  const speaking = noLocks || lockHeld
+  const permission = askedPermission ?? browserPermission
+  const audio = React.useRef<AudioContext | null>(null)
+  const channel = React.useRef<BroadcastChannel | null>(null)
+  const deliverRef = React.useRef(deliver)
+  const speakingRef = React.useRef(false)
+
+  React.useEffect(() => {
+    deliverRef.current = deliver
+  }, [deliver])
+
+  // One tab speaks: the lock is held until the tab closes, then the next tab gets it.
+  React.useEffect(() => {
+    const locks = navigator.locks
+    if (!locks) {
+      return
+    }
+
+    const controller = new AbortController()
+    let release: (() => void) | undefined
+    locks
+      .request(SPEAKER_LOCK, { signal: controller.signal }, () => {
+        setLockHeld(true)
+        return new Promise<void>((resolve) => {
+          release = resolve
+        })
+      })
+      .catch(() => {
+        // Aborted on unmount before the lock came.
+      })
+
+    return () => {
+      controller.abort()
+      release?.()
+    }
+  }, [])
+
+  React.useEffect(() => {
+    speakingRef.current = speaking
+  }, [speaking])
+
+  // Events from the speaking tab, shown here as toasts.
+  React.useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") {
+      return
+    }
+
+    const bc = new BroadcastChannel(CHANNEL)
+    channel.current = bc
+    bc.onmessage = (message: MessageEvent<AlertEvent>) => {
+      if (!speakingRef.current) {
+        deliverRef.current(message.data, false)
+      }
+    }
+
+    return () => {
+      bc.close()
+      channel.current = null
+    }
+  }, [])
+
+  // Once per new /vitals answer, in the speaking tab only.
+  React.useEffect(() => {
+    if (!speaking || !vitals.data || !info.data) {
+      return
+    }
+
+    const current = readStore()
+    const step = stepAlerts(current.memory, vitals.data, info.data, current.prefs, Date.now())
+    writeStore({ prefs: current.prefs, memory: step.memory })
+    for (const event of step.events) {
+      deliverRef.current(event, true)
+      channel.current?.postMessage(event)
+    }
+    // A new answer is a new object; the game info only matters with it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vitals.data, speaking])
+
+  const update = React.useCallback((change: (store: AlertStore) => AlertStore) => writeStore(change(readStore())), [])
+
+  const setPrefs = React.useCallback((prefs: AlertPrefs) => update((s) => ({ ...s, prefs })), [update])
+
+  const snooze = React.useCallback(
+    (area: string, minutes: number) => update((s) => (s.memory ? { ...s, memory: snoozeRow(s.memory, area, minutes) } : s)),
+    [update],
+  )
+
+  const setMuted = React.useCallback(
+    (area: string, muted: boolean) =>
+      update((s) => {
+        const rest = s.prefs.muted.filter((a) => a !== area)
+        return { ...s, prefs: { ...s.prefs, muted: muted ? [...rest, area] : rest } }
+      }),
+    [update],
+  )
+
+  const enable = React.useCallback(async () => {
+    if (typeof AudioContext !== "undefined") {
+      audio.current ??= new AudioContext()
+      await audio.current.resume()
+      setSoundReady(audio.current.state === "running")
+    }
+
+    if (typeof Notification !== "undefined" && Notification.permission === "default") {
+      setAskedPermission(await Notification.requestPermission())
+    }
+  }, [])
+
+  const playSound = React.useCallback(
+    (volume?: number) => {
+      if (audio.current?.state === "running") {
+        playTones(audio.current, volume ?? store.prefs.volume)
+      }
+    },
+    [store.prefs.volume],
+  )
+
+  const counts = React.useMemo(() => levelCounts(vitals.data), [vitals.data])
+
+  return {
+    prefs: store.prefs,
+    setPrefs,
+    memory: store.memory,
+    snooze,
+    setMuted,
+    speaking,
+    soundReady,
+    permission,
+    enable,
+    counts,
+    playSound,
+  }
+}
