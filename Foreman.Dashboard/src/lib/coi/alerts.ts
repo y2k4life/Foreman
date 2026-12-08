@@ -1,0 +1,252 @@
+// Alerts that reach the player: which vitals rows got worse or better since the last read, in play seconds.
+//
+// Pure logic, no browser: use-alerts.ts runs it on each /vitals answer and keeps the memory and the settings in
+// localStorage; alert-watcher.tsx delivers the events (toast, sound, notification). Tested in alerts.test.ts.
+// Every limit is in play seconds: real time while the game is not paused.
+import { z } from "zod"
+
+import type { GameInfo, Vitals, VitalsLevel, VitalsRow } from "./types.ts"
+
+/** The localStorage key for settings and memory, per browser and dashboard address. */
+export const STORE_KEY = "foreman.alerts.v1"
+
+/** A poll gap longer than this (a sleeping laptop, a frozen tab) counts as this much play. */
+const MAX_POLL_GAP_SECONDS = 120
+
+/** The level moved but the game months left moved less than this: the speed did it, not the base. */
+const SPEED_CAUSE_SHARE = 0.1
+
+const RANK: Record<VitalsLevel, number> = { ok: 0, watch: 1, critical: 2 }
+const LABEL: Record<VitalsLevel, string> = { ok: "OK", watch: "watch", critical: "critical" }
+
+const flag = (value: boolean) => z.boolean().default(value).catch(value)
+const count = (value: number, min: number, max: number) => z.number().min(min).max(max).default(value).catch(value)
+
+/** Delivery settings, per browser. Bad or missing fields fall back to their default one by one. */
+export const alertPrefsSchema = z.object({
+  /** Yellow: a quiet toast (the badge, tab title and favicon dot always show). */
+  yellowToast: flag(false),
+  /** Red: a toast that stays until closed. */
+  redToast: flag(true),
+  /** Red: a two-tone sound (needs one click on the page after each load). */
+  redSound: flag(true),
+  /** Red: a browser notification (needs the permission once). */
+  redNotify: flag(true),
+  /** Sound volume, 0 to 1. */
+  volume: count(0.6, 0, 1),
+  /** A level the speed changed (1x to 3x): a toast with the reason, never a sound. */
+  speedToast: flag(true),
+  /** A row back to a better level for recoverMinutes: a quiet toast. */
+  recoveredToast: flag(true),
+  /** A sound on the game's own critical notifications. */
+  gameAlertSound: flag(false),
+  /** No alerts while the game is paused; the memory still follows, so nothing piles up for the unpause. */
+  quietWhenPaused: flag(true),
+  /** The same row sounds again at most once in this many play minutes. */
+  repeatMinutes: count(5, 1, 60),
+  /** A row counts as recovered after this many play minutes at a better level (no flicker). */
+  recoverMinutes: count(2, 0, 30),
+  /** Rows (areas) that never alert. */
+  muted: z.array(z.string()).default([]).catch([]),
+})
+
+export type AlertPrefs = z.infer<typeof alertPrefsSchema>
+
+export const DEFAULT_PREFS: AlertPrefs = alertPrefsSchema.parse({})
+
+const rowMemorySchema = z.object({
+  alerted: z.enum(["ok", "watch", "critical"]),
+  alertedAt: z.number(),
+  loudAt: z.number().optional(),
+  betterSince: z.number().optional(),
+  monthsLeft: z.number().optional(),
+  speedUsed: z.number(),
+  snoozedUntil: z.number().optional(),
+})
+
+const alertMemorySchema = z.object({
+  gameId: z.string(),
+  playSeconds: z.number(),
+  lastPoll: z.number(),
+  rows: z.record(z.string(), rowMemorySchema),
+})
+
+export type RowMemory = z.infer<typeof rowMemorySchema>
+export type AlertMemory = z.infer<typeof alertMemorySchema>
+
+export type AlertStore = { prefs: AlertPrefs; memory?: AlertMemory }
+
+/** What was stored, or the defaults when it is missing or not readable; a bad memory alone is dropped. */
+export function parseStore(raw: string | null): AlertStore {
+  let value: unknown
+  try {
+    value = raw ? JSON.parse(raw) : {}
+  } catch {
+    value = {}
+  }
+
+  const record = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {}
+  const prefs = alertPrefsSchema.safeParse(record.prefs ?? {})
+  const memory = alertMemorySchema.safeParse(record.memory)
+  return { prefs: prefs.success ? prefs.data : DEFAULT_PREFS, memory: memory.success ? memory.data : undefined }
+}
+
+/**
+ * `worse`: the row's level went up (red is loud: sound and notification, at most once per repeatMinutes);
+ * `speed`: it went up because the speed changed, not the base (a toast with the reason, never loud);
+ * `recovered`: it stayed at a better level for recoverMinutes (quiet).
+ */
+export type AlertKind = "worse" | "speed" | "recovered"
+
+export type AlertEvent = {
+  area: string
+  kind: AlertKind
+  level: VitalsLevel
+  /** Sound and notification (red, not repeated within repeatMinutes, not the baseline, not the speed). */
+  loud: boolean
+  title: string
+  text: string
+}
+
+export type AlertStep = {
+  memory: AlertMemory
+  events: AlertEvent[]
+  /** The first read of this game in this browser: what is red shows, nothing sounds. */
+  baseline: boolean
+}
+
+export const areaTitle = (area: string) => area.charAt(0) + area.slice(1).toLowerCase()
+
+const speedText = (speed: number) => `${Math.round(speed * 10) / 10}x`
+
+function rowText(row: VitalsRow): string {
+  return row.runOut && row.runOut.level === row.level ? row.runOut.text : row.why
+}
+
+function memoryOf(row: VitalsRow, vitals: Vitals, alertedAt: number): RowMemory {
+  return {
+    alerted: row.level,
+    alertedAt,
+    monthsLeft: row.runOut?.gameMonthsLeft ?? undefined,
+    speedUsed: vitals.speedUsed,
+  }
+}
+
+/** The level moved only because the speed moved: game months left about the same, the speed different. */
+function causedBySpeed(row: VitalsRow, memory: RowMemory, vitals: Vitals): boolean {
+  const before = memory.monthsLeft
+  const now = row.runOut?.gameMonthsLeft
+  if (before == null || now == null || before <= 0 || memory.speedUsed === vitals.speedUsed) {
+    return false
+  }
+
+  return Math.abs(now - before) / before < SPEED_CAUSE_SHARE
+}
+
+/**
+ * One read of /vitals against what this browser remembers of the game. `now` is Date.now() in milliseconds: play
+ * time is the real time between reads while the game was not paused, so a background tab polled once a minute still
+ * counts right.
+ */
+export function stepAlerts(memory: AlertMemory | undefined, vitals: Vitals, info: GameInfo, prefs: AlertPrefs, now: number): AlertStep {
+  if (!memory || memory.gameId !== info.gameId) {
+    const rows: Record<string, RowMemory> = {}
+    const events: AlertEvent[] = []
+    for (const row of vitals.rows) {
+      rows[row.area] = memoryOf(row, vitals, 0)
+      if (row.level === "critical" && !prefs.muted.includes(row.area)) {
+        events.push({ area: row.area, kind: "worse", level: row.level, loud: false, title: `${areaTitle(row.area)} is critical`, text: rowText(row) })
+      }
+    }
+
+    return { memory: { gameId: info.gameId, playSeconds: 0, lastPoll: now, rows }, events, baseline: true }
+  }
+
+  const gap = Math.min(Math.max(0, (now - memory.lastPoll) / 1000), MAX_POLL_GAP_SECONDS)
+  const play = memory.playSeconds + (info.isPaused ? 0 : gap)
+  const quiet = info.isPaused && prefs.quietWhenPaused
+  const rows: Record<string, RowMemory> = { ...memory.rows }
+  const events: AlertEvent[] = []
+
+  for (const row of vitals.rows) {
+    const before = rows[row.area]
+    if (!before) {
+      rows[row.area] = memoryOf(row, vitals, play)
+      continue
+    }
+
+    const silent = quiet || prefs.muted.includes(row.area) || (before.snoozedUntil != null && before.snoozedUntil > play)
+    const next: RowMemory = {
+      ...before,
+      monthsLeft: row.runOut?.gameMonthsLeft ?? undefined,
+      speedUsed: vitals.speedUsed,
+      snoozedUntil: before.snoozedUntil != null && before.snoozedUntil > play ? before.snoozedUntil : undefined,
+    }
+    const speed = causedBySpeed(row, before, vitals)
+
+    if (RANK[row.level] > RANK[before.alerted]) {
+      next.alerted = row.level
+      next.alertedAt = play
+      next.betterSince = undefined
+      if (!silent) {
+        if (speed) {
+          const left = row.runOut?.realMinutesLeft
+          events.push({
+            area: row.area,
+            kind: "speed",
+            level: row.level,
+            loud: false,
+            title: `${areaTitle(row.area)} now ${LABEL[row.level]} at ${speedText(vitals.speedUsed)}`,
+            text: `The game runs faster, so the same stock lasts fewer real minutes${left != null ? `: about ${Math.round(left)} min left` : ""}.`,
+          })
+        } else {
+          const loud = row.level === "critical" && (before.loudAt == null || play - before.loudAt >= prefs.repeatMinutes * 60)
+          if (loud) {
+            next.loudAt = play
+          }
+
+          events.push({ area: row.area, kind: "worse", level: row.level, loud, title: `${areaTitle(row.area)} is ${LABEL[row.level]}`, text: rowText(row) })
+        }
+      }
+    } else if (RANK[row.level] < RANK[before.alerted]) {
+      if (speed) {
+        // Slower speed, more real minutes: follow quietly, never "recovered".
+        next.alerted = row.level
+        next.alertedAt = play
+        next.betterSince = undefined
+      } else {
+        next.betterSince = before.betterSince ?? play
+        if (play - next.betterSince >= prefs.recoverMinutes * 60) {
+          next.alerted = row.level
+          next.alertedAt = play
+          next.betterSince = undefined
+          if (!silent) {
+            events.push({ area: row.area, kind: "recovered", level: row.level, loud: false, title: `${areaTitle(row.area)} back to ${LABEL[row.level]}`, text: row.why })
+          }
+        }
+      }
+    } else {
+      next.betterSince = undefined
+    }
+
+    rows[row.area] = next
+  }
+
+  return { memory: { ...memory, playSeconds: play, lastPoll: now, rows }, events, baseline: false }
+}
+
+/** Silences a row for `minutes` of play. */
+export function snooze(memory: AlertMemory, area: string, minutes: number): AlertMemory {
+  const row = memory.rows[area]
+  if (!row) {
+    return memory
+  }
+
+  return { ...memory, rows: { ...memory.rows, [area]: { ...row, snoozedUntil: memory.playSeconds + minutes * 60 } } }
+}
+
+/** Rows at watch and at critical, for the badge, the tab title and the favicon dot. */
+export function levelCounts(vitals: Vitals | undefined): { watch: number; critical: number } {
+  const rows = vitals?.rows ?? []
+  return { watch: rows.filter((r) => r.level === "watch").length, critical: rows.filter((r) => r.level === "critical").length }
+}
