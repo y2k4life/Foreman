@@ -148,6 +148,8 @@ internal sealed class PowerApi
         long ticks = buckets.Sum(b => (long)b.Ticks);
         recent.Ticks = ticks;
         recent.ShortTicks = buckets.Sum(b => b.ShortTicks);
+        int lastShort = buckets.FindLastIndex(b => b.ShortTicks > 0);
+        recent.LastShortSecondsAgo = lastShort >= 0 ? buckets.Count - 1 - lastShort : (int?)null;
         recent.ShortPct = ticks > 0 ? Round(100.0 * recent.ShortTicks / ticks) : 0;
         recent.MissingMaxKw = buckets.Max(b => b.MissingMax);
         recent.MissingAvgKw = recent.ShortTicks > 0 ? Round((double)buckets.Sum(b => b.MissingSum) / recent.ShortTicks) : 0;

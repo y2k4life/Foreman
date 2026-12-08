@@ -31,6 +31,9 @@ namespace Foreman;
 /// </summary>
 internal sealed class VitalsReport
 {
+    /// <summary>A power dip within this many game seconds counts as short now (red); older ones in the minute, watch.</summary>
+    private const int ShortNowSeconds = 2;
+
     /// <summary>Health (%) below which one lost food group (-4%) or more pollution takes it below 0%.</summary>
     private const double HealthWatch = 5;
 
@@ -329,11 +332,18 @@ internal sealed class VitalsReport
 
         var level = VitalsLevel.Ok;
         var why = new List<string>();
-        if (recent.ShortTicks > 0)
+        // Red while power is short now; for the rest of the minute after a dip, watch, so a short dip is still seen.
+        if (recent.LastShortSecondsAgo is int ago && ago <= ShortNowSeconds)
         {
             level = VitalsLevel.Critical;
-            why.Add($"demand not met in {Format(recent.ShortPct)}% of steps over the last {recent.Seconds} s (up to " +
+            why.Add($"demand NOT MET NOW ({Format(recent.ShortPct)}% of steps over the last {recent.Seconds} s, up to " +
                 $"{FormatPower(recent.MissingMaxKw)} missing): machines slow down, including the ones that feed the power plant");
+        }
+        else if (recent.LastShortSecondsAgo is int dippedAgo)
+        {
+            level = VitalsLevel.Watch;
+            why.Add($"met now, but short {dippedAgo} s ago ({Format(recent.ShortPct)}% of steps over the last {recent.Seconds} s, " +
+                $"up to {FormatPower(recent.MissingMaxKw)} missing)");
         }
 
         if (minCharge < 25)

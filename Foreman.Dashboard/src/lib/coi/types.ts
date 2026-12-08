@@ -444,6 +444,8 @@ export type PowerRecent = {
   /** Runs of consecutive seconds with a short step. */
   shortSpells: number
   longestSpellSeconds: number
+  /** Game seconds since the last second with a short step (0 = the newest); absent when none was short. */
+  lastShortSecondsAgo?: number | null
   missingMaxKw: number
   missingAvgKw: number
   capacityMinKw: number

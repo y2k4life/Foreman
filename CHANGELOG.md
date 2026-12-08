@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   thresholds are `yellowMinutes` and `redMinutes` (were `criticalMinutes` and `watchMinutes`, which were game months).
   New `speed`, `measuredSpeed`, `speedUsed` and `paused`. Foods have `monthsLeft` and `realMinutesLeft` instead of
   `minutesLeft`.
+- Vitals: the power row is red only while power is short now (the last 2 game seconds), then yellow "short N s ago" for the rest of the minute; it was red for a whole minute after any dip. The power route has `lastShortSecondsAgo`.
 - Dashboard: the Vitals rows show the run-out line in its colour; the Food page's "lasts" times are real minutes.
 - Foreman Advisor: the VITALS table shows each row's run-out.
 
