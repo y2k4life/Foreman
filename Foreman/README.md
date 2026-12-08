@@ -107,7 +107,7 @@ of the two. The same game read twice gives the same verdicts; a faster speed bri
 | Waste | | over the limit (costs health) or above 80% of it |
 
 A game month is 1 minute at 1x; the run-out divides by the speed. A row that got better in the last few months says
-"checking" instead of warning, one that got worse counts at once, a supply that came in one load waits for the next,
+"checking" instead of warning, one that got worse counts at once, a stock with one big month (a delivery, or a new source just started) waits for more months,
 and under 8 game months of history there is no run-out yet. Notes that are not a risk by themselves
 (Unity at the cap, housing full, a shaft with turbines but no generators, one food short while others of its group
 keep up) are shown on OK rows. A VERDICT line names the rows to look at first. The rows need the mod rebuilt with

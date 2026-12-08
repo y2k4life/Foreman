@@ -66,7 +66,7 @@ export function RunOutLine({ row, speedUsed }: { row: VitalsRow; speedUsed: numb
       text = `${r.measure}: too little history yet`
       break
     case "batches":
-      text = `${r.measure}: one load seen, waiting for the next`
+      text = `${r.measure}: one big month seen (a delivery or a new source), waiting for more`
       break
     default:
       text =

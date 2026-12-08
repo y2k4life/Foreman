@@ -58,7 +58,8 @@ public static class RunOutRules
         if (trend!.Loads == 1)
         {
             runOut.State = "batches";
-            runOut.Text = $"{measure}: one load in the {trend.N} game months fitted; waiting for the next to tell the average";
+            runOut.Text = $"{measure}: one month far above the rest in the last {trend.N} game months (a delivery, or "
+                + "something new started); waiting for more months to tell";
             return runOut;
         }
 
