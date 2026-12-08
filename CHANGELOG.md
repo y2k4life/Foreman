@@ -19,6 +19,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dashboard: the Farms table shows each farm's irrigation tank as a bar instead of its soil water, because an empty
   tank is the cause and dry soil only follows; the crop's missing-water warnings stay under it.
 - Dashboard: "People" is now "Workers" in the menu and on the population, food, vitals and pollution pages.
+- Mod: every route answers faster. The mod writes its JSON with its own writer, whose code a source generator makes at
+  build time, instead of Newtonsoft.Json: 6 to 11 times faster to write (the layout route 7.9 ms to 0.85 ms, terrain
+  100 ms to 14 ms), straight to the bytes that are sent, so the game no longer converts each answer again. The answers
+  are the same. `Newtonsoft.Json.dll` no longer ships with the mod; `THIRD-PARTY-NOTICES.md` credits the code the
+  writer uses (Utf8Json, MIT, and Google's double-conversion, BSD-3-Clause).
+- Mod: the `version` in `/recipes` and `/recipes/state` changes once with this version, with no change in the data.
 
 ### Added
 
@@ -33,6 +39,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Dashboard: a Food page. It shows eaten against made for carbs, protein, vitamins and treats, how many people one farm
   feeds with each crop, each food's stock over the last year, each food on the market shelf and in storage, and which
   food counts as what (eaten per 100 people, Unity).
+- Mod: every route sends a `Server-Timing` header with the time it took to collect its answer and to write it
+  (`collect;dur=1.62, write;dur=0.03`, in milliseconds), shown by the browser's developer tools.
 
 ### Fixed
 
@@ -46,6 +54,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - GitHub Actions: every pull request into `develop` or `main` checks the dashboard (lint, types, tests, build, static
   export) and the advisor (tests). A merge into `main` drafts the release with the advisor exe and the Claude Desktop
   bundle.
+- `Foreman.Domain` is now `Foreman.Application` (netstandard2.0, no dependencies), the application layer the mod and
+  the advisor share: the response models in `Domain/`, the shared logic beside it. A third CI check, Application,
+  runs its tests, including one that it references nothing but netstandard.
+- The JSON writer: `Foreman.Application/Json/` (`JsonByteWriter`, and `ForemanJson`, whose `[JsonWriterRoots]` list
+  names every response type) and the source generator `Foreman.Application.JsonGenerator`. A type it cannot write
+  is a build error. `shared/route-cases/` holds one recorded answer per route; the tests check the writer against
+  Newtonsoft on each, that the advisor reads each back, and strings, numbers and the source generator's errors.
 
 ## [0.9.1] - 2026-12-04
 

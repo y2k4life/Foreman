@@ -1,0 +1,113 @@
+{
+ "available": true,
+ "hasActiveLab": true,
+ "researchedCount": 86,
+ "nodeCount": 210,
+ "stepsPerMonthAtFullSpeed": 48.15,
+ "stepsPerMonthLastMonth": 0,
+ "queue": [],
+ "labs": [
+  {
+   "id": 574,
+   "building": "ResearchLab3",
+   "name": "Research lab II",
+   "tier": 2,
+   "constructed": true,
+   "paused": false,
+   "state": "Idle",
+   "stepsPerMonth": 16.05,
+   "efficiencyPct": 133.75,
+   "lastMonth": {
+    "working": 0,
+    "missingInput": 0,
+    "idle": 100,
+    "cannotWork": 0
+   }
+  },
+  {
+   "id": 575,
+   "building": "ResearchLab3",
+   "name": "Research lab II",
+   "tier": 2,
+   "constructed": true,
+   "paused": false,
+   "state": "Idle",
+   "stepsPerMonth": 16.05,
+   "efficiencyPct": 133.75,
+   "lastMonth": {
+    "working": 0,
+    "missingInput": 0,
+    "idle": 100,
+    "cannotWork": 0
+   }
+  },
+  {
+   "id": 12639,
+   "building": "ResearchLab3",
+   "name": "Research lab II",
+   "tier": 2,
+   "constructed": true,
+   "paused": false,
+   "state": "Idle",
+   "stepsPerMonth": 16.05,
+   "efficiencyPct": 133.75,
+   "lastMonth": {
+    "working": 0,
+    "missingInput": 0,
+    "idle": 100,
+    "cannotWork": 0
+   }
+  }
+ ],
+ "nodes": [
+  {
+   "id": "ResearchAdvancedLogisticsControl",
+   "name": "Advanced logistics control",
+   "state": "Researched",
+   "stepsDone": 0,
+   "cost": 48,
+   "progressPct": 0,
+   "timesResearched": 1,
+   "maxResearchCount": 1,
+   "parents": [
+    "ResearchFuelStation"
+   ],
+   "canBeEnqueued": false,
+   "lockedByCondition": false
+  },
+  {
+   "id": "ResearchAdvancedSmelting",
+   "name": "Advanced smelting",
+   "state": "Researched",
+   "stepsDone": 0,
+   "cost": 1008,
+   "progressPct": 0,
+   "timesResearched": 1,
+   "maxResearchCount": 1,
+   "parents": [
+    "ResearchResearchLab3"
+   ],
+   "lab": "ResearchLab3",
+   "labTier": 2,
+   "canBeEnqueued": false,
+   "lockedByCondition": false
+  },
+  {
+   "id": "ResearchAluminumSmelting",
+   "name": "Aluminum smelting",
+   "state": "NotResearched",
+   "stepsDone": 0,
+   "cost": 2880,
+   "progressPct": 0,
+   "timesResearched": 0,
+   "maxResearchCount": 1,
+   "parents": [
+    "ResearchResearchLab4"
+   ],
+   "lab": "ResearchLab4",
+   "labTier": 3,
+   "canBeEnqueued": false,
+   "lockedByCondition": false
+  }
+ ]
+}

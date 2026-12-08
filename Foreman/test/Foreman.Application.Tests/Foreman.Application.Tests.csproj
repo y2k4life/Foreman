@@ -12,6 +12,8 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <!-- The reference the Foreman JSON writer must match: the version the mod used before the writer replaced it. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 
   <ItemGroup>
@@ -20,6 +22,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Foreman.Application\Foreman.Application.csproj" />
+  </ItemGroup>
+
+  <!-- The source generator as a plain library, run in memory by SourceGeneratorTests. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Foreman.Application.JsonGenerator\Foreman.Application.JsonGenerator.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.11.0" />
   </ItemGroup>
 
 </Project>

@@ -25,4 +25,9 @@
     <ProjectReference Include="..\Foreman.Application\Foreman.Application.csproj" />
   </ItemGroup>
 
+  <!-- The tests read with the advisor's own JSON options (LiveJson, internal). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Foreman.Advisor.Tests" />
+  </ItemGroup>
+
 </Project>

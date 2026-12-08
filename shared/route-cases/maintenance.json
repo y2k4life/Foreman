@@ -1,0 +1,58 @@
+{
+ "note": "per game month; neededPerMonth is what all maintained buildings and vehicles need now",
+ "kinds": [
+  {
+   "product": "Product_Virtual_MaintenanceT1",
+   "name": "Maintenance I",
+   "stored": 3949,
+   "capacity": 4200,
+   "neededPerMonth": 417.18,
+   "neededMaxPerMonth": 1028.6,
+   "changeLastMonth": -136.35,
+   "producedLastMonth": 270,
+   "consumedLastMonth": 406,
+   "consumers": [
+    {
+     "building": "TruckT2",
+     "name": "Truck",
+     "count": 55,
+     "demandPerMonth": 76.04
+    },
+    {
+     "building": "AssemblyElectrifiedT2",
+     "name": "Assembly III",
+     "count": 20,
+     "demandPerMonth": 25.61
+    },
+    {
+     "building": "TruckT1",
+     "name": "Pickup",
+     "count": 19,
+     "demandPerMonth": 25.2
+    }
+   ]
+  }
+ ],
+ "depots": [
+  {
+   "id": 18045,
+   "building": "MaintenanceDepotT1",
+   "name": "Maintenance depot",
+   "title": "Building 3",
+   "paused": false,
+   "boosted": false,
+   "state": "Working",
+   "perMonthNow": 480
+  },
+  {
+   "id": 18119,
+   "building": "MaintenanceDepotT0",
+   "name": "Maintenance depot (basic)",
+   "title": "Building 4",
+   "paused": false,
+   "boosted": false,
+   "state": "Working",
+   "perMonthNow": 220
+  }
+ ]
+}

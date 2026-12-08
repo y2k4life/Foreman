@@ -1,0 +1,496 @@
+{
+ "spinUpKnown": true,
+ "grid": {
+  "capacityKw": 33600,
+  "maxCapacityKw": 33600,
+  "demandKw": 12271,
+  "consumedKw": 12271,
+  "generatedKw": 12266,
+  "wastedKw": 1,
+  "surplusDemandKw": 0,
+  "generators": 18,
+  "consumers": 561,
+  "lastMonth": {
+   "generatedKw": 10807,
+   "consumedKw": 10833,
+   "capacityKw": 33600
+  }
+ },
+ "recent": {
+  "seconds": 28,
+  "ticksPerSecond": 10,
+  "ticks": 280,
+  "shortTicks": 0,
+  "shortPct": 0,
+  "shortSpells": 0,
+  "longestSpellSeconds": 0,
+  "missingMaxKw": 0,
+  "missingAvgKw": 0,
+  "capacityMinKw": 33600,
+  "capacityAvgKw": 33600,
+  "demandMaxKw": 13745,
+  "demandAvgKw": 12345.4,
+  "consumedAvgKw": 12345.4,
+  "marginMinKw": 19855,
+  "series": [
+   {
+    "capacityKw": 33600,
+    "capacityMinKw": 33600,
+    "demandKw": 12497,
+    "demandMaxKw": 12713,
+    "consumedKw": 12497,
+    "shortTicks": 0
+   },
+   {
+    "capacityKw": 33600,
+    "capacityMinKw": 33600,
+    "demandKw": 12610,
+    "demandMaxKw": 12792,
+    "consumedKw": 12610,
+    "shortTicks": 0
+   },
+   {
+    "capacityKw": 33600,
+    "capacityMinKw": 33600,
+    "demandKw": 12826,
+    "demandMaxKw": 12961,
+    "consumedKw": 12826,
+    "shortTicks": 0
+   }
+  ]
+ },
+ "producers": [
+  {
+   "building": "PowerGeneratorT1",
+   "name": "Power generator",
+   "count": 16,
+   "producedKw": 12266,
+   "wastedKw": 1,
+   "capacityKw": 32000,
+   "lastMonthKw": 10802
+  },
+  {
+   "building": "DieselGenerator",
+   "name": "Diesel generator",
+   "count": 2,
+   "producedKw": 0,
+   "wastedKw": 0,
+   "capacityKw": 1600,
+   "lastMonthKw": 0
+  }
+ ],
+ "consumers": [
+  {
+   "building": "Electrolyzer",
+   "name": "Electrolyzer",
+   "count": 3,
+   "consumedKw": 3600,
+   "demandKw": 3600,
+   "maxKw": 3600,
+   "lastMonthKw": 3600
+  },
+  {
+   "building": "SettlementPowerModule",
+   "name": "Transformer",
+   "count": 1,
+   "consumedKw": 1792,
+   "demandKw": 1792,
+   "maxKw": 1792,
+   "lastMonthKw": 1792
+  },
+  {
+   "building": "ChemicalPlant",
+   "name": "Chemical plant",
+   "count": 5,
+   "consumedKw": 1250,
+   "demandKw": 1250,
+   "maxKw": 1750,
+   "lastMonthKw": 1250
+  }
+ ],
+ "shafts": [
+  {
+   "id": 621,
+   "connected": true,
+   "chargePct": 80.9,
+   "inputScalePct": 95.6,
+   "outputScalePct": 100,
+   "utilizationPct": 26.4,
+   "inputAllowed": true,
+   "outputAllowed": true,
+   "storedKw": 5195496,
+   "storeCapacityKw": 6512000,
+   "buildings": 21,
+   "turbinesKw": 17202,
+   "turbinesMaxKw": 36000,
+   "generatorsMechKw": 36000,
+   "generatorsMaxKw": 24000,
+   "generatedKw": 12677,
+   "turbines": [
+    {
+     "paused": false,
+     "state": "Working",
+     "autoBalance": false,
+     "offByAutoBalance": false,
+     "spinUpPct": 100,
+     "powerKw": 5734,
+     "maxPowerKw": 6000,
+     "efficiencyPct": 95.6,
+     "input": "Product_SteamHi",
+     "lastMonth": {
+      "working": 100,
+      "missingInput": 0,
+      "fullOutput": 0,
+      "cannotWork": 0
+     },
+     "recent": {
+      "seconds": 28,
+      "runningPct": 100,
+      "autoBalanceOffPct": 0,
+      "starts": 0,
+      "powerAvgKw": 3711.1,
+      "spinUpAvgPct": 100,
+      "chargeMinPct": 80.9,
+      "chargeMaxPct": 91.7
+     },
+     "id": 621,
+     "building": "TurbineHighPress",
+     "name": "High-pressure turbine",
+     "title": "Building 5",
+     "constructed": true
+    },
+    {
+     "paused": false,
+     "state": "Idle",
+     "autoBalance": true,
+     "offByAutoBalance": true,
+     "spinUpPct": 0,
+     "powerKw": 0,
+     "maxPowerKw": 6000,
+     "efficiencyPct": 0,
+     "input": "Product_SteamHi",
+     "lastMonth": {
+      "working": 0,
+      "missingInput": 0,
+      "fullOutput": 0,
+      "cannotWork": 100
+     },
+     "recent": {
+      "seconds": 28,
+      "runningPct": 0,
+      "autoBalanceOffPct": 100,
+      "starts": 0,
+      "powerAvgKw": 0,
+      "spinUpAvgPct": 0,
+      "chargeMinPct": 80.9,
+      "chargeMaxPct": 91.7
+     },
+     "id": 622,
+     "building": "TurbineHighPress",
+     "name": "High-pressure turbine",
+     "title": "Building 6",
+     "constructed": true
+    },
+    {
+     "paused": false,
+     "state": "Working",
+     "autoBalance": false,
+     "offByAutoBalance": false,
+     "spinUpPct": 100,
+     "powerKw": 5734,
+     "maxPowerKw": 6000,
+     "efficiencyPct": 95.6,
+     "input": "Product_SteamHi",
+     "lastMonth": {
+      "working": 100,
+      "missingInput": 0,
+      "fullOutput": 0,
+      "cannotWork": 0
+     },
+     "recent": {
+      "seconds": 28,
+      "runningPct": 100,
+      "autoBalanceOffPct": 0,
+      "starts": 0,
+      "powerAvgKw": 3711.1,
+      "spinUpAvgPct": 100,
+      "chargeMinPct": 80.9,
+      "chargeMaxPct": 91.7
+     },
+     "id": 623,
+     "building": "TurbineHighPress",
+     "name": "High-pressure turbine",
+     "title": "Building 7",
+     "constructed": true
+    }
+   ],
+   "generators": [
+    {
+     "paused": false,
+     "state": "Working",
+     "usedMechKw": 3000,
+     "mechInputKw": 3000,
+     "generatedKw": 2000,
+     "maxKw": 2000,
+     "priority": 6,
+     "surplusGenerator": false,
+     "id": 625,
+     "building": "PowerGeneratorT1",
+     "name": "Power generator",
+     "constructed": true
+    },
+    {
+     "paused": false,
+     "state": "Working",
+     "usedMechKw": 3000,
+     "mechInputKw": 3000,
+     "generatedKw": 2000,
+     "maxKw": 2000,
+     "priority": 6,
+     "surplusGenerator": false,
+     "id": 626,
+     "building": "PowerGeneratorT1",
+     "name": "Power generator",
+     "constructed": true
+    },
+    {
+     "paused": false,
+     "state": "Working",
+     "usedMechKw": 3000,
+     "mechInputKw": 3000,
+     "generatedKw": 2000,
+     "maxKw": 2000,
+     "priority": 6,
+     "surplusGenerator": false,
+     "id": 627,
+     "building": "PowerGeneratorT1",
+     "name": "Power generator",
+     "constructed": true
+    }
+   ],
+   "flywheels": [
+    {
+     "id": 633,
+     "building": "Flywheel",
+     "name": "Flywheel",
+     "constructed": true
+    }
+   ]
+  },
+  {
+   "id": 4530,
+   "connected": true,
+   "chargePct": 11.1,
+   "inputScalePct": 100,
+   "outputScalePct": 0,
+   "utilizationPct": 1.2,
+   "inputAllowed": true,
+   "outputAllowed": false,
+   "storedKw": 101302,
+   "storeCapacityKw": 912000,
+   "buildings": 9,
+   "turbinesKw": 900,
+   "turbinesMaxKw": 30000,
+   "generatorsMechKw": 12000,
+   "generatorsMaxKw": 8000,
+   "generatedKw": 248,
+   "turbines": [
+    {
+     "paused": false,
+     "state": "NotEnoughInput",
+     "autoBalance": false,
+     "offByAutoBalance": false,
+     "spinUpPct": 0,
+     "powerKw": 0,
+     "maxPowerKw": 6000,
+     "efficiencyPct": 0,
+     "input": "Product_SteamHi",
+     "lastMonth": {
+      "working": 16.7,
+      "missingInput": 83.3,
+      "fullOutput": 0,
+      "cannotWork": 0
+     },
+     "recent": {
+      "seconds": 28,
+      "runningPct": 26.8,
+      "autoBalanceOffPct": 0,
+      "starts": 0,
+      "powerAvgKw": 379.8,
+      "spinUpAvgPct": 7.1,
+      "chargeMinPct": 10,
+      "chargeMaxPct": 30.1
+     },
+     "id": 4530,
+     "building": "TurbineHighPress",
+     "name": "High-pressure turbine",
+     "title": "Building 8",
+     "constructed": true
+    },
+    {
+     "paused": false,
+     "state": "NotEnoughInput",
+     "autoBalance": false,
+     "offByAutoBalance": false,
+     "spinUpPct": 0,
+     "powerKw": 0,
+     "maxPowerKw": 6000,
+     "efficiencyPct": 0,
+     "input": "Product_SteamHi",
+     "lastMonth": {
+      "working": 33.3,
+      "missingInput": 66.7,
+      "fullOutput": 0,
+      "cannotWork": 0
+     },
+     "recent": {
+      "seconds": 28,
+      "runningPct": 32.5,
+      "autoBalanceOffPct": 0,
+      "starts": 0,
+      "powerAvgKw": 402.3,
+      "spinUpAvgPct": 7.5,
+      "chargeMinPct": 10,
+      "chargeMaxPct": 30.1
+     },
+     "id": 4531,
+     "building": "TurbineHighPress",
+     "name": "High-pressure turbine",
+     "title": "Building 9",
+     "constructed": true
+    },
+    {
+     "paused": false,
+     "state": "NotEnoughInput",
+     "autoBalance": false,
+     "offByAutoBalance": false,
+     "spinUpPct": 0,
+     "powerKw": 0,
+     "maxPowerKw": 6000,
+     "efficiencyPct": 0,
+     "input": "Product_SteamHi",
+     "lastMonth": {
+      "working": 46.8,
+      "missingInput": 53.2,
+      "fullOutput": 0,
+      "cannotWork": 0
+     },
+     "recent": {
+      "seconds": 28,
+      "runningPct": 35.7,
+      "autoBalanceOffPct": 0,
+      "starts": 1,
+      "powerAvgKw": 405.9,
+      "spinUpAvgPct": 7.5,
+      "chargeMinPct": 10,
+      "chargeMaxPct": 30.1
+     },
+     "id": 4532,
+     "building": "TurbineHighPress",
+     "name": "High-pressure turbine",
+     "title": "Building 10",
+     "constructed": true
+    }
+   ],
+   "generators": [
+    {
+     "paused": false,
+     "state": "NotEnoughInput",
+     "usedMechKw": 0,
+     "mechInputKw": 3000,
+     "generatedKw": 62,
+     "maxKw": 2000,
+     "priority": 5,
+     "surplusGenerator": false,
+     "id": 13043,
+     "building": "PowerGeneratorT1",
+     "name": "Power generator",
+     "constructed": true
+    },
+    {
+     "paused": false,
+     "state": "NotEnoughInput",
+     "usedMechKw": 0,
+     "mechInputKw": 3000,
+     "generatedKw": 62,
+     "maxKw": 2000,
+     "priority": 5,
+     "surplusGenerator": false,
+     "id": 13044,
+     "building": "PowerGeneratorT1",
+     "name": "Power generator",
+     "constructed": true
+    },
+    {
+     "paused": false,
+     "state": "NotEnoughInput",
+     "usedMechKw": 0,
+     "mechInputKw": 3000,
+     "generatedKw": 62,
+     "maxKw": 2000,
+     "priority": 5,
+     "surplusGenerator": false,
+     "id": 13046,
+     "building": "PowerGeneratorT1",
+     "name": "Power generator",
+     "constructed": true
+    }
+   ],
+   "flywheels": []
+  }
+ ],
+ "boilers": [
+  {
+   "recipes": [
+    "SteamGenerationCoal"
+   ],
+   "paused": false,
+   "state": "OutputFull",
+   "lastMonth": {
+    "working": 50,
+    "missingInput": 0,
+    "fullOutput": 50,
+    "cannotWork": 0
+   },
+   "id": 600,
+   "building": "BoilerCoal",
+   "name": "Boiler",
+   "constructed": true
+  },
+  {
+   "recipes": [
+    "SteamGenerationCoal"
+   ],
+   "paused": false,
+   "state": "Working",
+   "lastMonth": {
+    "working": 50,
+    "missingInput": 0,
+    "fullOutput": 50,
+    "cannotWork": 0
+   },
+   "id": 601,
+   "building": "BoilerCoal",
+   "name": "Boiler",
+   "constructed": true
+  },
+  {
+   "recipes": [
+    "SteamGenerationCoal",
+    "SteamGenerationWood"
+   ],
+   "paused": false,
+   "state": "OutputFull",
+   "lastMonth": {
+    "working": 0,
+    "missingInput": 0,
+    "fullOutput": 100,
+    "cannotWork": 0
+   },
+   "id": 3649,
+   "building": "BoilerCoal",
+   "name": "Boiler",
+   "constructed": true
+  }
+ ]
+}

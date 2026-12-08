@@ -1,3 +1,4 @@
+using Foreman.Application.Http;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Buildings.Settlements;
@@ -52,6 +53,8 @@ internal sealed class VitalsApi
         "verdict; every food's demand against average production; health by cause and Unity by source.")]
     private WebRouteResponse Vitals(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray<string>.Empty, out WebRouteResponse error))
         {
             return error;
@@ -68,6 +71,6 @@ internal sealed class VitalsApi
             _economy.BuildUnity(),
             _farms.Build());
 
-        return JsonDefaults.Response(report.Build());
+        return RouteJson.Response(report.Build(), timer);
     }
 }

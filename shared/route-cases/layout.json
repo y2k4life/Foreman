@@ -1,0 +1,169 @@
+{
+ "buildings": [
+  {
+   "id": 2,
+   "building": "Shipyard2",
+   "name": "Shipyard",
+   "kind": "other",
+   "constructed": true,
+   "x": 2403,
+   "y": 2659,
+   "z": 5,
+   "rotation": 90,
+   "minX": 2360,
+   "minY": 2625,
+   "maxX": 2445,
+   "maxY": 2659
+  },
+  {
+   "id": 14,
+   "building": "HousingT2",
+   "name": "Housing II",
+   "kind": "other",
+   "constructed": true,
+   "x": 2353,
+   "y": 2737,
+   "z": 5,
+   "rotation": 180,
+   "minX": 2339,
+   "minY": 2723,
+   "maxX": 2366,
+   "maxY": 2750
+  },
+  {
+   "id": 15,
+   "building": "HousingT2",
+   "name": "Housing II",
+   "kind": "other",
+   "constructed": true,
+   "x": 2325,
+   "y": 2737,
+   "z": 5,
+   "rotation": 270,
+   "minX": 2311,
+   "minY": 2723,
+   "maxX": 2338,
+   "maxY": 2750
+  },
+  {
+   "id": 16,
+   "building": "SettlementFoodModuleT2",
+   "name": "Food market II",
+   "kind": "other",
+   "title": "Building 2",
+   "constructed": true,
+   "x": 2372,
+   "y": 2726,
+   "z": 5,
+   "rotation": 0,
+   "minX": 2367,
+   "minY": 2723,
+   "maxX": 2377,
+   "maxY": 2729
+  },
+  {
+   "id": 41,
+   "building": "StorageUnitT2",
+   "name": "Unit storage II",
+   "kind": "storage",
+   "constructed": true,
+   "x": 2916,
+   "y": 2857,
+   "z": 20,
+   "rotation": 0,
+   "reflected": true,
+   "minX": 2914,
+   "minY": 2855,
+   "maxX": 2918,
+   "maxY": 2859
+  },
+  {
+   "id": 46,
+   "building": "AssemblyElectrifiedT2",
+   "name": "Assembly III",
+   "kind": "machine",
+   "constructed": true,
+   "x": 2909,
+   "y": 2854,
+   "z": 20,
+   "rotation": 0,
+   "reflected": true,
+   "minX": 2906,
+   "minY": 2852,
+   "maxX": 2911,
+   "maxY": 2856,
+   "recipes": [
+    "MechPartsSteelAssembly"
+   ]
+  }
+ ],
+ "transports": [
+  {
+   "id": 166,
+   "building": "PipeT1",
+   "name": "Pipe I",
+   "constructed": true,
+   "length": 4,
+   "pivots": [
+    [
+     2672,
+     2658,
+     5
+    ],
+    [
+     2672,
+     2655,
+     5
+    ]
+   ]
+  },
+  {
+   "id": 341,
+   "building": "PipeT1",
+   "name": "Pipe I",
+   "constructed": true,
+   "length": 7,
+   "pivots": [
+    [
+     2374,
+     2941,
+     24
+    ],
+    [
+     2374,
+     2941,
+     20
+    ],
+    [
+     2377,
+     2941,
+     20
+    ]
+   ]
+  },
+  {
+   "id": 376,
+   "building": "PipeT2",
+   "name": "Pipe II",
+   "constructed": true,
+   "length": 34,
+   "pivots": [
+    [
+     2345,
+     2938,
+     20
+    ],
+    [
+     2348,
+     2938,
+     20
+    ],
+    [
+     2348,
+     2938,
+     24
+    ]
+   ]
+  }
+ ]
+}

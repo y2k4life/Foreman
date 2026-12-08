@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Foreman.Application.Domain.World;
+using Foreman.Application.Http;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core;
@@ -40,6 +41,8 @@ internal sealed class WorldApi
         "repair cost and progress, a known enemy's battle score and HP, and the round trip from home (months, fuel).")]
     private WebRouteResponse World(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray<string>.Empty, out WebRouteResponse error))
         {
             return error;
@@ -61,7 +64,7 @@ internal sealed class WorldApi
             }
         }
 
-        return JsonDefaults.Response(response);
+        return RouteJson.Response(response, timer);
     }
 
     private static MainShipInfo DescribeShip(BattleShip ship)

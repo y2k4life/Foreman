@@ -1,0 +1,35 @@
+{
+ "version": "c41826b76203a744",
+ "unlockedBuildings": [
+  "FarmT2",
+  "FarmT1",
+  "FoodMill"
+ ],
+ "unlockedRecipes": [
+  "FoodMill:WheatMilling",
+  "FoodMill:SoybeanMilling",
+  "FoodMill:CanolaMilling"
+ ],
+ "unlockedCrops": [
+  "Crop_GreenManure",
+  "Crop_Potato",
+  "Crop_Corn"
+ ],
+ "multipliers": {
+  "maintenanceConsumptionPct": 100,
+  "maintenanceProductionPct": 100,
+  "farmYieldPct": 100,
+  "farmWaterConsumptionPct": 100,
+  "rainYieldPct": 100,
+  "foodConsumptionPct": 120,
+  "settlementConsumptionPct": 100,
+  "housingCapacityPct": 100,
+  "unityProductionPct": 100,
+  "constructionCostsPct": 100,
+  "researchStepsPct": 100,
+  "solarPowerPct": 100,
+  "miningPct": 100,
+  "vehiclesFuelConsumptionPct": 100,
+  "shipsFuelConsumptionPct": 100
+ }
+}

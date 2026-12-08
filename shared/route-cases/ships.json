@@ -1,0 +1,157 @@
+{
+ "note": "times in game months, rates per month; a ship on a mine or oil rig departs only when it can fill its hold",
+ "ships": [
+  {
+   "id": 2669,
+   "name": "Cargo Ship (2 modules)",
+   "title": "Building 11",
+   "depotId": 2613,
+   "job": "worldCargo",
+   "status": "Transferring cargo",
+   "paused": false,
+   "atWorld": false,
+   "docked": true,
+   "roundTripMonths": 6.64,
+   "fuelSaver": false,
+   "fuel": {
+    "product": "Product_Diesel",
+    "quantity": 260,
+    "capacity": 260,
+    "perJourney": 210
+   },
+   "cargo": [
+    {
+     "product": "Product_CrudeOil",
+     "quantity": 44,
+     "capacity": 800
+    },
+    {
+     "product": "Product_CrudeOil",
+     "quantity": 44,
+     "capacity": 800
+    }
+   ]
+  },
+  {
+   "id": 6580,
+   "name": "Cargo Ship (4 modules)",
+   "title": "Building 12",
+   "depotId": 6579,
+   "job": "worldCargo",
+   "status": "Transferring cargo",
+   "paused": false,
+   "atWorld": false,
+   "docked": true,
+   "roundTripMonths": 6.47,
+   "fuelSaver": false,
+   "fuel": {
+    "product": "Product_Diesel",
+    "quantity": 400,
+    "capacity": 400,
+    "perJourney": 270
+   },
+   "cargo": [
+    {
+     "product": "Product_CrudeOil",
+     "quantity": 580,
+     "capacity": 800
+    },
+    {
+     "product": "Product_CrudeOil",
+     "quantity": 580,
+     "capacity": 800
+    },
+    {
+     "product": "Product_Coal",
+     "quantity": 259,
+     "capacity": 800
+    }
+   ]
+  }
+ ],
+ "depots": [
+  {
+   "id": 2613,
+   "name": "Cargo depot (2)",
+   "title": "Building 13",
+   "constructed": true,
+   "shipId": 2669,
+   "slots": 2,
+   "modules": 2,
+   "fuel": {
+    "product": "Product_Diesel",
+    "quantity": 260,
+    "capacity": 260
+   }
+  },
+  {
+   "id": 6579,
+   "name": "Cargo depot (4)",
+   "title": "Building 14",
+   "constructed": true,
+   "shipId": 6580,
+   "slots": 4,
+   "modules": 3,
+   "fuel": {
+    "product": "Product_Diesel",
+    "quantity": 389,
+    "capacity": 400
+   }
+  }
+ ],
+ "mines": [
+  {
+   "id": 391,
+   "name": "Oil rig",
+   "title": "Building 15",
+   "product": "Product_CrudeOil",
+   "repaired": true,
+   "paused": false,
+   "state": "FullStorage",
+   "level": 4,
+   "productionStep": 4,
+   "maxProductionSteps": 4,
+   "perMonth": 120,
+   "penaltyPercent": 0,
+   "stock": 13000,
+   "stockCapacity": 13000,
+   "reserveLeft": 717190,
+   "unityPerMonth": 1.6
+  },
+  {
+   "id": 587,
+   "name": "Sulfur mine",
+   "title": "Building 16",
+   "product": "Product_Sulfur",
+   "repaired": false,
+   "paused": false,
+   "state": "Paused",
+   "level": 2,
+   "productionStep": 2,
+   "maxProductionSteps": 2,
+   "perMonth": 108,
+   "penaltyPercent": 0,
+   "stock": 0,
+   "stockCapacity": 10000,
+   "unityPerMonth": 0.4
+  },
+  {
+   "id": 2837,
+   "name": "Oil rig",
+   "title": "Building 17",
+   "product": "Product_CrudeOil",
+   "repaired": true,
+   "paused": false,
+   "state": "FullStorage",
+   "level": 2,
+   "productionStep": 2,
+   "maxProductionSteps": 2,
+   "perMonth": 60,
+   "penaltyPercent": 0,
+   "stock": 10000,
+   "stockCapacity": 10000,
+   "reserveLeft": 980560,
+   "unityPerMonth": 0.8
+  }
+ ]
+}

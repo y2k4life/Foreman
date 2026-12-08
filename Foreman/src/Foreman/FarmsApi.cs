@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Foreman.Application.Domain.Farms;
+using Foreman.Application.Http;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Buildings.Farms;
@@ -32,12 +33,14 @@ internal sealed class FarmsApi
         "per year and harvested crops waiting in the farm.")]
     private WebRouteResponse Farms(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray<string>.Empty, out WebRouteResponse error))
         {
             return error;
         }
 
-        return JsonDefaults.Response(Build());
+        return RouteJson.Response(Build(), timer);
     }
 
     /// <summary>The route's answer as an object; <see cref="VitalsApi"/> reads it too.</summary>
