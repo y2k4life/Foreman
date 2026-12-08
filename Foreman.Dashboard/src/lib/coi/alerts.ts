@@ -71,10 +71,27 @@ const alertMemorySchema = z.object({
   rows: z.record(z.string(), rowMemorySchema),
 })
 
+/** Notices kept for the bell, newest first. */
+export const MAX_NOTICES = 50
+
+const noticeSchema = z.object({
+  id: z.string(),
+  /** Date.now() when it came. */
+  at: z.number(),
+  area: z.string(),
+  kind: z.enum(["worse", "speed", "recovered"]),
+  level: z.enum(["ok", "watch", "critical"]),
+  title: z.string(),
+  text: z.string(),
+  read: z.boolean(),
+})
+
 export type RowMemory = z.infer<typeof rowMemorySchema>
 export type AlertMemory = z.infer<typeof alertMemorySchema>
+/** One alert as the bell lists it: what popped up, when, and whether the bell was opened since. */
+export type AlertNotice = z.infer<typeof noticeSchema>
 
-export type AlertStore = { prefs: AlertPrefs; memory?: AlertMemory }
+export type AlertStore = { prefs: AlertPrefs; memory?: AlertMemory; notices: AlertNotice[] }
 
 /** What was stored, or the defaults when it is missing or not readable; a bad memory alone is dropped. */
 export function parseStore(raw: string | null): AlertStore {
@@ -88,8 +105,21 @@ export function parseStore(raw: string | null): AlertStore {
   const record = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {}
   const prefs = alertPrefsSchema.safeParse(record.prefs ?? {})
   const memory = alertMemorySchema.safeParse(record.memory)
-  return { prefs: prefs.success ? prefs.data : DEFAULT_PREFS, memory: memory.success ? memory.data : undefined }
+  const notices = Array.isArray(record.notices) ? record.notices.flatMap((n) => {
+    const notice = noticeSchema.safeParse(n)
+    return notice.success ? [notice.data] : []
+  }) : []
+  return { prefs: prefs.success ? prefs.data : DEFAULT_PREFS, memory: memory.success ? memory.data : undefined, notices }
 }
+
+/** The events as unread notices in front of the old ones, at most MAX_NOTICES. */
+export function addNotices(notices: AlertNotice[], events: AlertEvent[], now: number): AlertNotice[] {
+  const fresh = events.map((e, i) => ({ id: `${now}-${i}-${e.area}`, at: now, area: e.area, kind: e.kind, level: e.level, title: e.title, text: e.text, read: false }))
+  return [...fresh.reverse(), ...notices].slice(0, MAX_NOTICES)
+}
+
+/** All notices read (the bell was opened). */
+export const readAll = (notices: AlertNotice[]): AlertNotice[] => notices.map((n) => (n.read ? n : { ...n, read: true }))
 
 /**
  * `worse`: the row's level went up (red is loud: sound and notification, at most once per repeatMinutes);

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { DEFAULT_PREFS, parseStore, snooze, stepAlerts, type AlertMemory, type AlertPrefs } from "./alerts.ts"
+import { addNotices, DEFAULT_PREFS, MAX_NOTICES, parseStore, readAll, snooze, stepAlerts, type AlertMemory, type AlertPrefs } from "./alerts.ts"
 import type { GameInfo, Vitals, VitalsLevel, VitalsRow } from "./types.ts"
 
 const SECOND = 1000
@@ -193,4 +193,21 @@ test("bad stored data gives the defaults", () => {
   assert.equal(partly.prefs.volume, DEFAULT_PREFS.volume, "out of range falls back")
   assert.equal(partly.prefs.redSound, false, "a good field is kept")
   assert.equal(partly.memory, undefined, "a bad memory is dropped")
+})
+
+test("notices: newest first, unread, capped, read all", () => {
+  const event = (area: string) => ({ area, kind: "worse" as const, level: "critical" as const, loud: true, title: area, text: "" })
+  let notices = addNotices([], [event("FOOD")], 1000)
+  notices = addNotices(notices, [event("POWER"), event("WORKERS")], 2000)
+  assert.deepEqual(notices.map((n) => [n.area, n.read]), [["WORKERS", false], ["POWER", false], ["FOOD", false]])
+  assert.equal("loud" in notices[0], false)
+  assert.deepEqual(readAll(notices).map((n) => n.read), [true, true, true])
+  const many = addNotices([], Array.from({ length: MAX_NOTICES + 5 }, (_, i) => event(`A${i}`)), 3000)
+  assert.equal(many.length, MAX_NOTICES)
+})
+
+test("stored notices survive, bad ones are dropped", () => {
+  const good = { id: "1", at: 1, area: "FOOD", kind: "worse", level: "critical", title: "t", text: "x", read: false }
+  const store = parseStore(JSON.stringify({ notices: [good, { id: 2 }] }))
+  assert.deepEqual(store.notices, [good])
 })

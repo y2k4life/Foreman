@@ -4,14 +4,17 @@ import * as React from "react"
 
 import { useGameInfo, useVitals } from "@/hooks/use-coi"
 import {
+  addNotices,
   DEFAULT_PREFS,
   levelCounts,
   parseStore,
+  readAll,
   snooze as snoozeRow,
   stepAlerts,
   STORE_KEY,
   type AlertEvent,
   type AlertMemory,
+  type AlertNotice,
   type AlertPrefs,
   type AlertStore,
 } from "@/lib/coi/alerts"
@@ -28,6 +31,11 @@ export type AlertsState = {
   prefs: AlertPrefs
   setPrefs: (prefs: AlertPrefs) => void
   memory: AlertMemory | undefined
+  /** What the bell lists, newest first. */
+  notices: AlertNotice[]
+  unread: number
+  markAllRead: () => void
+  clearNotices: () => void
   /** Silences a row for this many play minutes. */
   snooze: (area: string, minutes: number) => void
   setMuted: (area: string, muted: boolean) => void
@@ -57,7 +65,7 @@ export function useAlertsState(): AlertsState {
 
 // The settings and memory live in localStorage, read through useSyncExternalStore: other tabs' changes arrive as
 // "storage" events, this tab's own writes notify the listeners directly.
-const SERVER_STORE: AlertStore = { prefs: DEFAULT_PREFS }
+const SERVER_STORE: AlertStore = { prefs: DEFAULT_PREFS, notices: [] }
 const listeners = new Set<() => void>()
 let cachedRaw: string | null | undefined
 let cachedStore: AlertStore = SERVER_STORE
@@ -214,7 +222,7 @@ export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) 
 
     const current = readStore()
     const step = stepAlerts(current.memory, vitals.data, info.data, current.prefs, Date.now())
-    writeStore({ prefs: current.prefs, memory: step.memory })
+    writeStore({ ...current, memory: step.memory, notices: addNotices(current.notices, step.events, Date.now()) })
     for (const event of step.events) {
       deliverRef.current(event, true)
       channel.current?.postMessage(event)
@@ -224,6 +232,9 @@ export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) 
   }, [vitals.data, speaking])
 
   const update = React.useCallback((change: (store: AlertStore) => AlertStore) => writeStore(change(readStore())), [])
+
+  const markAllRead = React.useCallback(() => update((s) => (s.notices.some((n) => !n.read) ? { ...s, notices: readAll(s.notices) } : s)), [update])
+  const clearNotices = React.useCallback(() => update((s) => ({ ...s, notices: [] })), [update])
 
   const setPrefs = React.useCallback((prefs: AlertPrefs) => update((s) => ({ ...s, prefs })), [update])
 
@@ -268,6 +279,10 @@ export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) 
     prefs: store.prefs,
     setPrefs,
     memory: store.memory,
+    notices: store.notices,
+    unread: store.notices.filter((n) => !n.read).length,
+    markAllRead,
+    clearNotices,
     snooze,
     setMuted,
     speaking,
