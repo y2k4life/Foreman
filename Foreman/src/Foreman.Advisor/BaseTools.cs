@@ -1,12 +1,12 @@
 using System.ComponentModel;
 using System.Text;
-using Foreman.Domain.Alerts;
-using Foreman.Domain.Farms;
-using Foreman.Domain.Maintenance;
-using Foreman.Domain.Research;
-using Foreman.Domain.Unity;
-using Foreman.Domain.Wells;
-using Foreman.Domain.World;
+using Foreman.Application.Domain.Alerts;
+using Foreman.Application.Domain.Farms;
+using Foreman.Application.Domain.Maintenance;
+using Foreman.Application.Domain.Research;
+using Foreman.Application.Domain.Unity;
+using Foreman.Application.Domain.Wells;
+using Foreman.Application.Domain.World;
 using ModelContextProtocol.Server;
 using static Foreman.Advisor.Planner;
 

@@ -1,9 +1,9 @@
 using System.ComponentModel;
 using System.Text;
-using Foreman.Domain.Game;
+using Foreman.Application.Domain.Game;
 using Foreman.Advisor.Extensions;
-using Foreman.Domain.Network;
-using Foreman.Domain.Ships;
+using Foreman.Application.Domain.Network;
+using Foreman.Application.Domain.Ships;
 using ModelContextProtocol.Server;
 using static Foreman.Advisor.Planner;
 

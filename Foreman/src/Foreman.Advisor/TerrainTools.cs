@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Text;
-using Foreman.Domain.Layout;
-using Foreman.Domain.Terrain;
+using Foreman.Application.Domain.Layout;
+using Foreman.Application.Domain.Terrain;
 using ModelContextProtocol.Server;
 using static Foreman.Advisor.Planner;
 

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Foreman.Domain.Farms;
+using Foreman.Application.Domain.Farms;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Buildings.Farms;

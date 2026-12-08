@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using Foreman.Domain.Ships;
+using Foreman.Application.Domain.Ships;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Buildings.Cargo;

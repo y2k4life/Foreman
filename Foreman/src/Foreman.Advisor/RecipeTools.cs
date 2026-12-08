@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Text;
-using Foreman.Domain.Recipes;
+using Foreman.Application.Domain.Recipes;
 using ModelContextProtocol.Server;
 using static Foreman.Advisor.Planner;
 

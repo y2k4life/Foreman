@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using Foreman.Domain.Network;
+using Foreman.Application.Domain.Network;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Buildings.Storages;

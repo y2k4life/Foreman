@@ -1,4 +1,4 @@
-using Foreman.Domain.Game;
+using Foreman.Application.Domain.Game;
 using Foreman.Advisor.Extensions;
 using static Foreman.Advisor.Planner;
 

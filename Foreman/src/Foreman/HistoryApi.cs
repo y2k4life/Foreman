@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Foreman.Domain.History;
+using Foreman.Application.Domain.History;
 using Mafi;
 using Mafi.Collections;
 using Mafi.Collections.ImmutableCollections;

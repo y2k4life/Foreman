@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Foreman.Domain.Game;
+using Foreman.Application.Domain.Game;
 
 namespace Foreman.Advisor;
 
