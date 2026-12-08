@@ -386,7 +386,9 @@ internal sealed class VitalsReport
             if (kind.Stored <= 0 && kind.NeededPerMonth > 0)
             {
                 level = VitalsLevel.Critical;
-                why.Add($"{kind.Name} is EMPTY: buildings and vehicles break down, including the ones that make maintenance");
+                why.Add(kind.Capacity <= 0
+                    ? $"no {kind.Name} depot or storage yet, and buildings need {Format(kind.NeededPerMonth)}/month: build a maintenance depot before they break down"
+                    : $"{kind.Name} is EMPTY: buildings and vehicles break down, including the ones that make maintenance");
             }
             else if (kind.Capacity > 0 && kind.Stored >= kind.Capacity * 0.9)
             {
