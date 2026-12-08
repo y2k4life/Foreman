@@ -8,6 +8,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Vitals: each row now says when it runs out, in real minutes at the speed the game really runs (measured over the
+  last minute of play). Yellow when that is under 60 minutes, red under 30, so red still leaves time to fix it. The
+  times come from the trend of the last 24 game months, not last month's numbers. A row that got better in the last few
+  months says "checking" instead of warning; one that got worse counts at once. Housing and boiler-only fuels stop at
+  yellow.
+- Vitals route: rows have `levelNow` (what is happening now) and `runOut`; `level` is the worse of the two. The
+  thresholds are `yellowMinutes` and `redMinutes` (were `criticalMinutes` and `watchMinutes`, which were game months).
+  New `speed`, `measuredSpeed`, `speedUsed` and `paused`. Foods have `monthsLeft` and `realMinutesLeft` instead of
+  `minutesLeft`.
+- Vitals: the power row is red only while power is short now (the last 2 game seconds), then yellow "short N s ago" for the rest of the minute; it was red for a whole minute after any dip. The power route has `lastShortSecondsAgo`.
+- Dashboard: the Vitals rows show the run-out line in its colour; the Food page's "lasts" times are real minutes.
+- Foreman Advisor: the VITALS table shows each row's run-out.
+
 ## [0.9.2] - 2026-12-07
 
 New dashboard pages for water, pollution and food, farm tanks, and faster routes: the mod writes its JSON without

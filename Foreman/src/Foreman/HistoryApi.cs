@@ -192,6 +192,10 @@ internal sealed class HistoryApi
 
     private static double Round(double v) => Math.Round(v, 1);
 
+    /// <summary>The last <paramref name="count"/> full months of one of the game's series, oldest first.</summary>
+    internal static List<double> LastMonths<T>(ItemStats<T> stats, int count, Func<T, double> value) =>
+        new SeriesReader("months", count, new List<HistorySeries>()).Read(stats, value);
+
     /// <summary>Reads the game's series for one range, oldest first, and adds them to the answer.</summary>
     private sealed class SeriesReader
     {

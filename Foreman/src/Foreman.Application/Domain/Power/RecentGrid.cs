@@ -18,6 +18,9 @@ public sealed class RecentGrid
 
     public int LongestSpellSeconds { get; set; }
 
+    /// <summary>Game seconds since the last second with a short step (0 = the newest); null when none was short.</summary>
+    public int? LastShortSecondsAgo { get; set; }
+
     public int MissingMaxKw { get; set; }
 
     public double MissingAvgKw { get; set; }

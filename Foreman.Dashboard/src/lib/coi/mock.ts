@@ -32,6 +32,8 @@ import type {
   Ships,
   Unity,
   Vitals,
+  VitalsLevel,
+  VitalsRunOut,
   World,
 } from "./types"
 
@@ -846,6 +848,26 @@ function layoutMachines(): MachineDetail[] {
 
 /** /api/v1/mod/foreman/vitals: oil backed up by full diesel storage (supplies watch), tofu short (food watch), a cold going round. */
 function vitals(): Vitals {
+  // Chosen 2x, the game manages 1.8x: 1 game month is a third of a real minute.
+  const speed = 1.8
+  const runOut = (
+    measure: string,
+    unit: string,
+    now: number,
+    changePerMonth: number,
+    gameMonthsLeft: number | null,
+    state: VitalsRunOut["state"],
+    text: string,
+    maxLevel: VitalsLevel = "critical",
+  ): VitalsRunOut => {
+    const realMinutesLeft = gameMonthsLeft == null ? null : Math.round((gameMonthsLeft / speed) * 10) / 10
+    const raw: VitalsLevel = realMinutesLeft == null ? "ok" : realMinutesLeft < 30 ? "critical" : realMinutesLeft < 60 ? "watch" : "ok"
+    const level: VitalsLevel = raw === "critical" && maxLevel === "watch" ? "watch" : raw
+    return {
+      measure, unit, now, changePerMonth, slopePerMonth: 0, significant: state === "trend", line: unit === "units" ? "empty" : "0",
+      gameMonthsLeft, realMinutesLeft, level, maxLevel, state, basedOnMonths: 24, text,
+    }
+  }
   const food = (
     product: string,
     name: string,
@@ -856,7 +878,8 @@ function vitals(): Vitals {
     farm = true,
   ): Vitals["foods"][number] => {
     const short = eaten > average + 0.01
-    const minutesLeft = short ? stored / (eaten - average) : null
+    const monthsLeft = short ? stored / (eaten - average) : null
+    const realMinutesLeft = monthsLeft == null ? null : Math.round((monthsLeft / speed) * 10) / 10
     return {
       product,
       name,
@@ -869,24 +892,27 @@ function vitals(): Vitals {
       average,
       stored,
       onSale: stored > 0,
-      minutesLeft,
-      verdict: short ? `short ${(eaten - average).toFixed(2)}/month, stock lasts ~${minutesLeft!.toFixed(0)} months` : "keeps up",
+      monthsLeft,
+      realMinutesLeft,
+      verdict: short
+        ? `short ${(eaten - average).toFixed(2)}/month, stock lasts ~${realMinutesLeft!.toFixed(0)} min (${monthsLeft!.toFixed(0)} game months)`
+        : "keeps up",
     }
   }
   return {
-    note: "Rates per game month (1 month = 1 minute). Levels: critical = act now, watch = going the wrong way, ok.",
+    note: "Rates per game month (1 month = 1 minute at 1x). Each row's run-out is in real minutes at the speed the game runs: watch under thresholds.yellowMinutes, critical under thresholds.redMinutes. Levels: critical = act now, watch = going the wrong way, ok.",
     verdict: "Look at SUPPLIES, FOOD, HEALTH first.",
     rows: [
-      { area: "POWER", level: "ok", status: "demand 7.29 MW (peak 8.12 MW in 60 s), generators up to 24 MW if the boilers give enough steam", why: "note: 1 shaft(s) have turbines but no generators (shaft 4530): their steam makes no electricity" },
-      { area: "MAINTENANCE", level: "ok", status: "Maintenance I 4004/4200, needs 329.76/month", why: "Maintenance I near full: the depots wait for room, so made < used is normal" },
-      { area: "SUPPLIES", level: "watch", status: "14 products that power, vehicles, maintenance and farms run on", why: "Diesel (vehicles): stored 3400, last year 28 made / 37.33 used per month, holds; Ammonia (fertilizer): stored 676, last year 4 made / 7.33 used per month, ~203 months left; Light oil (boilers): stored 0, last year 23.33 made / 25.5 used per month, EMPTY and made slower than used; power is still met, other boilers make up for it" },
-      { area: "WORKERS", level: "ok", status: "1112 of 1112 assigned, 113 free", why: "enough spare for new buildings" },
-      { area: "FOOD", level: "watch", status: "16 months of food; 3 of 3 health food groups on sale (Carbs, Protein, Vitamins)", why: "Tofu made 6.67/month on average, eaten 7.56/month: 10 stored lasts ~11 months (the only Protein food that is made: -4% health on the days it is out)" },
-      { area: "HEALTH", level: "watch", status: "19.24% last month; losses: Water pollution -5.83%, Air pollution -3.76%, Vehicles pollution -0.78%; DISEASE Cold, 8 months left", why: "above 0%: the population grows and health adds Unity" },
-      { area: "UNITY", level: "ok", status: "128 of 128, +0 last month", why: "at the cap: 5.19/month of income is lost; spend it (edicts, boosts) or raise the cap" },
-      { area: "HOUSING", level: "ok", status: "1260 people, housing 1260, 0 free", why: "full: the population cannot grow until you add housing" },
-      { area: "NEEDS", level: "ok", status: "Electricity 100%, Water 100%", why: "all met last month" },
-      { area: "WASTE", level: "ok", status: "0.45 of 252 allowed in the settlement", why: "collected" },
+      { area: "POWER", level: "ok", levelNow: "ok", status: "demand 7.29 MW (peak 8.12 MW in 60 s), generators up to 24 MW if the boilers give enough steam", why: "note: 1 shaft(s) have turbines but no generators (shaft 4530): their steam makes no electricity", runOut: runOut("power headroom on paper", "kW", 16710, -12, null, "holds", "power headroom on paper: not heading for 0 kW at this rate") },
+      { area: "MAINTENANCE", level: "watch", levelNow: "ok", status: "Maintenance I 4004/4200, needs 329.76/month", why: "Maintenance I near full: the depots wait for room, so made < used is normal", runOut: runOut("Maintenance I stock", "units", 4004, -50, 80, "trend", "Maintenance I stock: empty in ~44 min (80 game months at 1.8x), made − used -50 a game month") },
+      { area: "SUPPLIES", level: "watch", levelNow: "watch", status: "14 products that power, vehicles, maintenance and farms run on", why: "Diesel (vehicles): stored 3400, last year 28 made / 37.33 used per month, holds; Ammonia (fertilizer): stored 676, last year 4 made / 7.33 used per month, ~203 months left; Light oil (boilers): stored 0, last year 23.33 made / 25.5 used per month, EMPTY and made slower than used; power is still met, other boilers make up for it", runOut: runOut("Ammonia stock", "units", 676, -3.33, 203, "trend", "Ammonia stock: not heading for empty in the next ~2 h (203 game months at 1.8x)", "watch") },
+      { area: "WORKERS", level: "watch", levelNow: "ok", status: "1112 of 1112 assigned, 113 free", why: "enough spare for new buildings", runOut: runOut("spare workers", "people", 113, -2, 56.5, "trend", "spare workers: at 0 spare in ~31 min (56.5 game months at 1.8x), falling 2 people a game month") },
+      { area: "FOOD", level: "critical", levelNow: "watch", status: "16 months of food; 3 of 3 health food groups on sale (Carbs, Protein, Vitamins)", why: "Tofu made 6.67/month on average, eaten 7.56/month: 10 stored lasts ~11 months (the only Protein food that is made: -4% health on the days it is out)", runOut: runOut("food", "months", 16, 0, 16, "estimate", "food: empty in ~9 min (16 game months at 1.8x), the game's own estimate") },
+      { area: "HEALTH", level: "watch", levelNow: "watch", status: "19.24% last month; losses: Water pollution -5.83%, Air pollution -3.76%, Vehicles pollution -0.78%; DISEASE Cold, 8 months left", why: "above 0%: the population grows and health adds Unity", runOut: runOut("health", "%", 19.24, 0.4, null, "holds", "health: not heading for 0% at this rate") },
+      { area: "UNITY", level: "ok", levelNow: "ok", status: "128 of 128, +0 last month", why: "at the cap: 5.19/month of income is lost; spend it (edicts, boosts) or raise the cap" },
+      { area: "HOUSING", level: "watch", levelNow: "ok", status: "1260 people, housing 1260, 0 free", why: "full: the population cannot grow until you add housing", runOut: runOut("free housing", "people", 0, 0, 0, "now", "free housing: at 0 free now (no more than watch for this one)", "watch") },
+      { area: "NEEDS", level: "ok", levelNow: "ok", status: "Electricity 100%, Water 100%", why: "all met last month" },
+      { area: "WASTE", level: "ok", levelNow: "ok", status: "0.45 of 252 allowed in the settlement", why: "collected" },
     ],
     foods: [
       food("Product_Corn", "Corn", "FoodCategory_Carbs", 6.3, 4.42, 70),
@@ -909,7 +935,11 @@ function vitals(): Vitals {
       ],
     },
     unity: unity(),
-    thresholds: { criticalMinutes: 120, watchMinutes: 600, healthWatch: 5 },
+    thresholds: { yellowMinutes: 60, redMinutes: 30, healthWatch: 5 },
+    speed: 2,
+    measuredSpeed: speed,
+    speedUsed: speed,
+    paused: false,
   }
 }
 

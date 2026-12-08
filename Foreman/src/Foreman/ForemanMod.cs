@@ -66,9 +66,15 @@ public sealed class ForemanMod : DataOnlyMod, IMod
             var farms = new FarmsApi(entities);
             var population = new PopulationApi(settlements, resolver.TryResolve<WorkersManager>(), resolver.TryResolve<PopsHealthManager>());
             PowerApi power = CreatePowerApi(resolver, entities);
-            // The vitals route reads the same objects as the population, power, maintenance, Unity and farms routes.
-            var vitals = new VitalsApi(entities, population, power, economy, farms,
-                resolver.TryResolve<Mafi.Core.Products.IProductsManager>(), resolver.TryResolve<Mafi.Core.Prototypes.ProtosDb>(), settlements);
+            var calendar = resolver.TryResolve<ICalendar>();
+            var history = new HistoryApi(calendar, resolver.TryResolve<ElectricityManager>(),
+                resolver.TryResolve<MaintenanceManager>(), resolver.TryResolve<UpointsManager>(), resolver.TryResolve<PopsHealthManager>(),
+                settlements, resolver.TryResolve<WorkersManager>());
+            // The vitals route reads the same objects as the population, power, maintenance, Unity, farms and history
+            // routes, and the game's real speed for the run-out in real minutes.
+            var vitals = new VitalsApi(entities, population, power, economy, farms, history, CreateSpeedSampler(resolver),
+                resolver.TryResolve<Mafi.Core.Products.IProductsManager>(), resolver.TryResolve<Mafi.Core.Prototypes.ProtosDb>(), settlements,
+                calendar);
             int routes = server.ScanObjectForRoutes(new LiveApi(entities))
                 + server.ScanObjectForRoutes(new NetworkApi(entities))
                 + server.ScanObjectForRoutes(new ShipsApi(entities, resolver.TryResolve<WorldMapManager>()))
@@ -85,9 +91,7 @@ public sealed class ForemanMod : DataOnlyMod, IMod
                 + server.ScanObjectForRoutes(vitals)
                 + server.ScanObjectForRoutes(new RecipesApi(resolver.TryResolve<Mafi.Core.Prototypes.ProtosDb>(),
                     resolver.TryResolve<Mafi.Core.PropertiesDb.IPropertiesDb>()))
-                + server.ScanObjectForRoutes(new HistoryApi(resolver.TryResolve<ICalendar>(), resolver.TryResolve<ElectricityManager>(),
-                    resolver.TryResolve<MaintenanceManager>(), resolver.TryResolve<UpointsManager>(), resolver.TryResolve<PopsHealthManager>(),
-                    settlements, resolver.TryResolve<WorkersManager>()));
+                + server.ScanObjectForRoutes(history);
             Log.Info($"Foreman: registered {routes} web API routes; start the server with the console command web_api_start");
 
             RegisterDashboard(server);
@@ -133,6 +137,19 @@ public sealed class ForemanMod : DataOnlyMod, IMod
         }
 
         return new PowerApi(entities, electricity, shafts, sampler);
+    }
+
+    /// <summary>The real game speed for the vitals run-out; null without the sim loop (the chosen speed 1x is used).</summary>
+    private static SpeedSampler CreateSpeedSampler(DependencyResolver resolver)
+    {
+        var simLoop = resolver.TryResolve<ISimLoopEvents>();
+        if (!simLoop.HasValue)
+        {
+            Log.Warning("Foreman: sim loop not available, the vitals run-out counts at 1x");
+            return null;
+        }
+
+        return new SpeedSampler(simLoop.Value);
     }
 
     /// <summary>No saved config to migrate.</summary>
