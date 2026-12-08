@@ -1,6 +1,6 @@
 // Trend of a product's net flow (made − used) per game minute, and when its stock runs out if it keeps going.
 //
-// A port of Foreman.Advisor/src/Foreman.Advisor/Trend.cs, which is the reference: both are checked against the
+// A port of Foreman/src/Foreman.Application/Trends/Trend.cs, which is the reference: both are checked against the
 // shared cases in shared/trend-cases.json (trend.test.ts here, TrendCasesTests.cs there). Change the method there
 // first, regenerate the cases with UPDATE_TREND_CASES=1, then follow here until both tests pass. No imports, so the
 // test runs straight under Node.
