@@ -1,4 +1,4 @@
-// The Foreman JSON writer's core (application-design.md). Modeled on Utf8Json's JsonWriter
+// The Foreman JSON writer's core. Modeled on Utf8Json's JsonWriter
 // (https://github.com/neuecc/Utf8Json, Copyright (c) 2017 Yoshifumi Kawai, MIT License): UTF-8 straight into a
 // byte[] with an offset, no Span, so it needs nothing beyond .NET Framework / Unity's Mono. Doubles use Utf8Json's
 // copy of Google's double-conversion (Json/DoubleConversion, BSD-3-Clause; THIRD-PARTY-NOTICES.md). Changed from Utf8Json:

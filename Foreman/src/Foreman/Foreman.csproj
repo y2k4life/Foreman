@@ -33,8 +33,9 @@
 		<COI_ROOT Condition="'$(COI_ROOT)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Captain of Industry</COI_ROOT>
 		<!-- Release zip goes to repo/artifacts, not the Mods folder. -->
 		<ArtifactsDir>$(MSBuildThisFileDirectory)..\..\..\artifacts\</ArtifactsDir>
-		<!-- The licenses of the third-party code in Foreman.Application.dll; they ship with the mod. -->
-		<ThirdPartyNotices>$(MSBuildThisFileDirectory)..\..\..\THIRD-PARTY-NOTICES.md</ThirdPartyNotices>
+		<!-- Foreman's own license and the licenses of the third-party code in it (Foreman.Application.dll, the
+		dashboard); both ship with the mod. -->
+		<ThirdPartyNotices>$(MSBuildThisFileDirectory)..\..\..\THIRD-PARTY-NOTICES.md;$(MSBuildThisFileDirectory)..\..\..\LICENSE</ThirdPartyNotices>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|AnyCPU'">

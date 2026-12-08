@@ -48,6 +48,7 @@ fs.rmSync(stage, { recursive: true, force: true })
 fs.mkdirSync(path.join(stage, "server"), { recursive: true })
 fs.copyFileSync(exe, path.join(stage, "server", "Foreman.Advisor.exe"))
 fs.copyFileSync(path.resolve(here, "../../LICENSE"), path.join(stage, "LICENSE"))
+fs.copyFileSync(path.resolve(here, "../../THIRD-PARTY-NOTICES.md"), path.join(stage, "THIRD-PARTY-NOTICES.md"))
 fs.writeFileSync(path.join(stage, "manifest.json"), JSON.stringify(manifest, null, 2))
 
 const mcpb = (...args) => execFileSync("npx", ["-y", "@anthropic-ai/mcpb@2", ...args], { stdio: "inherit", shell: true })

@@ -25,6 +25,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   are the same. `Newtonsoft.Json.dll` no longer ships with the mod; `THIRD-PARTY-NOTICES.md` credits the code the
   writer uses (Utf8Json, MIT, and Google's double-conversion, BSD-3-Clause).
 - Mod: the `version` in `/recipes` and `/recipes/state` changes once with this version, with no change in the data.
+- `THIRD-PARTY-NOTICES.md` also lists the packages the dashboard and the advisor are built from, with their licenses.
+  It ships in the mod zip (now with Foreman's `LICENSE` too), in `foreman-advisor.mcpb`, and next to the advisor exe
+  on each GitHub release.
 
 ### Added
 
