@@ -617,7 +617,47 @@ export type Terrain = {
 /** /api/v1/mod/foreman/vitals: the death-spiral check, computed in the mod with fixed thresholds (same rows every read). */
 export type VitalsLevel = "ok" | "watch" | "critical"
 
-export type VitalsRow = { area: string; level: VitalsLevel; status: string; why: string }
+/** How a run-out was worked out (see VitalsRunOut.cs). */
+export type VitalsRunOutState =
+  | "trend"
+  | "average"
+  | "checking"
+  | "shift"
+  | "tooRecent"
+  | "batches"
+  | "holds"
+  | "now"
+  | "estimate"
+
+/** When a row reaches its line at its trend: game months, and real minutes at the speed the game runs. */
+export type VitalsRunOut = {
+  measure: string
+  unit: string
+  now: number
+  changePerMonth: number
+  slopePerMonth: number
+  significant: boolean
+  line: string
+  gameMonthsLeft?: number | null
+  realMinutesLeft?: number | null
+  level: VitalsLevel
+  maxLevel: VitalsLevel
+  state: VitalsRunOutState
+  basedOnMonths: number
+  changedMonthsAgo?: number | null
+  text: string
+}
+
+export type VitalsRow = {
+  area: string
+  /** The worse of levelNow and the run-out's level. */
+  level: VitalsLevel
+  /** What is happening now, without the run-out. */
+  levelNow: VitalsLevel
+  status: string
+  why: string
+  runOut?: VitalsRunOut
+}
 
 export type VitalsFood = {
   product: string
@@ -634,7 +674,10 @@ export type VitalsFood = {
   average: number
   stored: number
   onSale: boolean
-  minutesLeft?: number | null
+  /** Game months the stock lasts at the shortfall. */
+  monthsLeft?: number | null
+  /** The same in real minutes at the speed the game runs. */
+  realMinutesLeft?: number | null
   verdict: string
 }
 
@@ -645,7 +688,15 @@ export type Vitals = {
   foods: VitalsFood[]
   health?: Health
   unity?: Unity
-  thresholds: { criticalMinutes: number; watchMinutes: number; healthWatch: number }
+  /** Run-out within these real minutes: watch (yellow) and critical (red). */
+  thresholds: { yellowMinutes: number; redMinutes: number; healthWatch: number }
+  /** Chosen speed (1-20; a pause keeps it). */
+  speed: number
+  /** Measured over the last minute of unpaused play; null until there is one. */
+  measuredSpeed?: number | null
+  /** The speed the real minutes use: measured, else chosen. */
+  speedUsed: number
+  paused: boolean
 }
 
 /** A date in the game's calendar: year, month 1-12, day 1-30. */

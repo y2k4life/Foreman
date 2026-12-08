@@ -11,8 +11,8 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
 import { useVitals } from "@/hooks/use-coi"
-import { fmt } from "@/lib/coi/derive"
-import type { Vitals, VitalsFood, VitalsLevel } from "@/lib/coi/types"
+import { fmt, fmtMinutes, fmtSpeed } from "@/lib/coi/derive"
+import type { Vitals, VitalsFood, VitalsLevel, VitalsRow } from "@/lib/coi/types"
 import { cn } from "@/lib/utils"
 
 import { HistoryCard } from "./history-charts"
@@ -37,6 +37,51 @@ export function LevelBadge({ level }: { level: VitalsLevel }) {
 }
 
 const title = (area: string) => area.charAt(0) + area.slice(1).toLowerCase()
+
+const LEVEL_TEXT: Record<VitalsLevel, string> = {
+  critical: "text-status-critical",
+  watch: "text-status-warning",
+  ok: "text-muted-foreground",
+}
+
+/**
+ * The row's run-out in one short line, in its level's colour: "runs out in ~35 min", or why there is no time
+ * (holds, checking after a fix, too recent). The full sentence is the title.
+ */
+export function RunOutLine({ row, speedUsed }: { row: VitalsRow; speedUsed: number }) {
+  const r = row.runOut
+  if (!r) return null
+  let text: string
+  switch (r.state) {
+    case "now":
+      text = `${r.measure}: at ${r.line} now`
+      break
+    case "holds":
+      text = `${r.measure}: holds at this rate`
+      break
+    case "checking":
+      text = `${r.measure}: changed for the better ${r.changedMonthsAgo ?? "?"} game months ago, checking`
+      break
+    case "tooRecent":
+      text = `${r.measure}: too little history yet`
+      break
+    case "batches":
+      text = `${r.measure}: one load seen, waiting for the next`
+      break
+    default:
+      text =
+        r.realMinutesLeft != null
+          ? `${r.measure}: ${r.line === "empty" ? "runs out" : `at ${r.line}`} in ${fmtMinutes(r.realMinutesLeft)} at ${fmtSpeed(speedUsed)}`
+          : `${r.measure}: holds at this rate`
+  }
+  const capped = r.maxLevel === "watch" && r.realMinutesLeft != null && r.realMinutesLeft < 30
+  return (
+    <span className={cn("text-xs font-medium", LEVEL_TEXT[r.level])} title={r.text}>
+      {text}
+      {capped && <span className="font-normal text-muted-foreground"> (no more than watch)</span>}
+    </span>
+  )
+}
 
 /**
  * The death-spiral check from the mod: the same ten rows in the same order every read, each with a fixed verdict.
@@ -71,6 +116,7 @@ export function VitalsCard({ compact = false }: { compact?: boolean }) {
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <span className="truncate @3xl/main:whitespace-normal">{r.status}</span>
                     {(!compact || r.level !== "ok") && <span className="text-xs text-muted-foreground">{r.why}</span>}
+                    {(!compact || r.runOut?.level !== "ok") && <RunOutLine row={r} speedUsed={data.speedUsed} />}
                   </div>
                 </li>
               ))}
@@ -120,7 +166,11 @@ export function VitalsView() {
           label="First to look at"
           value={worst ? title(worst.area) : "None"}
           headline={worst?.status ?? "All rows OK"}
-          detail={data ? `Supplies: critical under ${data.thresholds.criticalMinutes} months of stock, watch under ${data.thresholds.watchMinutes}` : undefined}
+          detail={
+            data
+              ? `Runs out within ${data.thresholds.redMinutes} real min: critical; within ${data.thresholds.yellowMinutes}: watch. At ${fmtSpeed(data.speedUsed)}${data.measuredSpeed != null ? " (measured)" : ""}${data.paused ? ", paused" : ""}`
+              : undefined
+          }
         />
       </SectionCards>
       <Section>

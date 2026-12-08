@@ -1,0 +1,216 @@
+using Foreman.Application.Domain.Vitals;
+using Foreman.Application.Trends;
+using Foreman.Application.Vitals;
+using Xunit;
+
+namespace Foreman.Application.Tests;
+
+/// <summary>
+/// The vitals run-out rule (alerts plan, step 2): trend → game months left → ÷ speed = real minutes; watch under 60,
+/// critical under 30, no worse than the row's cap; checking after a change, batches, too recent.
+/// </summary>
+public sealed class RunOutRulesTests
+{
+    private const double Tolerance = 1e-6;
+
+    private static double[] Months(int count, Func<int, double> value) =>
+        Enumerable.Range(1, count).Select(value).ToArray();
+
+    /// <summary>3,000 stored, made 100 and used 150 a month: 60 game months, at any speed.</summary>
+    private static VitalsRunOut SixtyMonths(double speed) =>
+        RunOutRules.Stock("Diesel stock", "units", 3000, Trend.OfFlows(Months(24, _ => 100), Months(24, _ => 150), null), speed);
+
+    [Fact]
+    public void SameStockFollowsTheSpeed()
+    {
+        // 60 game months: 60 real minutes at 1x (not under 60: ok), 30 at 2x (watch), 20 at 3x (critical).
+        VitalsRunOut at1 = SixtyMonths(1);
+        VitalsRunOut at2 = SixtyMonths(2);
+        VitalsRunOut at3 = SixtyMonths(3);
+
+        Assert.Equal(60, at1.GameMonthsLeft!.Value, Tolerance);
+        Assert.Equal(60, at1.RealMinutesLeft!.Value, Tolerance);
+        Assert.Equal(VitalsLevel.Ok, at1.Level);
+        Assert.Equal(30, at2.RealMinutesLeft!.Value, Tolerance);
+        Assert.Equal(VitalsLevel.Watch, at2.Level);
+        Assert.Equal(20, at3.RealMinutesLeft!.Value, Tolerance);
+        Assert.Equal(VitalsLevel.Critical, at3.Level);
+        Assert.Equal("trend", at3.State);
+    }
+
+    [Fact]
+    public void MeasuredSpeedBelowTheChosenOneGivesMoreMinutes()
+    {
+        // Chosen 3x, but the game only manages 2x: 60 game months are 30 real minutes, not 20.
+        Assert.Equal(20, RunOutRules.RealMinutes(60, 3), Tolerance);
+        Assert.Equal(30, RunOutRules.RealMinutes(60, 2), Tolerance);
+        Assert.Equal(VitalsLevel.Watch, SixtyMonths(2).Level);
+    }
+
+    [Fact]
+    public void UseClimbingOverFlatMakingTurnsRed()
+    {
+        // Made 100, use climbing 5 a month: about 18 game months for 3,000. At 1x that is red.
+        Trend? trend = Trend.OfFlows(Months(24, _ => 100), Months(24, k => 100 + 5 * k), null);
+        VitalsRunOut runOut = RunOutRules.Stock("Maintenance I stock", "units", 3000, trend, 1);
+
+        Assert.Equal(VitalsLevel.Critical, runOut.Level);
+        Assert.Equal(18.14, runOut.GameMonthsLeft!.Value, 0.01);
+        Assert.True(runOut.Significant);
+        Assert.Contains("getting worse", runOut.Text);
+    }
+
+    [Fact]
+    public void StockThatKeepsUpHolds()
+    {
+        Trend? trend = Trend.OfFlows(Months(24, _ => 150), Months(24, _ => 100), null);
+        VitalsRunOut runOut = RunOutRules.Stock("Diesel stock", "units", 3000, trend, 3);
+
+        Assert.Equal("holds", runOut.State);
+        Assert.Equal(VitalsLevel.Ok, runOut.Level);
+        Assert.Null(runOut.RealMinutesLeft);
+    }
+
+    [Fact]
+    public void CapStopsAtWatch()
+    {
+        // Housing room falling 20 a month with 100 left: 5 game months, red at 1x, but housing stops at watch.
+        Trend? trend = Trend.Of(Months(24, k => 580 - 20 * k));
+        VitalsRunOut runOut = RunOutRules.Level("housing room", "people", 100, 0, "0 free", trend, 1, VitalsLevel.Watch);
+
+        Assert.Equal(5, runOut.GameMonthsLeft!.Value, Tolerance);
+        Assert.Equal(VitalsLevel.Watch, runOut.Level);
+        Assert.Contains("no more than watch", runOut.Text);
+    }
+
+    [Fact]
+    public void FallingLevelReachesItsLine()
+    {
+        // Power headroom 900 kW falling 20 kW a month: 45 game months, 45 real minutes at 1x: watch.
+        Trend? trend = Trend.Of(Months(24, k => 1380 - 20 * k));
+        VitalsRunOut runOut = RunOutRules.Level("power headroom on paper", "kW", 900, 0, "0 kW", trend, 1);
+
+        Assert.Equal(45, runOut.RealMinutesLeft!.Value, Tolerance);
+        Assert.Equal(VitalsLevel.Watch, runOut.Level);
+        Assert.Equal(-20, runOut.ChangePerMonth, Tolerance);
+        Assert.Contains("falling 20 kW a game month", runOut.Text);
+    }
+
+    [Fact]
+    public void LevelAtTheLineIsThereNow()
+    {
+        VitalsRunOut runOut = RunOutRules.Level("spare workers", "people", 0, 0, "0 spare", null, 1);
+
+        Assert.Equal("now", runOut.State);
+        Assert.Equal(VitalsLevel.Critical, runOut.Level);
+        Assert.Contains("at 0 spare now", runOut.Text);
+    }
+
+    [Fact]
+    public void FixThreeMonthsAgoIsCheckedNotShouted()
+    {
+        // Made went from 100 to 300 three months ago (a new depot), used 200: the trend cannot confirm a change that
+        // young (it needs 5 months after it) and still averages a shortfall, but the jump is for the better: checking.
+        Trend? trend = Trend.OfFlows(Months(24, k => k <= 21 ? 100 : 300), Months(24, _ => 200), null);
+        VitalsRunOut runOut = RunOutRules.Stock("Maintenance I stock", "units", 500, trend, 1);
+
+        Assert.NotNull(trend);
+        Assert.NotNull(trend.Warning);
+        Assert.Equal("checking", runOut.State);
+        Assert.Equal(3, runOut.ChangedMonthsAgo);
+        Assert.Equal(VitalsLevel.Ok, runOut.Level);
+        Assert.Contains("for the better", runOut.Text);
+    }
+
+    [Fact]
+    public void WorseningThreeMonthsAgoCountsAtOnce()
+    {
+        // Made 200, use jumped from 100 to 400 three months ago: the average still says it holds, the jump says
+        // 1,000 / 200 = 5 game months. The sooner counts.
+        Trend? trend = Trend.OfFlows(Months(24, _ => 200), Months(24, k => k <= 21 ? 100 : 400), null);
+        VitalsRunOut runOut = RunOutRules.Stock("Diesel stock", "units", 1000, trend, 1);
+
+        Assert.NotNull(trend);
+        Assert.Null(trend.MonthsToEmpty(1000));
+        Assert.Equal("shift", runOut.State);
+        Assert.Equal(5, runOut.GameMonthsLeft!.Value, Tolerance);
+        Assert.Equal(VitalsLevel.Critical, runOut.Level);
+    }
+
+    [Fact]
+    public void ChangeFiveMonthsAgoUsesTheAverageSinceThen()
+    {
+        // Use went from 100 to 300 five months ago, made 200: the trend places the change, but five months are too few
+        // for a slope, so the average since then: made 200, used 300, 1,000 / 100 = 10 game months.
+        Trend? trend = Trend.OfFlows(Months(25, _ => 200), Months(25, k => k <= 20 ? 100 : 300), null);
+        VitalsRunOut runOut = RunOutRules.Stock("Diesel stock", "units", 1000, trend, 1);
+
+        Assert.NotNull(trend);
+        Assert.True(trend.Recent);
+        Assert.Equal(5, trend.ChangedMonthsAgo);
+        Assert.Equal("average", runOut.State);
+        Assert.Equal(10, runOut.GameMonthsLeft!.Value, Tolerance);
+        Assert.Equal(VitalsLevel.Critical, runOut.Level);
+    }
+
+    [Fact]
+    public void OneLoadWaitsForTheNext()
+    {
+        // A ship brought 2,400 once in the 24 months fitted, 100 used every month: between loads the stock only falls,
+        // so one load cannot tell the average.
+        Trend? trend = Trend.OfFlows(Months(24, k => k == 6 ? 2400 : 0), Months(24, _ => 100), null);
+        VitalsRunOut runOut = RunOutRules.Stock("Crude oil stock", "units", 800, trend, 1);
+
+        Assert.NotNull(trend);
+        Assert.Equal(1, trend.Loads);
+        Assert.Equal("batches", runOut.State);
+        Assert.Equal(VitalsLevel.Ok, runOut.Level);
+    }
+
+    [Fact]
+    public void YoungSaveIsTooRecent()
+    {
+        VitalsRunOut runOut = RunOutRules.Stock("Diesel stock", "units", 500, Trend.OfFlows(Months(3, _ => 0), Months(3, _ => 50), null), 1);
+
+        Assert.Equal("tooRecent", runOut.State);
+        Assert.Equal(VitalsLevel.Ok, runOut.Level);
+    }
+
+    [Fact]
+    public void GameEstimateIsUsedAsItIs()
+    {
+        // 25 months of food at 1x: 25 real minutes, red. 80 months at 3x: about 27 minutes, red.
+        Assert.Equal(VitalsLevel.Critical, RunOutRules.Estimate("food", 25, 1).Level);
+        Assert.Equal(VitalsLevel.Watch, RunOutRules.Estimate("food", 50, 1).Level);
+        Assert.Equal(VitalsLevel.Ok, RunOutRules.Estimate("food", 90, 1).Level);
+        Assert.Equal(VitalsLevel.Critical, RunOutRules.Estimate("food", 80, 3).Level);
+    }
+
+    [Fact]
+    public void WorstIsHighestLevelThenFewestMinutes()
+    {
+        VitalsRunOut a = RunOutRules.Estimate("a", 50, 1);
+        VitalsRunOut b = RunOutRules.Estimate("b", 40, 1);
+        VitalsRunOut c = RunOutRules.Estimate("c", 90, 1);
+
+        Assert.Same(b, RunOutRules.Worst(new[] { a, null, b, c }));
+        Assert.Null(RunOutRules.Worst(new VitalsRunOut?[] { null }));
+    }
+
+    [Fact]
+    public void RowTakesTheWorseOfNowAndRunOut()
+    {
+        var row = RunOutRules.Apply(new VitalsRow("FOOD", VitalsLevel.Watch, "", ""), RunOutRules.Estimate("food", 20, 1));
+        Assert.Equal(VitalsLevel.Watch, row.LevelNow);
+        Assert.Equal(VitalsLevel.Critical, row.Level);
+
+        var calm = RunOutRules.Apply(new VitalsRow("POWER", VitalsLevel.Critical, "", ""), RunOutRules.Estimate("x", 500, 1));
+        Assert.Equal(VitalsLevel.Critical, calm.Level);
+    }
+
+    [Theory]
+    [InlineData(0.5, "under a minute")]
+    [InlineData(35.4, "~35 min")]
+    [InlineData(150, "~2.5 h")]
+    public void MinutesReadForPeople(double minutes, string text) => Assert.Equal(text, RunOutRules.FormatMinutes(minutes));
+}

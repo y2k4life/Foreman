@@ -456,6 +456,16 @@ export function fmt(value: number, digits = 1): string {
 
 export const pct = (value: number) => `${Math.round(value)}%`
 
+/** Real minutes as people read them: "under a minute", "~35 min", "~2.5 h" (same as RunOutRules.FormatMinutes). */
+export function fmtMinutes(minutes: number): string {
+  if (minutes < 1) return "under a minute"
+  if (minutes < 120) return `~${Math.round(minutes)} min`
+  return `~${(Math.round(minutes / 6) / 10).toString()} h`
+}
+
+/** A speed as "1x", "2.6x". */
+export const fmtSpeed = (speed: number) => `${Math.round(speed * 10) / 10}x`
+
 /** A single machine's status on the map, by the same thresholds as the machine groups. */
 export type MachineStatus = "unbuilt" | "paused" | "cannotWork" | "starved" | "backedUp" | "ok" | "idle"
 export function machineStatusOf(m: { building: string; constructed: boolean; paused: boolean; lastMonth?: Productivity }): MachineStatus {

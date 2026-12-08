@@ -77,8 +77,8 @@ export function FoodView() {
   const healthCategories = CATEGORIES.filter((c) => c !== "FoodCategory_Treats")
   const covered = healthCategories.filter((c) => rows.some((r) => r.category === c && r.onShelf > 0))
   const soonest = rows
-    .filter((r) => r.eaten > 0 && r.minutesLeft != null && r.average < r.eaten)
-    .sort((a, b) => (a.minutesLeft ?? 0) - (b.minutesLeft ?? 0))[0]
+    .filter((r) => r.eaten > 0 && r.realMinutesLeft != null && r.average < r.eaten)
+    .sort((a, b) => (a.realMinutesLeft ?? 0) - (b.realMinutesLeft ?? 0))[0]
 
   return (
     <>
@@ -117,11 +117,11 @@ export function FoodView() {
           value={soonest ? names(soonest.product) : vitals ? "Nothing" : "–"}
           badge={
             vitals ? (
-              <Verdict badIcon={TriangleAlertIcon} ok={!soonest || (soonest.minutesLeft ?? 0) > SOON_MINUTES} okText={soonest ? "Not soon" : "Keeps up"} badText="Soon" />
+              <Verdict badIcon={TriangleAlertIcon} ok={!soonest || (soonest.realMinutesLeft ?? 0) > SOON_MINUTES} okText={soonest ? "Not soon" : "Keeps up"} badText="Soon" />
             ) : undefined
           }
           headline={soonest ? `Eaten ${fmt(soonest.eaten)}/min, made ${fmt(soonest.average)}/min` : "Every food eaten is made fast enough"}
-          detail={soonest?.minutesLeft != null ? `Stock lasts about ${fmt(soonest.minutesLeft, 0)} min` : undefined}
+          detail={soonest?.realMinutesLeft != null ? `Stock lasts about ${fmt(soonest.realMinutesLeft, 0)} min` : undefined}
         />
       </SectionCards>
       <Section>
@@ -446,7 +446,7 @@ function FoodTable({ rows, names }: { rows: FoodRow[]; names: Names }) {
                   )}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{fmt(r.inStorage, 0)}</TableCell>
-                <TableCell className="text-right tabular-nums">{r.minutesLeft != null && short ? `${fmt(r.minutesLeft, 0)} min` : "–"}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.realMinutesLeft != null && short ? `${fmt(r.realMinutesLeft, 0)} min` : "–"}</TableCell>
                 <TableCell className="max-w-64 text-xs text-muted-foreground">{r.verdict}</TableCell>
               </TableRow>
             )

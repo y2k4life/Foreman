@@ -94,6 +94,12 @@ public sealed class Trend
     /// <summary>Batches found in the fitted months; when 2 or more, <see cref="Mean"/> is over whole cycles only.</summary>
     public int Batches { get; private set; }
 
+    /// <summary>
+    /// Points in the fitted months far from the rest (loads: a ship, a harvest), counted even when there are too few for
+    /// <see cref="Batches"/>. One load alone cannot tell the average: between two loads the series only falls.
+    /// </summary>
+    public int Loads { get; private set; }
+
     /// <summary>Too few months since the last change for a trend: <see cref="Mean"/> is only the average since then.</summary>
     public bool Recent => N < MinPoints;
 
@@ -290,7 +296,11 @@ public sealed class Trend
         }
 
         double se = Math.Sqrt(ssRes / (n - 2) / ssT / EffectiveFactor(res));
-        var trend = new Trend { Mean = mean, Slope = b, SlopeError = se, N = n, ChangedMonthsAgo = changed, MeanBefore = before, Batches = batchCount };
+        var trend = new Trend
+        {
+            Mean = mean, Slope = b, SlopeError = se, N = n, ChangedMonthsAgo = changed, MeanBefore = before, Batches = batchCount,
+            Loads = FarPoints(y).Count,
+        };
         // The series now: the line at the last point when the slope counts, else the plain average.
         trend.Rate = trend.SlopeCounts ? a + b * n : mean;
         return trend;
@@ -413,10 +423,7 @@ public sealed class Trend
     /// </summary>
     private static (int from, int to, int count)? WholeCycles(IReadOnlyList<double> y)
     {
-        double med = Median(y.ToList());
-        double mad = Median(y.Select(v => Math.Abs(v - med)).ToList());
-        double limit = Math.Max(5 * 1.4826 * mad, 1e-6);
-        var batches = Enumerable.Range(0, y.Count).Where(i => Math.Abs(y[i] - med) > limit).ToList();
+        List<int> batches = FarPoints(y);
         if (batches.Count < 2)
         {
             return null;
@@ -425,6 +432,18 @@ public sealed class Trend
         int from = batches[0] + 1;
         int to = batches[batches.Count - 1];
         return to - from + 1 >= MinPoints ? (from, to, batches.Count) : null;
+    }
+
+    /// <summary>
+    /// Indexes of the points more than 5 robust standard deviations (1.4826 × the median absolute deviation) from the
+    /// median, or off the median at all when nearly all points are equal.
+    /// </summary>
+    private static List<int> FarPoints(IReadOnlyList<double> y)
+    {
+        double med = Median(y.ToList());
+        double mad = Median(y.Select(v => Math.Abs(v - med)).ToList());
+        double limit = Math.Max(5 * 1.4826 * mad, 1e-6);
+        return Enumerable.Range(0, y.Count).Where(i => Math.Abs(y[i] - med) > limit).ToList();
     }
 
     /// <summary>Difference of the means of [start, k) and [k, end) in standard errors.</summary>

@@ -1,21 +1,54 @@
 {
- "note": "Rates per game month (1 month = 1 minute). Levels: critical = act now, watch = going the wrong way, ok.",
+ "note": "Rates per game month (1 month = 1 minute at 1x). Each row's run-out is in real minutes at the speed the game runs: watch under thresholds.yellowMinutes, critical under thresholds.redMinutes. Levels: critical = act now, watch = going the wrong way, ok.",
  "rows": [
   {
    "area": "POWER",
    "level": "watch",
+   "levelNow": "watch",
    "status": "demand 12.27 MW (peak 13.74 MW in 28 s), generators up to 32 MW if the boilers give enough steam",
-   "why": "a generator shaft is down to 11.1% charge: the turbines are not keeping up"
+   "why": "a generator shaft is down to 11.1% charge: the turbines are not keeping up",
+   "runOut": {
+    "measure": "power headroom on paper",
+    "unit": "kW",
+    "now": 18260,
+    "changePerMonth": 0,
+    "slopePerMonth": 0,
+    "significant": false,
+    "line": "0 kW",
+    "level": "ok",
+    "maxLevel": "critical",
+    "state": "tooRecent",
+    "basedOnMonths": 0,
+    "text": "power headroom on paper: under 8 months of history, too recent to tell"
+   }
   },
   {
    "area": "MAINTENANCE",
-   "level": "ok",
+   "level": "watch",
+   "levelNow": "ok",
    "status": "Maintenance I 3949/4200, needs 417.18/month",
-   "why": "Maintenance I near full: the depots wait for room, so made < used is normal"
+   "why": "Maintenance I near full: the depots wait for room, so made < used is normal",
+   "runOut": {
+    "measure": "Maintenance I stock",
+    "unit": "units",
+    "now": 3949,
+    "changePerMonth": -21.5,
+    "slopePerMonth": -1.25,
+    "significant": true,
+    "line": "empty",
+    "gameMonthsLeft": 50.84,
+    "realMinutesLeft": 50.84,
+    "level": "watch",
+    "maxLevel": "critical",
+    "state": "trend",
+    "basedOnMonths": 12,
+    "text": "Maintenance I stock: empty in ~51 min (50.8 game months at 1x), made − used -21.5 a game month and getting worse"
+   }
   },
   {
    "area": "SUPPLIES",
    "level": "critical",
+   "levelNow": "critical",
    "status": "10 products that power, vehicles, maintenance and farms run on",
    "why": "Diesel (vehicles): stored 3720, last year 41 made / 43.33 used per month, holds; Fertilizer I (farms): stored 1, last year 42.5 made / 42.67 used per month, ~6 months left; Water (boilers): stored 4611, last year 417.17 made / 398.42 used per month, holds; Coal (boilers): stored 4861, last year 45.83 made / 50.83 used per month, holds; Light oil (boilers): stored 0, last year 34.17 made / 36.75 used per month, EMPTY and made slower than used; power is still met, other boilers make up for it; Heavy oil (boilers): stored 0, last year 14 made / 15 used per month, EMPTY and made slower than used; power is still met, other boilers make up for it; Ammonia (fertilizer): stored 7, last year 18 made / 17 used per month, holds; Oxygen (fertilizer): stored 537, last year 57 made / 34.5 used per month, holds; Mechanical Parts (maintenance): stored 513, last year 21.33 made / 21.67 used per month, holds; Electronics (maintenance): stored 1500, last year 10 made / 10.83 used per month, holds"
   }
@@ -34,7 +67,8 @@
    "average": 0,
    "stored": 0,
    "onSale": false,
-   "minutesLeft": 0,
+   "monthsLeft": 0,
+   "realMinutesLeft": 0,
    "verdict": "not made: on sale only until the stock is gone"
   },
   {
@@ -127,8 +161,12 @@
   ]
  },
  "thresholds": {
-  "criticalMinutes": 120,
-  "watchMinutes": 600,
+  "yellowMinutes": 60,
+  "redMinutes": 30,
   "healthWatch": 5
- }
+ },
+ "speed": 1,
+ "measuredSpeed": 0.97,
+ "speedUsed": 0.97,
+ "paused": true
 }

@@ -46,12 +46,20 @@ internal sealed class VitalsCheck
         }
 
         var text = new StringBuilder();
-        text.AppendLine("VITALS (what starts a death spiral; same rows in the same order every run; CRITICAL = act now, " +
-            "WATCH = going the wrong way; times in game months, 1 month = 1 minute):");
+        string speed = _vitals.MeasuredSpeed is double measured
+            ? $"the game runs at {Fmt(measured)}x (chosen {_vitals.Speed}x)"
+            : $"the chosen speed {_vitals.Speed}x (not measured yet)";
+        text.AppendLine("VITALS (what starts a death spiral; same rows in the same order every run; CRITICAL = runs out within " +
+            $"{Fmt(_vitals.Thresholds.RedMinutes)} real minutes or broken now, WATCH = within {Fmt(_vitals.Thresholds.YellowMinutes)}; " +
+            $"1 game month = 1 minute at 1x, real minutes at {speed}{(_vitals.Paused ? ", paused" : "")}):");
         foreach (VitalsRow row in _vitals.Rows)
         {
             text.AppendLine($"  {row.Area,-12} {row.Level.ToString().ToUpperInvariant(),-8} {row.Status}");
             text.AppendLine($"  {"",-12} {"",-8} -> {row.Why}");
+            if (row.RunOut is { } runOut && !row.Why.Contains(runOut.Text, StringComparison.Ordinal))
+            {
+                text.AppendLine($"  {"",-12} {"",-8} -> {runOut.Text}");
+            }
         }
 
         text.AppendLine($"  VERDICT: {_vitals.Verdict}");
