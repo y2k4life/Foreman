@@ -6,6 +6,7 @@ using Foreman.Advisor.Extensions;
 using Foreman.Application.Domain;
 using Foreman.Application.Domain.Buildings;
 using Foreman.Application.Domain.Network;
+using Foreman.Application.Trends;
 using ModelContextProtocol.Server;
 using static Foreman.Advisor.Planner;
 

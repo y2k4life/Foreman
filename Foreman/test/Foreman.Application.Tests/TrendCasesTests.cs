@@ -1,13 +1,16 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Foreman.Application.Trends;
 using Xunit;
 
-namespace Foreman.Advisor.Tests;
+namespace Foreman.Application.Tests;
 
 /// <summary>
 /// Checks <see cref="Trend"/> against the shared cases in <c>shared/trend-cases.json</c>, which the dashboard's port
 /// (<c>Foreman.Dashboard/src/lib/coi/trend.ts</c>) is checked against too. Run with UPDATE_TREND_CASES=1 to write
 /// this implementation's results into the file as the new expected values (after a deliberate change to the method).
+/// The JSON keys keep their first names ("minutesToEmpty", "changedMinutesAgo"): trend.ts reads them, and one point is
+/// one game month, which is a minute of play at 1x.
 /// </summary>
 public sealed class TrendCasesTests
 {
@@ -40,7 +43,7 @@ public sealed class TrendCasesTests
         return new JsonObject
         {
             ["n"] = t.N,
-            ["changedMinutesAgo"] = t.ChangedMinutesAgo,
+            ["changedMinutesAgo"] = t.ChangedMonthsAgo,
             ["changedSide"] = t.ChangedSide,
             ["mean"] = t.Mean,
             ["slope"] = t.Slope,
@@ -51,16 +54,16 @@ public sealed class TrendCasesTests
             ["stockRate"] = t.StockRate,
             ["usesStock"] = t.UsesStock,
             ["recent"] = t.Recent,
-            ["minutesToEmpty"] = t.MinutesToEmpty(storedNow),
+            ["minutesToEmpty"] = t.MonthsToEmpty(storedNow),
             ["warning"] = t.Warning == null ? null : new JsonObject
             {
-                ["minutes"] = t.Warning.Minutes,
+                ["minutes"] = t.Warning.Months,
                 ["what"] = t.Warning.What,
                 ["before"] = t.Warning.Before,
                 ["after"] = t.Warning.After,
                 ["rate"] = t.Warning.Rate,
             },
-            ["warningMinutesToEmpty"] = t.WarningMinutesToEmpty(storedNow),
+            ["warningMinutesToEmpty"] = t.WarningMonthsToEmpty(storedNow),
         };
     }
 

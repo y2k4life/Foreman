@@ -1,5 +1,5 @@
 {
-  "about": "Shared test cases for the trend of made − used per game minute. The C# Trend (Foreman.Advisor/src/Foreman.Advisor/Trend.cs) is the reference: its test fills 'expected' when run with UPDATE_TREND_CASES=1, and both it and the dashboard port (Foreman.Dashboard/src/lib/coi/trend.ts) must match it. Inputs are per-minute series, oldest first, finished minutes only. 'real' cases are from the running game on 2026-11-27.",
+  "about": "Shared test cases for the trend of made − used per game minute. The C# Trend (Foreman/src/Foreman.Application/Trends/Trend.cs) is the reference: its test fills 'expected' when run with UPDATE_TREND_CASES=1, and both it and the dashboard port (Foreman.Dashboard/src/lib/coi/trend.ts) must match it. Inputs are per-minute series, oldest first, finished minutes only. 'real' cases are from the running game on 2026-11-27.",
   "cases": [
     {
       "name": "real iron ore: use went from 60 to 90 about 5 min ago",

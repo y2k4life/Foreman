@@ -5,6 +5,7 @@ using Foreman.Advisor.Extensions;
 using Foreman.Application.Domain;
 using Foreman.Application.Domain.Buildings;
 using Foreman.Application.Domain.Network;
+using Foreman.Application.Trends;
 using static Foreman.Advisor.Planner;
 
 namespace Foreman.Advisor;
@@ -135,7 +136,7 @@ internal sealed class BaseCheck
     {
         if (!_trends.TryGetValue(id, out Trend? t))
         {
-            _trends[id] = t = Trend.OfProduct(History, id);
+            _trends[id] = t = History?.TrendOf(id);
         }
 
         return t;
@@ -148,7 +149,7 @@ internal sealed class BaseCheck
     private double? TrendMinutes(string id, double stored)
     {
         Trend? t = TrendOf(id);
-        var both = new[] { t?.MinutesToEmpty(stored), t?.WarningMinutesToEmpty(stored) }.OfType<double>().ToList();
+        var both = new[] { t?.MonthsToEmpty(stored), t?.WarningMonthsToEmpty(stored) }.OfType<double>().ToList();
         return both.Count > 0 ? both.Min() : null;
     }
 

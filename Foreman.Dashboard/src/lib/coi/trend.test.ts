@@ -1,4 +1,4 @@
-// Checks the trend port against the shared cases that the C# reference (Foreman.Advisor Trend.cs) writes.
+// Checks the trend port against the shared cases that the C# reference (Foreman.Application Trends/Trend.cs) writes.
 // Run with: npm test
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"

@@ -1,4 +1,5 @@
 using Foreman.Application.Domain.Game;
+using Foreman.Application.Trends;
 
 namespace Foreman.Advisor.Extensions;
 
@@ -15,6 +16,10 @@ internal static class ProductHistoryExtensions
             List<long?> values = history.Products.GetValueOrDefault(productId)?.GetValueOrDefault(series) ?? [];
             return values.Take(Math.Max(0, values.Count - 1)).OfType<long>().Select(value => (double)value).ToList();
         }
+
+        /// <summary>The trend of one product (made, used and stored); null without enough history.</summary>
+        public Trend? TrendOf(string productId) =>
+            Trend.OfFlows(history.Points(productId, "produced"), history.Points(productId, "consumed"), history.Points(productId, "stored"));
 
         /// <summary>Made minus used for each finished minute.</summary>
         public List<double> NetPoints(string productId)
