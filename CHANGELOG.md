@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Vitals: the power row is red only while power is short now (the last 2 game seconds), then yellow "short N s ago" for the rest of the minute; it was red for a whole minute after any dip. The power route has `lastShortSecondsAgo`.
 - Dashboard: the Vitals rows show the run-out line in its colour; the Food page's "lasts" times are real minutes.
 - Foreman Advisor: the VITALS table shows each row's run-out.
+- Vitals: a pause keeps the measured speed; only a speed change or a load measures again.
 - Vitals: a run-out more than 10 real hours away says the row holds instead of counting down.
 - Vitals: food in the food markets was counted twice in each food's stock (the game already includes it in the stored total).
 - Vitals: a product never made (or never used) has a run-out; the game keeps no months for a statistic that was always 0, which read as "too recent".
