@@ -204,7 +204,8 @@ function Breakdown({ title, rows }: { title: string; rows: { category: string; n
 /** A running reserve is flagged when it is under half full or empties within this many years. */
 const YEARS_WARN = 50
 
-function WellsCard() {
+/** Underground reserves under the well pumps; shown on the Overview and the Water page. */
+export function WellsCard() {
   const { data, error, isLoading } = useWells()
   const reserves = useMemo(() => (data ? reservesOf(data) : []), [data])
   const falling = reserves.filter((r) => r.running > 0 && (r.percentFull < 50 || (r.yearsLeft != null && r.yearsLeft < YEARS_WARN)))

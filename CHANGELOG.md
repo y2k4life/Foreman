@@ -8,17 +8,67 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-07
+
+New dashboard pages for water, pollution and food, farm tanks, and faster routes: the mod writes its JSON without
+Newtonsoft.Json.
+
 ### Changed
 
 - The mod's links include its Mod Hub page.
 - Shorter mod description (148 characters), so the Mod Hub and the mod browser show it whole.
 - Dashboard: the Map page's header says "by status or type", matching its two color modes.
+- Dashboard: the Balancers page and the balancers section on the Overview are gone. They listed each balancer's settings
+  without saying whether anything was wrong. The mod's network route still has the balancers, for the Foreman Advisor
+  and the Map.
+- Dashboard: the Farms table shows each farm's irrigation tank as a bar instead of its soil water, because an empty
+  tank is the cause and dry soil only follows; the crop's missing-water warnings stay under it.
+- Dashboard: "People" is now "Workers" in the menu and on the population, food, vitals and pollution pages.
+- Mod: every route answers faster. The mod writes its JSON with its own writer, whose code a source generator makes at
+  build time, instead of Newtonsoft.Json: 6 to 11 times faster to write (the layout route 7.9 ms to 0.85 ms, terrain
+  100 ms to 14 ms), straight to the bytes that are sent, so the game no longer converts each answer again. The answers
+  are the same. `Newtonsoft.Json.dll` no longer ships with the mod; `THIRD-PARTY-NOTICES.md` credits the code the
+  writer uses (Utf8Json, MIT, and Google's double-conversion, BSD-3-Clause).
+- Mod: the `version` in `/recipes` and `/recipes/state` changes once with this version, with no change in the data.
+- `THIRD-PARTY-NOTICES.md` also lists the packages the dashboard and the advisor are built from, with their licenses.
+  It ships in the mod zip (now with Foreman's `LICENSE` too), in `foreman-advisor.mcpb`, and next to the advisor exe
+  on each GitHub release.
+
+### Added
+
+- Mod: the farms route has each farm's irrigation tank (`irrigationWater`, `irrigationWaterCapacity`) and fertilizer tank
+  (`fertilizer`, `fertilizerCapacity`).
+- Dashboard: a Fertilizer column in the Farms table, a bar for the fertilizer in each farm's tank.
+- Dashboard: a Water page. It shows the water stock and its flow, the settlement's water need, the groundwater reserves,
+  where water comes from and goes, and the waste water the settlement makes, with the health that water pollution costs.
+- Dashboard: a Pollution page. It shows the health lost to air, water, vehicle and ship pollution, air and water
+  pollution per month over the last year, which buildings and recipes make it, and how much less exhaust pollutes
+  through a scrubber than up a smoke stack.
+- Dashboard: a Food page. It shows eaten against made for carbs, protein, vitamins and treats, how many people one farm
+  feeds with each crop, each food's stock over the last year, each food on the market shelf and in storage, and which
+  food counts as what (eaten per 100 people, Unity).
+- Mod: every route sends a `Server-Timing` header with the time it took to collect its answer and to write it
+  (`collect;dur=1.62, write;dur=0.03`, in milliseconds), shown by the browser's developer tools.
+
+### Fixed
+
+- Research: nodes the game no longer offers but keeps for old saves (Storage, Deconstruction efficiency I and II,
+  Heavy oil cracking) are left out, as in the game's research window. They showed as ready to research and counted in
+  the "done of total" figure.
+- Advisor: the "ready to research" list is sorted by the steps still left, as it says, not by the full cost.
 
 ### For developers
 
 - GitHub Actions: every pull request into `develop` or `main` checks the dashboard (lint, types, tests, build, static
   export) and the advisor (tests). A merge into `main` drafts the release with the advisor exe and the Claude Desktop
   bundle.
+- `Foreman.Domain` is now `Foreman.Application` (netstandard2.0, no dependencies), the application layer the mod and
+  the advisor share: the response models in `Domain/`, the shared logic beside it. A third CI check, Application,
+  runs its tests, including one that it references nothing but netstandard.
+- The JSON writer: `Foreman.Application/Json/` (`JsonByteWriter`, and `ForemanJson`, whose `[JsonWriterRoots]` list
+  names every response type) and the source generator `Foreman.Application.JsonGenerator`. A type it cannot write
+  is a build error. `shared/route-cases/` holds one recorded answer per route; the tests check the writer against
+  Newtonsoft on each, that the advisor reads each back, and strings, numbers and the source generator's errors.
 
 ## [0.9.1] - 2026-12-04
 
@@ -39,5 +89,6 @@ First public preview (Beta). Needs Captain of Industry 0.8.8 (Update 4); verifie
   production for your save's research and difficulty. `foreman-advisor.mcpb` for Claude Desktop; `Foreman.Advisor.exe`
   for Claude Code, VS Code, Cursor, LM Studio and other apps (stdio, or `--http` for a local HTTP server).
 
-[Unreleased]: https://github.com/y2k4life/foreman/compare/v0.9.1...develop
+[Unreleased]: https://github.com/y2k4life/foreman/compare/v0.9.2...develop
+[0.9.2]: https://github.com/y2k4life/foreman/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/y2k4life/foreman/releases/tag/v0.9.1

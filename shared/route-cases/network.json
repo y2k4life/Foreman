@@ -1,0 +1,256 @@
+{
+ "nodes": [
+  {
+   "id": 2,
+   "building": "Shipyard2",
+   "name": "Shipyard",
+   "kind": "other",
+   "ports": []
+  },
+  {
+   "id": 16,
+   "building": "SettlementFoodModuleT2",
+   "name": "Food market II",
+   "kind": "other",
+   "title": "Quote \" back\\slash tab\t ctrl\u0001 emoji 🚂 line sep é中",
+   "ports": [
+    {
+     "name": "A",
+     "type": "input",
+     "to": [],
+     "from": [
+      {
+       "id": 13029,
+       "port": "X",
+       "type": "output"
+      }
+     ]
+    },
+    {
+     "name": "B",
+     "type": "input",
+     "to": [],
+     "from": [
+      {
+       "id": 1211,
+       "port": "X",
+       "type": "output"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 29,
+   "building": "DieselGenerator",
+   "name": "Diesel generator",
+   "kind": "other",
+   "ports": []
+  },
+  {
+   "id": 33,
+   "building": "SettlementLandfillModule",
+   "name": "Waste collection",
+   "kind": "storage",
+   "product": "Product_Waste",
+   "quantity": 0,
+   "capacity": 200,
+   "ports": [
+    {
+     "name": "B",
+     "type": "output",
+     "to": [
+      {
+       "id": 12287,
+       "port": "A",
+       "type": "input"
+      },
+      {
+       "id": 12289,
+       "port": "A",
+       "type": "input"
+      },
+      {
+       "id": 12288,
+       "port": "A",
+       "type": "input"
+      }
+     ],
+     "from": []
+    }
+   ]
+  },
+  {
+   "id": 46,
+   "building": "AssemblyElectrifiedT2",
+   "name": "Assembly III",
+   "kind": "machine",
+   "recipes": [
+    "MechPartsSteelAssembly"
+   ],
+   "ports": [
+    {
+     "name": "A",
+     "type": "input",
+     "to": [],
+     "from": [
+      {
+       "id": 41,
+       "port": "Y",
+       "type": "output"
+      }
+     ]
+    },
+    {
+     "name": "X",
+     "type": "output",
+     "to": [
+      {
+       "id": 47,
+       "port": "B",
+       "type": "input"
+      }
+     ],
+     "from": []
+    }
+   ]
+  }
+ ],
+ "balancers": [
+  {
+   "id": 2341,
+   "name": "U-shape balancer",
+   "paused": false,
+   "evenInputs": false,
+   "evenOutputs": false,
+   "ports": [
+    {
+     "name": "D",
+     "side": "out",
+     "priority": false,
+     "ends": [
+      {
+       "id": 2318,
+       "port": "C",
+       "type": "input"
+      }
+     ]
+    },
+    {
+     "name": "F",
+     "side": "in",
+     "priority": false,
+     "ends": [
+      {
+       "id": 1801,
+       "port": "X",
+       "type": "output"
+      }
+     ]
+    },
+    {
+     "name": "H",
+     "side": "out",
+     "priority": true,
+     "ends": [
+      {
+       "id": 142,
+       "port": "A",
+       "type": "input"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3638,
+   "name": "U-shape balancer",
+   "paused": false,
+   "evenInputs": false,
+   "evenOutputs": false,
+   "ports": [
+    {
+     "name": "D",
+     "side": "in",
+     "priority": false,
+     "ends": [
+      {
+       "id": 3632,
+       "port": "Y",
+       "type": "output"
+      }
+     ]
+    },
+    {
+     "name": "B",
+     "side": "out",
+     "priority": true,
+     "ends": [
+      {
+       "id": 3627,
+       "port": "F",
+       "type": "input"
+      }
+     ]
+    },
+    {
+     "name": "F",
+     "side": "out",
+     "priority": false,
+     "ends": [
+      {
+       "id": 3649,
+       "port": "A",
+       "type": "input"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3661,
+   "name": "Flat balancer",
+   "paused": false,
+   "evenInputs": false,
+   "evenOutputs": false,
+   "ports": [
+    {
+     "name": "E",
+     "side": "in",
+     "priority": false,
+     "ends": [
+      {
+       "id": 3377,
+       "port": "Y",
+       "type": "output"
+      }
+     ]
+    },
+    {
+     "name": "G",
+     "side": "out",
+     "priority": false,
+     "ends": [
+      {
+       "id": 18148,
+       "port": "B",
+       "type": "input"
+      }
+     ]
+    },
+    {
+     "name": "H",
+     "side": "out",
+     "priority": true,
+     "ends": [
+      {
+       "id": 3660,
+       "port": "A",
+       "type": "input"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

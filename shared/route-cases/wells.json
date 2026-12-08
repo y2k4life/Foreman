@@ -1,0 +1,139 @@
+{
+ "weather": {
+  "current": "Sunny",
+  "next": "Sunny",
+  "rainIntensity": 0,
+  "rainThisYear": 300
+ },
+ "depletedPumpSpeed": 40,
+ "reserves": [
+  {
+   "product": "Product_CrudeOil",
+   "name": "Crude oil",
+   "quantity": 7015,
+   "capacity": 50000,
+   "percentFull": 14,
+   "emergency": 0,
+   "refillsFromRain": false,
+   "drawPerMonth": 0,
+   "pumps": [
+    {
+     "id": 162,
+     "building": "OilPump",
+     "name": "Oil pump",
+     "title": "Building 18",
+     "constructed": true,
+     "paused": true,
+     "maxPerMonth": 20,
+     "workingLastMonth": 61.83,
+     "drawPerMonth": 12.37
+    },
+    {
+     "id": 163,
+     "building": "OilPump",
+     "name": "Oil pump",
+     "title": "Building 18",
+     "constructed": true,
+     "paused": true,
+     "maxPerMonth": 20,
+     "workingLastMonth": 58.33,
+     "drawPerMonth": 11.67
+    }
+   ]
+  },
+  {
+   "product": "Product_Water",
+   "name": "Water",
+   "quantity": 19904,
+   "capacity": 20000,
+   "percentFull": 100,
+   "emergency": 0,
+   "refillsFromRain": true,
+   "refillPerMonthNow": 0,
+   "refillThisYear": 1665,
+   "drawPerMonth": 21.79,
+   "pumps": [
+    {
+     "id": 316,
+     "building": "LandWaterPump",
+     "name": "Groundwater pump",
+     "title": "Building 19",
+     "constructed": true,
+     "paused": false,
+     "maxPerMonth": 47.91,
+     "workingLastMonth": 0,
+     "drawPerMonth": 0
+    },
+    {
+     "id": 387,
+     "building": "LandWaterPump",
+     "name": "Groundwater pump",
+     "title": "Building 20",
+     "constructed": true,
+     "paused": false,
+     "maxPerMonth": 47.91,
+     "workingLastMonth": 16.67,
+     "drawPerMonth": 7.98
+    },
+    {
+     "id": 12852,
+     "building": "LandWaterPump",
+     "name": "Groundwater pump",
+     "title": "Building 19",
+     "constructed": true,
+     "paused": false,
+     "maxPerMonth": 47.91,
+     "workingLastMonth": 28.83,
+     "drawPerMonth": 13.81
+    }
+   ]
+  },
+  {
+   "product": "Product_Water",
+   "name": "Water",
+   "quantity": 9904,
+   "capacity": 10000,
+   "percentFull": 99,
+   "emergency": 0,
+   "refillsFromRain": true,
+   "refillPerMonthNow": 0,
+   "refillThisYear": 840,
+   "drawPerMonth": 63.89,
+   "pumps": [
+    {
+     "id": 459,
+     "building": "LandWaterPump",
+     "name": "Groundwater pump",
+     "title": "Building 21",
+     "constructed": true,
+     "paused": false,
+     "maxPerMonth": 47.91,
+     "workingLastMonth": 0,
+     "drawPerMonth": 0
+    },
+    {
+     "id": 605,
+     "building": "LandWaterPump",
+     "name": "Groundwater pump",
+     "title": "Building 22",
+     "constructed": true,
+     "paused": false,
+     "maxPerMonth": 47.91,
+     "workingLastMonth": 50,
+     "drawPerMonth": 23.96
+    },
+    {
+     "id": 606,
+     "building": "LandWaterPump",
+     "name": "Groundwater pump",
+     "title": "Building 23",
+     "constructed": true,
+     "paused": false,
+     "maxPerMonth": 47.91,
+     "workingLastMonth": 50,
+     "drawPerMonth": 23.96
+    }
+   ]
+  }
+ ]
+}

@@ -13,7 +13,6 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, 
 import { useBuildings, useNames, useNetwork, useStats, useTrends } from "@/hooks/use-coi"
 import { fmt, groupsOf, pct, productRows, storageTotals, storagesOf, timeLeft, totalTime } from "@/lib/coi/derive"
 
-import { BalancersView } from "./balancers-view"
 import { BaseResources } from "./base-resources"
 import { FillMeter } from "./fill-meter"
 import { VitalsTrends } from "./history-charts"
@@ -246,8 +245,6 @@ export function OverviewView() {
           </CardContent>
         </Card>
       </div>
-
-      <BalancersView limit={6} />
     </>
   )
 }

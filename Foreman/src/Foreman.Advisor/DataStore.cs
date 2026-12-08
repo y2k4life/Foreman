@@ -1,4 +1,4 @@
-using Foreman.Domain.Recipes;
+using Foreman.Application.Domain.Recipes;
 
 namespace Foreman.Advisor;
 

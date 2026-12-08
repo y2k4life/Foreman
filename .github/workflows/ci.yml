@@ -49,3 +49,14 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test Foreman/test/Foreman.Advisor.Tests -c Release
+
+  # Foreman.Application: the layer the mod and the advisor share. It references no game DLLs, so CI can test it.
+  application:
+    name: Application
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test Foreman/test/Foreman.Application.Tests -c Release

@@ -7,6 +7,8 @@ import { graphOf, namesFrom, readableId } from "@/lib/coi/derive"
 import { TREND_QUERY, trendsOfHistory } from "@/lib/coi/trend"
 import type {
   Alerts,
+  GameData,
+  GameState,
   Buildings,
   Farms,
   Population,
@@ -90,6 +92,10 @@ export const usePopulation = () => useCoi<Population>("api/v1/mod/foreman/popula
 export const usePower = () => useCoi<Power>("api/v1/mod/foreman/power?seconds=120&series=true", EVERY.live)
 export const useResearch = () => useCoi<Research>("api/v1/mod/foreman/research", EVERY.slow)
 export const useVitals = () => useCoi<Vitals>("api/v1/mod/foreman/vitals", EVERY.live)
+/** The game data (products, recipes, crops, foods); built once per game, so read rarely. */
+export const useGameData = () => useCoi<GameData>("api/v1/mod/foreman/recipes", EVERY.catalog)
+/** What the save has unlocked and its multipliers (difficulty, edicts and research combined). */
+export const useGameState = () => useCoi<GameState>("api/v1/mod/foreman/recipes/state", EVERY.slow)
 export const useTerrain = () => useCoi<Terrain>("api/v1/mod/foreman/terrain?cell=16&depth=20", EVERY.catalog)
 export const useLayout = () => useCoi<Layout>("api/v1/mod/foreman/layout", EVERY.slow)
 export const useMachineDetail = () => useCoi<BuildingsDetail>("api/v1/mod/foreman/buildings?detail=true", EVERY.slow)
@@ -122,8 +128,12 @@ export function useTrends() {
   return { ...result, trends }
 }
 
-export const useHistory = (ids: string[], count = 12) =>
-  useCoi<ProductHistory>(ids.length ? `api/v1/products/history?ids=${ids.map(encodeURIComponent).join(",")}&count=${count}` : null, EVERY.slow)
+/** Monthly history of the products; `series` picks the game's series (produced and consumed when left out). */
+export const useHistory = (ids: string[], count = 12, series?: string[]) =>
+  useCoi<ProductHistory>(
+    ids.length ? `api/v1/products/history?ids=${ids.map(encodeURIComponent).join(",")}&count=${count}${series ? `&series=${series.join(",")}` : ""}` : null,
+    EVERY.slow,
+  )
 
 export const useSources = (id: string | null, period: Period = "lastMonth") =>
   useCoi<ProductSources>(id ? `api/v1/products/sources?ids=${encodeURIComponent(id)}&period=${period}` : null, EVERY.slow)

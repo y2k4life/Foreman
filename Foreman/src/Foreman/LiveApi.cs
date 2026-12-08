@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Foreman.Domain;
-using Foreman.Domain.Buildings;
+using Foreman.Application.Domain;
+using Foreman.Application.Domain.Buildings;
+using Foreman.Application.Http;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Entities;
@@ -33,6 +34,8 @@ internal sealed class LiveApi
         "machine. Other buildings (storage, housing, farms, depots...) are counted by prototype.")]
     private WebRouteResponse Buildings(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray.Create("detail"), out WebRouteResponse error))
         {
             return error;
@@ -84,7 +87,7 @@ internal sealed class LiveApi
             Others = others,
             Detail = detail ? machines : null,
         };
-        return JsonDefaults.Response(response);
+        return RouteJson.Response(response, timer);
     }
 
     private static MachineInfo Describe(Machine m)

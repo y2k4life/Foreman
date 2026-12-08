@@ -5,7 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.9.1</Version>
+    <Version>0.9.2</Version>
     <!-- dotnet publish -r win-x64: one self-contained exe, no .NET install needed. -->
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>true</SelfContained>
@@ -22,7 +22,12 @@
 
   <!-- The same response models the mod writes, so both sides of the JSON contract are the same classes. -->
   <ItemGroup>
-    <ProjectReference Include="..\Foreman.Domain\Foreman.Domain.csproj" />
+    <ProjectReference Include="..\Foreman.Application\Foreman.Application.csproj" />
+  </ItemGroup>
+
+  <!-- The tests read with the advisor's own JSON options (LiveJson, internal). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Foreman.Advisor.Tests" />
   </ItemGroup>
 
 </Project>

@@ -2,6 +2,8 @@
 // real early-game base so the dashboard can be developed and reviewed without the game running. The header shows a
 // "Demo data" badge whenever this is active.
 import type {
+  GameData,
+  GameState,
   Balancer,
   Buildings,
   Flow,
@@ -49,6 +51,9 @@ const PRODUCTS: [id: string, name: string, kind: string, stored: number, capacit
   ["Product_Diesel", "Diesel", "Fluid", 1412, 800, 24, 5],
   ["Product_CrudeOil", "Crude oil", "Fluid", 772, 1200, 0, 60],
   ["Product_Water", "Water", "Fluid", 1314, 800, 344, 155],
+  ["Product_WasteWater", "Waste water", "Fluid", 4, 200, 22, 22],
+  ["Product_Virtual_PollutedAir", "Air pollution", "Virtual", 0, 0, 96, 0],
+  ["Product_Virtual_PollutedWater", "Water pollution", "Virtual", 0, 0, 22, 0],
   ["Product_Sulfur", "Sulfur", "Loose", 2, 200, 6, 6],
   ["Product_Acid", "Acid", "Fluid", 200, 200, 6, 0],
   ["Product_SourWater", "Sour water", "Fluid", 3, 200, 12, 24],
@@ -138,6 +143,9 @@ const SOURCES: Record<string, { produced: [string, number, string?][]; consumed:
   Product_Diesel: { produced: [["Distillation (stage II)", 24, "CrudeOilRefiningT2"]], consumed: [["fuel", 5]] },
   Product_Sulfur: { produced: [["Sour water stripper", 6, "SourWaterStripping"]], consumed: [["Rubber maker", 3, "RubberProductionDiesel"], ["Mixer", 3, "SulfurNeutralization"]] },
   Product_Water: { produced: [["Groundwater pump", 330], ["Sour water stripper", 14, "SourWaterStripping"]], consumed: [["Irrigated Farm", 101], ["Boiler (gas)", 24], ["Water facility", 22], ["Cooled caster", 8]] },
+  Product_WasteWater: { produced: [["Water facility", 22]], consumed: [["Liquid dump", 22, "OceanWasteWaterPumping"]] },
+  Product_Virtual_PollutedAir: { produced: [["Smoke stack (large)", 60, "SmokeStackExhaust"], ["Smoke stack", 21, "SmokeStackCarbonDioxide"], ["Exhaust scrubber", 15, "ExhaustFiltering"]], consumed: [] },
+  Product_Virtual_PollutedWater: { produced: [["Liquid dump", 22, "OceanWasteWaterPumping"]], consumed: [] },
   Product_CopperOre: { produced: [], consumed: [["Blast furnace", 20, "CopperSmeltingT1"]] },
   Product_MechanicalParts: { produced: [["Assembly III", 16, "MechPartsSteelAssembly"]], consumed: [["Maintenance depot", 8], ["Assembly II", 4, "VehicleParts1Assembly"], ["Assembly II", 2, "LabEquipment1Assembly"]] },
 }
@@ -434,6 +442,10 @@ function farms(): Farms {
     fertility: 92,
     fertilityTarget: 100,
     fertilityNeededPerDay: 0.2,
+    irrigationWater: 38,
+    irrigationWaterCapacity: 60,
+    fertilizer: 21,
+    fertilizerCapacity: 50,
     rotation: [`Crop_${product.replace("Product_", "")}`, "Crop_GreenManure", null, null],
     rotationIndex: 0,
     rotationMonths: 24,
@@ -548,6 +560,8 @@ export function mockResponse(route: string, params: URLSearchParams): Response {
     case "api/v1/mod/foreman/research": return json(research())
     case "api/v1/mod/foreman/terrain": return json(terrain())
     case "api/v1/mod/foreman/vitals": return json(vitals())
+    case "api/v1/mod/foreman/recipes": return json(gameData())
+    case "api/v1/mod/foreman/recipes/state": return json(gameState())
     case "api/v1/mod/foreman/history": return json(vitalsHistory(params))
   }
   if (route.startsWith("api/v1/icons/")) return new Response(null, { status: 404 }) // no icons offline
@@ -684,6 +698,9 @@ function population(): Population {
       thisMonth: -1.4,
       causes: [
         { category: "AirPollution", name: "Air pollution", change: -6.5, max: -6.5 },
+        { category: "WaterPollution", name: "Water pollution", change: -2.4, max: -2.4 },
+        { category: "AirPollutionVehicles", name: "Vehicles pollution", change: -1.2, max: -1.2 },
+        { category: "AirPollutionShips", name: "Ships pollution", change: -0.6, max: -0.6 },
         { category: "WasteInSettlement", name: "Waste in settlement", change: -4, max: -4 },
         { category: "Base", name: "Base", change: 10, max: 10 },
         { category: "Food", name: "Food", change: 1.5, max: 3 },
@@ -949,5 +966,54 @@ function vitalsHistory(params: URLSearchParams): History {
     range,
     now: { year: 58, month: 7, day: 12 },
     series,
+  }
+}
+
+/** /api/v1/mod/foreman/recipes: only the foods, crops and the tofu recipe, which the Food page reads. */
+function gameData(): GameData {
+  const food = (product: string, category: string, per100PopsPerMonth: number, unityProvided: number) =>
+    ({ product, category, categoryHasHealthBenefit: category !== "FoodCategory_Treats", per100PopsPerMonth, unityProvided })
+  const crop = (farm: string, name: string, product: string, yieldPerHarvest: number, months: number, waterPerDay: number, fertilityPerDayPct: number) =>
+    ({ farm, crop: `Crop_${name}`, product, yieldPerHarvest, daysToGrow: months * 30, yieldPerMonth: yieldPerHarvest / months, waterPerDay, fertilityPerDayPct })
+  return {
+    version: "mock",
+    recipes: [
+      {
+        key: "FoodProcessor:TofuProduction",
+        recipeId: "TofuProduction",
+        building: "FoodProcessor",
+        inputs: [{ product: "Product_Soybean", quantity: 6 }, { product: "Product_Water", quantity: 4 }],
+        outputs: [{ product: "Product_Tofu", quantity: 8 }, { product: "Product_AnimalFeed", quantity: 3 }],
+      },
+    ],
+    farming: {
+      farmCrops: [
+        crop("FarmT1", "Potato", "Product_Potato", 58, 3, 1.2, 0.35),
+        crop("FarmT1", "Corn", "Product_Corn", 66, 4, 1.33, 0.4),
+        crop("FarmT1", "Vegetables", "Product_Vegetables", 60, 4, 1.07, 0.35),
+        crop("FarmT1", "Soybeans", "Product_Soybean", 22, 4, 1.2, 0.5),
+      ],
+    },
+    settlement: {
+      foods: [
+        food("Product_Potato", "FoodCategory_Carbs", 4.2, 0.15),
+        food("Product_Corn", "FoodCategory_Carbs", 3, 0.15),
+        food("Product_Bread", "FoodCategory_Carbs", 2, 0.3),
+        food("Product_Tofu", "FoodCategory_Protein", 1.8, 0.3),
+        food("Product_Vegetables", "FoodCategory_Vitamins", 4.2, 0.2),
+        food("Product_Snack", "FoodCategory_Treats", 2.6, 0.25),
+      ],
+    },
+  }
+}
+
+/** /api/v1/mod/foreman/recipes/state: an early save with the four field crops and the tofu plant. */
+function gameState(): GameState {
+  return {
+    version: "mock",
+    unlockedBuildings: ["FarmT1", "FoodProcessor"],
+    unlockedRecipes: ["FoodProcessor:TofuProduction"],
+    unlockedCrops: ["Crop_Potato", "Crop_Corn", "Crop_Vegetables", "Crop_Soybeans"],
+    multipliers: { farmYieldPct: 100, foodConsumptionPct: 100 },
   }
 }

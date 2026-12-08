@@ -2,7 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using Foreman.Domain.Layout;
+using Foreman.Application.Domain.Layout;
+using Foreman.Application.Http;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Buildings.Storages;
@@ -40,6 +41,8 @@ internal sealed class LayoutApi
         "Optional minX, minY, maxX, maxY keep only what touches that area.")]
     private WebRouteResponse Layout(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(s_parameters, out WebRouteResponse error))
         {
             return error;
@@ -144,7 +147,7 @@ internal sealed class LayoutApi
             response.Buildings.Add(info);
         }
 
-        return JsonDefaults.Response(response);
+        return RouteJson.Response(response, timer);
     }
 
     private static string KindOf(StaticEntity e) =>

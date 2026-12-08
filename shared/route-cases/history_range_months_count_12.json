@@ -1,0 +1,47 @@
+{
+ "note": "Each series is oldest first and ends with the last full period before 'now' (all series end at the same period, a series that started later is shorter). Monthly values are per game month (1 month = 1 minute).",
+ "range": "months",
+ "now": {
+  "year": 355,
+  "month": 7,
+  "day": 22
+ },
+ "series": [
+  {
+   "id": "power.generated",
+   "group": "power",
+   "subject": "",
+   "name": "Generated",
+   "unit": "kW",
+   "values": [
+    10580,
+    11386,
+    10516
+   ]
+  },
+  {
+   "id": "power.consumed",
+   "group": "power",
+   "subject": "",
+   "name": "Used",
+   "unit": "kW",
+   "values": [
+    10365,
+    11391,
+    10533
+   ]
+  },
+  {
+   "id": "power.capacity",
+   "group": "power",
+   "subject": "",
+   "name": "Capacity",
+   "unit": "kW",
+   "values": [
+    33600,
+    33600,
+    33600
+   ]
+  }
+ ]
+}

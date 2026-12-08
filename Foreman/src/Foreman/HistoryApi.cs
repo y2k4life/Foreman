@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Foreman.Domain.History;
+using Foreman.Application.Domain.History;
+using Foreman.Application.Http;
 using Mafi;
 using Mafi.Collections;
 using Mafi.Collections.ImmutableCollections;
@@ -54,6 +55,8 @@ internal sealed class HistoryApi
         "series. Each series is oldest first and ends with the last full period.")]
     private WebRouteResponse History(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray.Create("range", "count"), out WebRouteResponse error))
         {
             return error;
@@ -73,7 +76,7 @@ internal sealed class HistoryApi
         }
 
         int count = request.TryGetQuery("count", out string c) && int.TryParse(c, out int n) ? Math.Max(1, Math.Min(max, n)) : max;
-        return JsonDefaults.Response(Build(range, count));
+        return RouteJson.Response(Build(range, count), timer);
     }
 
     internal HistoryResponse Build(string range, int count)

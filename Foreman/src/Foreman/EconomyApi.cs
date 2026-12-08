@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Foreman.Domain.Alerts;
-using Foreman.Domain.Maintenance;
-using Foreman.Domain.Unity;
+using Foreman.Application.Domain.Alerts;
+using Foreman.Application.Domain.Maintenance;
+using Foreman.Application.Domain.Unity;
+using Foreman.Application.Http;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Entities;
@@ -46,12 +47,14 @@ internal sealed class EconomyApi
         "produced and consumed last month, the biggest consumers by building type, and every maintenance depot's output.")]
     private WebRouteResponse Maintenance(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray<string>.Empty, out WebRouteResponse error))
         {
             return error;
         }
 
-        return JsonDefaults.Response(BuildMaintenance());
+        return RouteJson.Response(BuildMaintenance(), timer);
     }
 
     /// <summary>The maintenance route's answer as an object; <see cref="VitalsApi"/> reads it too.</summary>
@@ -116,12 +119,14 @@ internal sealed class EconomyApi
         "last month by category (settlements, boosts, world mines, research...).")]
     private WebRouteResponse Unity(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray<string>.Empty, out WebRouteResponse error))
         {
             return error;
         }
 
-        return JsonDefaults.Response(BuildUnity());
+        return RouteJson.Response(BuildUnity(), timer);
     }
 
     /// <summary>The Unity route's answer as an object; <see cref="VitalsApi"/> reads it too.</summary>
@@ -162,6 +167,8 @@ internal sealed class EconomyApi
         "success), and the building or vehicle they are about.")]
     private WebRouteResponse Alerts(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray<string>.Empty, out WebRouteResponse error))
         {
             return error;
@@ -201,6 +208,6 @@ internal sealed class EconomyApi
                 .OrderBy(a => a.Style == "Critical" ? 0 : a.Style == "Warning" ? 1 : 2).ThenBy(a => a.Kind).ToList();
         }
 
-        return JsonDefaults.Response(response);
+        return RouteJson.Response(response, timer);
     }
 }

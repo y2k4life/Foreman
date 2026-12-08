@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Text;
-using Foreman.Domain.Network;
-using Foreman.Domain.Power;
+using Foreman.Application.Domain.Network;
+using Foreman.Application.Domain.Power;
 using ModelContextProtocol.Server;
 using static Foreman.Advisor.Planner;
 

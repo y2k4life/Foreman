@@ -1,4 +1,4 @@
-using Foreman.Domain.Ships;
+using Foreman.Application.Domain.Ships;
 
 namespace Foreman.Advisor.Extensions;
 

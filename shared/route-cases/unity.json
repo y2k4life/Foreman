@@ -1,0 +1,36 @@
+{
+ "available": true,
+ "stored": 152,
+ "cap": 152,
+ "changeLastMonth": 0,
+ "possibleChangeLastMonth": 4.13,
+ "generated": [
+  {
+   "category": "UpointsStatsCat_Services",
+   "name": "Services",
+   "lastMonth": 5.32
+  },
+  {
+   "category": "UpointsCat_Edict",
+   "name": "Edicts",
+   "lastMonth": 1
+  },
+  {
+   "category": "UpointsCat_Health",
+   "name": "Health",
+   "lastMonth": 0.59
+  }
+ ],
+ "consumed": [
+  {
+   "category": "UpointsCat_Edict",
+   "name": "Edicts",
+   "lastMonth": 2
+  },
+  {
+   "category": "UpointsStatsCat_WorldMapMines",
+   "name": "World map mines",
+   "lastMonth": 0.8
+  }
+ ]
+}

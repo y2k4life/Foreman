@@ -34,7 +34,7 @@ export function PopulationView() {
       <SectionCards offline={!!error && !data}>
         <StatCard
           loading={!data}
-          label="People"
+          label="Workers"
           value={data ? fmt(data.population, 0) : "–"}
           headline={change === 0 ? "No change last month" : `${change > 0 ? "+" : ""}${fmt(change, 0)} last month`}
           detail={data && data.homeless > 0 ? `${fmt(data.homeless, 0)} homeless` : "Everyone housed"}
@@ -45,7 +45,7 @@ export function PopulationView() {
           value={data ? `${fmt(data.population, 0)} / ${fmt(data.housingCapacity, 0)}` : "–"}
           badge={<Verdict ok={(data?.freeHousing ?? 0) > 0 && (data?.homeless ?? 0) === 0} okText="Room" badText="Full" />}
           headline={data ? `${fmt(data.freeHousing, 0)} free beds` : undefined}
-          detail="Build housing before people can grow"
+          detail="Build housing before the workers can grow"
         />
         <StatCard
           loading={!data}
@@ -96,8 +96,8 @@ function SettlementCard({ settlement: s, count }: { settlement: Settlement; coun
       <CardHeader>
         <CardTitle>{count > 1 ? `Settlement ${s.id}` : "Settlement"}</CardTitle>
         <CardDescription>
-          {fmt(s.population, 0)} of {fmt(s.housingCapacity, 0)} people, {fmt(s.monthsOfFood, 0)} months of food
-          {s.starving && " · people are starving"}
+          {fmt(s.population, 0)} of {fmt(s.housingCapacity, 0)} workers, {fmt(s.monthsOfFood, 0)} months of food
+          {s.starving && " · workers are starving"}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6 @3xl/main:grid-cols-2">
@@ -189,7 +189,7 @@ function WorkersCard({ workers }: { workers: WorkersByBuilding[] }) {
     <Card>
       <CardHeader>
         <CardTitle>Workers by building</CardTitle>
-        <CardDescription>Who uses your people, vehicles included. Paused buildings need none.</CardDescription>
+        <CardDescription>Who uses your workers, vehicles included. Paused buildings need none.</CardDescription>
         <CardAction className="flex flex-wrap justify-end gap-2">
           <TableSearch value={query} onChange={setQuery} placeholder="Filter buildings" />
           <FilterSelect

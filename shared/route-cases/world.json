@@ -1,0 +1,116 @@
+{
+ "note": "times in game months; hidden locations only show what kind of site they hold",
+ "homeId": 1,
+ "ship": {
+  "id": 3,
+  "title": "Building 24",
+  "status": "Docked",
+  "locationId": 1,
+  "atHome": true,
+  "atWorld": false,
+  "docked": true,
+  "inBattle": false,
+  "exploring": false,
+  "hp": 1500,
+  "maxHp": 1500,
+  "minOperableHp": 1200,
+  "fuel": 80,
+  "fuelCapacity": 80,
+  "fuelProduct": "Product_Diesel",
+  "crewRequired": 35,
+  "hasCrew": true,
+  "battleScore": 190,
+  "weapons": [
+   {
+    "part": "Gun1",
+    "name": "Gun I (front)",
+    "damage": 50,
+    "range": 15,
+    "avgDamagePer10Rounds": 26
+   },
+   {
+    "part": "Gun1Rear",
+    "name": "Gun I (rear)",
+    "damage": 50,
+    "range": 15,
+    "avgDamagePer10Rounds": 26
+   }
+  ],
+  "parts": [
+   "EngineT1",
+   "Gun1",
+   "Gun1Rear"
+  ],
+  "cargo": [
+   {
+    "product": "Product_CopperScrap",
+    "quantity": 293
+   },
+   {
+    "product": "Product_IronScrap",
+    "quantity": 469
+   },
+   {
+    "product": "Product_Copper",
+    "quantity": 311
+   }
+  ]
+ },
+ "locations": [
+  {
+   "id": 1,
+   "name": "Home island",
+   "state": "Explored",
+   "hasLoot": true,
+   "roundTrip": {
+    "distance": 0,
+    "months": 0,
+    "fuel": 0
+   }
+  },
+  {
+   "id": 2,
+   "name": "Location 2",
+   "state": "Explored",
+   "hasLoot": false,
+   "roundTrip": {
+    "distance": 390,
+    "months": 1.87,
+    "fuel": 15
+   }
+  },
+  {
+   "id": 3,
+   "name": "Island",
+   "state": "Explored",
+   "site": {
+    "id": 1,
+    "kind": "settlement",
+    "name": "Settlement",
+    "title": "Building 25",
+    "repaired": true,
+    "beingRepaired": false
+   },
+   "hasLoot": true,
+   "roundTrip": {
+    "distance": 392,
+    "months": 1.87,
+    "fuel": 16
+   }
+  },
+  {
+   "id": 22,
+   "name": "Location 47",
+   "state": "NotExplored",
+   "enemy": {
+    "known": false
+   },
+   "hasLoot": true,
+   "roundTrip": {
+    "distance": 1275,
+    "months": 6.1,
+    "fuel": 72
+   }
+  }
+ ]
+}

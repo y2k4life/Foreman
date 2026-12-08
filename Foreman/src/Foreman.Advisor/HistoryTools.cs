@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Text;
-using Foreman.Domain.History;
+using Foreman.Application.Domain.History;
 using ModelContextProtocol.Server;
 using static Foreman.Advisor.Planner;
 

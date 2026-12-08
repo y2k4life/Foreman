@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Foreman.Domain.Research;
+using Foreman.Application.Domain.Research;
+using Foreman.Application.Http;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Buildings.ResearchLab;
@@ -39,6 +40,8 @@ internal sealed class ResearchApi
         "whether it can be queued now. 'nodes=false' leaves the node list out.")]
     private WebRouteResponse Research(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray.Create("nodes"), out WebRouteResponse error))
         {
             return error;
@@ -53,11 +56,19 @@ internal sealed class ResearchApi
             response.HasActiveLab = rm.HasActiveLab;
             response.Current = rm.CurrentResearch.HasValue ? Describe(rm.CurrentResearch.Value) : null;
             response.Queue = rm.ResearchQueue.AsEnumerable().Select(Describe).ToList();
-            response.ResearchedCount = rm.ResearchedNodes.Count;
-            response.NodeCount = rm.AllNodes.Length;
+            // A save keeps nodes the game no longer offers (Storage, Deconstruction efficiency, ...) so old saves
+            // load; the research window hides them with IsNotAvailable(), and so does this route.
+            List<ResearchNode> shown = rm.AllNodes.AsEnumerable().Where(x => !x.IsNotAvailable()).ToList();
+            response.ResearchedCount = rm.ResearchedNodes.AsEnumerable().Count(x => !x.IsNotAvailable());
+            response.NodeCount = shown.Count;
             if (withNodes)
             {
-                response.Nodes = rm.AllNodes.AsEnumerable().Select(Describe).OrderBy(x => x.Id).ToList();
+                var shownIds = new HashSet<string>(shown.Select(x => x.Proto.Id.Value), StringComparer.Ordinal);
+                response.Nodes = shown.Select(Describe).OrderBy(x => x.Id).ToList();
+                foreach (ResearchNodeInfo info in response.Nodes)
+                {
+                    info.Parents.RemoveAll(parent => !shownIds.Contains(parent));
+                }
             }
         }
 
@@ -92,7 +103,7 @@ internal sealed class ResearchApi
         response.StepsPerMonthAtFullSpeed = Round(response.Labs.Where(l => l.Constructed && !l.Paused).Sum(l => l.StepsPerMonth));
         response.StepsPerMonthLastMonth = Round(response.Labs.Where(l => l.LastMonth != null)
             .Sum(l => l.StepsPerMonth * l.LastMonth!.Working / 100));
-        return JsonDefaults.Response(response);
+        return RouteJson.Response(response, timer);
     }
 
     private static ResearchNodeInfo Describe(ResearchNode node) => new ResearchNodeInfo

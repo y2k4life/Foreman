@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Text;
-using Foreman.Domain.Recipes;
-using Foreman.Domain.Research;
+using Foreman.Application.Domain.Recipes;
+using Foreman.Application.Domain.Research;
 using ModelContextProtocol.Server;
 using static Foreman.Advisor.Planner;
 
@@ -85,7 +85,7 @@ public static class ResearchTools
             var ready = nodes.Values
                 .Where(node => !IsDone(node) && node.State != "InProgress" && !node.LockedByCondition
                     && node.Parents.All(parent => nodes.TryGetValue(parent, out ResearchNodeInfo? parentNode) && IsDone(parentNode)))
-                .OrderBy(node => node.Cost)
+                .OrderBy(Remaining)
                 .ToList();
             if (ready.Count > 0)
             {

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
+using Foreman.Application.Http;
 using Mafi;
 using Mafi.Base.Prototypes.Machines.PowerGenerators;
 using Mafi.Collections.ImmutableCollections;
@@ -19,7 +19,7 @@ using Mafi.Core.Prototypes;
 using Mafi.Core.Research;
 using Mafi.Core.UnlockingTree;
 using Mafi.Core.WebApi;
-using R = Foreman.Domain.Recipes;
+using R = Foreman.Application.Domain.Recipes;
 
 namespace Foreman;
 
@@ -43,7 +43,7 @@ internal sealed class RecipesApi
         IdsCore.Products.MechanicalPower.Value,
     };
 
-    private string _json;
+    private byte[] _json;
     private string _version;
     private readonly List<LayoutEntityProto> _buildingProtos = new List<LayoutEntityProto>();
     private readonly List<(string Key, LayoutEntityProto Building, IRecipeForUi Recipe)> _recipeProtos =
@@ -64,6 +64,8 @@ internal sealed class RecipesApi
         "only when the data does, so a client can keep its copy.")]
     private WebRouteResponse Recipes(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray<string>.Empty, out WebRouteResponse error))
         {
             return error;
@@ -75,7 +77,8 @@ internal sealed class RecipesApi
         }
 
         EnsureBuilt();
-        return WebRouteResponse.Json(_json);
+        // Built once per game (its first call's collect includes the build), then served as is: write is 0.
+        return RouteJson.Cached(_json, timer);
     }
 
     [WebRoute("/api/v1/mod/foreman/recipes/state", WebRouteStage.Sim, "GET",
@@ -84,6 +87,8 @@ internal sealed class RecipesApi
         "research, solar, mining, fuel), each combining difficulty, edicts and research, in percent (100 = base).")]
     private WebRouteResponse State(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray<string>.Empty, out WebRouteResponse error))
         {
             return error;
@@ -109,7 +114,7 @@ internal sealed class RecipesApi
                 .ToList(),
             Multipliers = ReadMultipliers(),
         };
-        return JsonDefaults.Response(state);
+        return RouteJson.Response(state, timer);
     }
 
     private R.Multipliers ReadMultipliers()
@@ -178,10 +183,11 @@ internal sealed class RecipesApi
         response.Buildings = response.Buildings.OrderBy(x => x.Id, StringComparer.Ordinal).ToList();
         response.Recipes = response.Recipes.OrderBy(x => x.Key, StringComparer.Ordinal).ToList();
 
-        // The version is a hash of the data itself, so it changes exactly when the data does.
-        _version = Fnv1a64(JsonDefaults.Serialize(response)).ToString("x16");
+        // The version is a hash of the data itself (its JSON written without the version), so it changes exactly
+        // when the data does.
+        _version = Fnv1a64(RouteJson.Write(response)).ToString("x16");
         response.Version = _version;
-        _json = JsonDefaults.Serialize(response);
+        _json = RouteJson.Write(response);
     }
 
     // ProtoUnlock.GetUnlockedProtos adds a recipe's machine only while that machine is still locked, so its answer
@@ -205,16 +211,31 @@ internal sealed class RecipesApi
         }
     }
 
+    /// <summary>
+    /// Whether the research window shows the node: the same rule as <c>ResearchNode.IsNotAvailable()</c>. Nodes kept
+    /// only so old saves load (Storage, Deconstruction efficiency, Heavy oil cracking) are not available, and neither
+    /// is a node without property changes whose unlocks are all hidden.
+    /// </summary>
+    private static bool IsShown(ResearchNodeProto node)
+    {
+        if (node.IsNotAvailable)
+        {
+            return false;
+        }
+
+        return node.PropertiesPerIncrement.IsNotEmpty || node.Units.AsEnumerable().Any(unit => !unit.HideInUI);
+    }
+
     private static Dictionary<string, List<string>> AddResearch(ProtosDb db, List<R.ResearchNode> research)
     {
         var unlockedBy = new Dictionary<string, List<string>>();
-        foreach (ResearchNodeProto node in db.All<ResearchNodeProto>().OrderBy(n => n.Id.Value, StringComparer.Ordinal))
+        foreach (ResearchNodeProto node in db.All<ResearchNodeProto>().Where(IsShown).OrderBy(n => n.Id.Value, StringComparer.Ordinal))
         {
             var data = new R.ResearchNode
             {
                 Id = node.Id.Value,
                 Name = node.Strings.Name.TranslatedString,
-                Parents = node.Parents.Select(x => x.Id.Value).ToList(),
+                Parents = node.Parents.AsEnumerable().Where(IsShown).Select(x => x.Id.Value).ToList(),
                 MaxResearchCount = node.MaxResearchCount,
             };
             foreach (IProto unlocked in UnlockedProtos(node))
@@ -604,11 +625,11 @@ internal sealed class RecipesApi
 
     private static double Round(double value) => Math.Round(value, 3);
 
-    /// <summary>FNV-1a, 64 bit, over the UTF-8 bytes: a stable fingerprint of the JSON (not for security).</summary>
-    private static ulong Fnv1a64(string text)
+    /// <summary>FNV-1a, 64 bit, over the UTF-8 JSON bytes: a stable fingerprint of the data (not for security).</summary>
+    private static ulong Fnv1a64(byte[] json)
     {
         ulong hash = 14695981039346656037UL;
-        foreach (byte b in Encoding.UTF8.GetBytes(text))
+        foreach (byte b in json)
         {
             hash ^= b;
             hash *= 1099511628211UL;

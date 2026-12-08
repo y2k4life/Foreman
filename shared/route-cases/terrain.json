@@ -1,0 +1,140 @@
+{
+ "available": true,
+ "width": 3584,
+ "height": 3840,
+ "cell": 32,
+ "depth": 20,
+ "minX": 0,
+ "minY": 0,
+ "maxX": 3583,
+ "maxY": 3839,
+ "materials": [
+  {
+   "index": 0,
+   "id": "Rock_Terrain",
+   "name": "Rock",
+   "product": "Product_Rock",
+   "productName": "Rock",
+   "perTileCubed": 1.6
+  },
+  {
+   "index": 1,
+   "id": "RockDisrupted_Terrain",
+   "name": "Rock (disrupted)",
+   "product": "Product_Rock",
+   "productName": "Rock",
+   "perTileCubed": 1.6
+  },
+  {
+   "index": 2,
+   "id": "GrassLush_Terrain",
+   "name": "Grass (lush)",
+   "product": "Product_Dirt",
+   "productName": "Dirt",
+   "perTileCubed": 1.4
+  }
+ ],
+ "cells": [
+  {
+   "cx": 2,
+   "cy": 2,
+   "x0": 64,
+   "y0": 64,
+   "x1": 95,
+   "y1": 95,
+   "land": 0,
+   "sea": 1024,
+   "offLimits": 0,
+   "seaDepthAvg": 52.6,
+   "seaDepthMax": 53.3,
+   "top": {},
+   "quantity": {}
+  },
+  {
+   "cx": 3,
+   "cy": 2,
+   "x0": 96,
+   "y0": 64,
+   "x1": 127,
+   "y1": 95,
+   "land": 0,
+   "sea": 1024,
+   "offLimits": 0,
+   "seaDepthAvg": 50.5,
+   "seaDepthMax": 52.2,
+   "top": {},
+   "quantity": {}
+  },
+  {
+   "cx": 4,
+   "cy": 2,
+   "x0": 128,
+   "y0": 64,
+   "x1": 159,
+   "y1": 95,
+   "land": 0,
+   "sea": 1024,
+   "offLimits": 0,
+   "seaDepthAvg": 47.7,
+   "seaDepthMax": 50.1,
+   "top": {},
+   "quantity": {}
+  },
+  {
+   "cx": 84,
+   "cy": 4,
+   "x0": 2688,
+   "y0": 128,
+   "x1": 2719,
+   "y1": 159,
+   "land": 3,
+   "sea": 1021,
+   "offLimits": 0,
+   "heightMin": 0.2,
+   "heightAvg": 0.7,
+   "heightMax": 1.1,
+   "seaDepthAvg": 3,
+   "seaDepthMax": 10,
+   "top": {
+    "0": 607,
+    "1": 417
+   },
+   "quantity": {
+    "0": 11252,
+    "1": 736
+   }
+  }
+ ],
+ "mineTowers": [
+  {
+   "id": 62,
+   "name": "Mine control tower",
+   "x": 2585,
+   "y": 2939,
+   "minX": 2483,
+   "minY": 2970,
+   "maxX": 2749,
+   "maxY": 3094
+  },
+  {
+   "id": 78,
+   "name": "Mine control tower",
+   "x": 3128,
+   "y": 2487,
+   "minX": 3140,
+   "minY": 2390,
+   "maxX": 3236,
+   "maxY": 2486
+  },
+  {
+   "id": 187,
+   "name": "Mine control tower",
+   "x": 2971,
+   "y": 3044,
+   "minX": 2943,
+   "minY": 3078,
+   "maxX": 3038,
+   "maxY": 3176
+  }
+ ]
+}

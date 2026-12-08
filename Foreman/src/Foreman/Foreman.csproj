@@ -33,6 +33,9 @@
 		<COI_ROOT Condition="'$(COI_ROOT)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Captain of Industry</COI_ROOT>
 		<!-- Release zip goes to repo/artifacts, not the Mods folder. -->
 		<ArtifactsDir>$(MSBuildThisFileDirectory)..\..\..\artifacts\</ArtifactsDir>
+		<!-- Foreman's own license and the licenses of the third-party code in it (Foreman.Application.dll, the
+		dashboard); both ship with the mod. -->
+		<ThirdPartyNotices>$(MSBuildThisFileDirectory)..\..\..\THIRD-PARTY-NOTICES.md;$(MSBuildThisFileDirectory)..\..\..\LICENSE</ThirdPartyNotices>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|AnyCPU'">
@@ -50,13 +53,10 @@
 		</UpToDateCheckInput>
 	</ItemGroup>
 
+	<!-- The application layer (response models and shared logic), shipped as Foreman.Application.dll next to
+	Foreman.dll (see primary_dlls in manifest.json). -->
 	<ItemGroup>
-		<PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-	</ItemGroup>
-
-	<!-- The response models, shipped as Foreman.Domain.dll next to Foreman.dll (see primary_dlls in manifest.json). -->
-	<ItemGroup>
-		<ProjectReference Include="..\Foreman.Domain\Foreman.Domain.csproj" />
+		<ProjectReference Include="..\Foreman.Application\Foreman.Application.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -345,9 +345,13 @@
 	<Target Name="DeployToModsFolder" AfterTargets="PostBuildEvent" Condition=" '$(DeployToModsFolder)' == 'true' AND '$(ProjectDir)' != '*Undefined*' ">
 		<Copy SourceFiles="$(ProjectDir)\manifest.json" DestinationFolder="$(COI_MODS)\$(TargetName)\" />
 		<Copy SourceFiles="$(ProjectDir)\readme.txt" DestinationFolder="$(COI_MODS)\$(TargetName)" ContinueOnError="true" />
+		<Copy SourceFiles="$(ThirdPartyNotices)" DestinationFolder="$(COI_MODS)\$(TargetName)\" />
 		<Copy SourceFiles="$(TargetPath)" DestinationFolder="$(COI_MODS)\$(TargetName)\" />
-		<Copy SourceFiles="$(TargetDir)Newtonsoft.Json.dll" DestinationFolder="$(COI_MODS)\$(TargetName)\" />
-		<Copy SourceFiles="$(TargetDir)Foreman.Domain.dll" DestinationFolder="$(COI_MODS)\$(TargetName)\" />
+		<Copy SourceFiles="$(TargetDir)Foreman.Application.dll" DestinationFolder="$(COI_MODS)\$(TargetName)\" />
+		<!-- Foreman.Domain.dll was renamed Foreman.Application.dll: remove the copy older builds left behind. -->
+		<Delete Files="$(COI_MODS)\$(TargetName)\Foreman.Domain.dll" />
+		<!-- Newtonsoft.Json.dll is no longer used (the Foreman JSON writer replaced it): remove the copy older builds left. -->
+		<Delete Files="$(COI_MODS)\$(TargetName)\Newtonsoft.Json.dll" />
 		<Copy SourceFiles="$(TargetDir)$(TargetName).pdb" DestinationFolder="$(COI_MODS)\$(TargetName)\" Condition="'$(Configuration)' == 'Debug'" />
 		<RemoveDir Directories="$(COI_MODS)\$(TargetName)\dashboard" />
 		<Copy SourceFiles="@(DashboardFiles)" DestinationFiles="@(DashboardFiles->'$(COI_MODS)\$(TargetName)\dashboard\%(RecursiveDir)%(Filename)%(Extension)')" />
@@ -361,7 +365,7 @@
 			<PackageStage>$(ProjectDir)$(IntermediateOutputPath)package\</PackageStage>
 		</PropertyGroup>
 		<RemoveDir Directories="$(PackageStage)" />
-		<Copy SourceFiles="$(ProjectDir)manifest.json;$(ProjectDir)readme.txt;$(TargetPath);$(TargetDir)Newtonsoft.Json.dll;$(TargetDir)Foreman.Domain.dll" DestinationFolder="$(PackageStage)$(TargetName)\" />
+		<Copy SourceFiles="$(ProjectDir)manifest.json;$(ProjectDir)readme.txt;$(TargetPath);$(TargetDir)Foreman.Application.dll;$(ThirdPartyNotices)" DestinationFolder="$(PackageStage)$(TargetName)\" />
 		<Copy SourceFiles="@(AssetBundles)" DestinationFolder="$(PackageStage)$(TargetName)\AssetBundles" />
 		<Copy SourceFiles="@(DashboardFiles)" DestinationFiles="@(DashboardFiles->'$(PackageStage)$(TargetName)\dashboard\%(RecursiveDir)%(Filename)%(Extension)')" />
 		<MakeDir Directories="$(ArtifactsDir)" />

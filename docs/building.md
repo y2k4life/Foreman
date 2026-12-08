@@ -15,7 +15,7 @@ The repository:
 
 | Folder | What it is |
 |---|---|
-| `Foreman/` | `Foreman.sln`: the mod (`src/Foreman`), the shared response models (`src/Foreman.Domain`), the advisor (`src/Foreman.Advisor`) and its tests |
+| `Foreman/` | `Foreman.sln`: the mod (`src/Foreman`), the application layer the two share (`src/Foreman.Application`: the response models in `Domain/` and shared logic), the advisor (`src/Foreman.Advisor`), and the tests of each (`test/`) |
 | `Foreman.Dashboard/` | The dashboard (Next.js) |
 | `shared/` | Test cases both the advisor and the dashboard run |
 | `artifacts/` | Build output for releases (not in git) |
@@ -105,6 +105,7 @@ In `Foreman`:
 ```
 dotnet build src/Foreman.Advisor -c Release
 dotnet test test/Foreman.Advisor.Tests
+dotnet test test/Foreman.Application.Tests
 ```
 
 An AI app that runs the advisor locks its exe: turn the server off in the app before building, and on again after.
@@ -126,7 +127,7 @@ writes `artifacts/foreman-advisor.mcpb` (it reads the tool list from the exe, so
 ## Releasing
 
 Branches: `main` holds released code, `develop` collects finished work, each change is a `feature/...` branch with a
-pull request into `develop`. Pull requests need the Dashboard and Advisor checks to pass.
+pull request into `develop`. Pull requests need the Dashboard, Advisor and Application checks to pass.
 
 1. Set the same version in `Foreman/src/Foreman/manifest.json`, `Foreman/mcpb/manifest.json` and `<Version>` in
    `Foreman/src/Foreman.Advisor/Foreman.Advisor.csproj` (the release workflow stops if they differ). Versions are

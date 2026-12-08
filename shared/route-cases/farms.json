@@ -1,0 +1,194 @@
+{
+ "note": "times in game months (30 days); growth and fertility in %",
+ "farms": [
+  {
+   "id": 30,
+   "building": "FarmT2",
+   "name": "Irrigated Farm",
+   "title": "Building 1",
+   "constructed": true,
+   "paused": false,
+   "state": "Growing",
+   "crop": {
+    "crop": "Crop_Soybeans",
+    "name": "Soybeans",
+    "product": "Product_Soybean",
+    "started": true,
+    "growth": 68,
+    "monthsToHarvest": 1.27,
+    "monthsToGrow": 4,
+    "harvestEstimate": 7,
+    "missingWater": false,
+    "daysMissingWater": 0,
+    "willDrySoon": false
+   },
+   "irrigating": true,
+   "soilWater": 29,
+   "soilWaterCapacity": 50,
+   "waterNeedPerMonth": 33.93,
+   "fertility": 100,
+   "fertilityTarget": 100,
+   "fertilityNeededPerDay": 0.39,
+   "irrigationWater": 46,
+   "irrigationWaterCapacity": 60,
+   "fertilizer": 40,
+   "fertilizerCapacity": 40,
+   "rotation": [
+    "Crop_Potato",
+    "Crop_Vegetables",
+    "Crop_Soybeans"
+   ],
+   "rotationIndex": 2,
+   "rotationMonths": 15,
+   "yieldPerYear": [
+    {
+     "product": "Product_Potato",
+     "quantity": 46
+    },
+    {
+     "product": "Product_Vegetables",
+     "quantity": 96
+    },
+    {
+     "product": "Product_Soybean",
+     "quantity": 18
+    }
+   ],
+   "waiting": [
+    {
+     "product": "Product_Vegetables",
+     "quantity": 60,
+     "capacity": 120
+    }
+   ]
+  },
+  {
+   "id": 315,
+   "building": "FarmT2",
+   "name": "Irrigated Farm",
+   "title": "Building 1",
+   "constructed": true,
+   "paused": false,
+   "state": "Growing",
+   "crop": {
+    "crop": "Crop_Vegetables",
+    "name": "Vegetables",
+    "product": "Product_Vegetables",
+    "started": true,
+    "growth": 42,
+    "monthsToHarvest": 2.33,
+    "monthsToGrow": 4,
+    "harvestEstimate": 0,
+    "missingWater": false,
+    "daysMissingWater": 0,
+    "willDrySoon": false
+   },
+   "irrigating": true,
+   "soilWater": 25,
+   "soilWaterCapacity": 50,
+   "waterNeedPerMonth": 33.78,
+   "fertility": 120,
+   "fertilityTarget": 120,
+   "fertilityNeededPerDay": 0.53,
+   "irrigationWater": 45,
+   "irrigationWaterCapacity": 60,
+   "fertilizer": 40,
+   "fertilizerCapacity": 40,
+   "rotation": [
+    "Crop_Potato",
+    "Crop_Vegetables",
+    "Crop_Potato"
+   ],
+   "rotationIndex": 3,
+   "rotationMonths": 14,
+   "yieldPerYear": [
+    {
+     "product": "Product_Potato",
+     "quantity": 120
+    },
+    {
+     "product": "Product_Vegetables",
+     "quantity": 124
+    }
+   ],
+   "waiting": [
+    {
+     "product": "Product_Vegetables",
+     "quantity": 120,
+     "capacity": 132
+    }
+   ]
+  },
+  {
+   "id": 1178,
+   "building": "FarmT2",
+   "name": "Irrigated Farm",
+   "title": "Building 1",
+   "constructed": true,
+   "paused": false,
+   "state": "Growing",
+   "crop": {
+    "crop": "Crop_Soybeans",
+    "name": "Soybeans",
+    "product": "Product_Soybean",
+    "started": true,
+    "growth": 80,
+    "monthsToHarvest": 0.8,
+    "monthsToGrow": 4,
+    "harvestEstimate": 14,
+    "missingWater": false,
+    "daysMissingWater": 0,
+    "willDrySoon": false
+   },
+   "irrigating": true,
+   "soilWater": 31,
+   "soilWaterCapacity": 50,
+   "waterNeedPerMonth": 34.97,
+   "fertility": 119,
+   "fertilityTarget": 120,
+   "fertilityNeededPerDay": 0.73,
+   "irrigationWater": 45,
+   "irrigationWaterCapacity": 60,
+   "fertilizer": 30,
+   "fertilizerCapacity": 40,
+   "rotation": [
+    "Crop_Potato",
+    "Crop_Vegetables",
+    "Crop_Soybeans"
+   ],
+   "rotationIndex": 3,
+   "rotationMonths": 15,
+   "yieldPerYear": [
+    {
+     "product": "Product_Potato",
+     "quantity": 56
+    },
+    {
+     "product": "Product_Vegetables",
+     "quantity": 58
+    },
+    {
+     "product": "Product_Soybean",
+     "quantity": 42
+    }
+   ],
+   "waiting": [
+    {
+     "product": "Product_Vegetables",
+     "quantity": 52,
+     "capacity": 132
+    },
+    {
+     "product": "Product_Soybean",
+     "quantity": 61,
+     "capacity": 86
+    },
+    {
+     "product": "Product_Potato",
+     "quantity": 130,
+     "capacity": 130
+    }
+   ]
+  }
+ ]
+}

@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Foreman.Domain.Terrain;
+using Foreman.Application.Domain.Terrain;
+using Foreman.Application.Http;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Buildings.Mine;
@@ -24,7 +25,7 @@ internal sealed class TerrainApi
     private readonly IEntitiesManager _entities;
     private readonly Option<TerrainManager> _terrain;
     private string _cacheKey = "";
-    private string _cacheJson = "";
+    private byte[] _cacheJson = Array.Empty<byte>();
     private DateTime _cacheTime = DateTime.MinValue;
 
     public TerrainApi(IEntitiesManager entities, Option<TerrainManager> terrain)
@@ -42,6 +43,8 @@ internal sealed class TerrainApi
         "once and referred to by index. Also each mine control tower's area. Optional area: minX, minY, maxX, maxY.")]
     private WebRouteResponse Terrain(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray.Create("cell", "depth", "minX", "minY", "maxX", "maxY"),
             out WebRouteResponse error))
         {
@@ -63,13 +66,17 @@ internal sealed class TerrainApi
         string key = $"{cell}/{depth}/{minX}/{minY}/{maxX}/{maxY}";
         if (key == _cacheKey && (DateTime.UtcNow - _cacheTime).TotalSeconds < 60)
         {
-            return WebRouteResponse.Json(_cacheJson);
+            return RouteJson.Cached(_cacheJson, timer);
         }
 
-        _cacheJson = Scan(tm, cell, depth, minX, minY, maxX, maxY);
+        TerrainResponse scan = Scan(tm, cell, depth, minX, minY, maxX, maxY);
+        double collect = timer.ElapsedMilliseconds;
+        RouteTimer write = RouteTimer.Start();
+        _cacheJson = RouteJson.Write(scan);
         _cacheKey = key;
         _cacheTime = DateTime.UtcNow;
-        return WebRouteResponse.Json(_cacheJson);
+        return RouteJson.Timed(
+            WebRouteResponse.Bytes(RouteJson.ContentType, _cacheJson), collect, write.ElapsedMilliseconds);
     }
 
     private static int Query(WebRouteRequest request, string name, int fallback) =>
@@ -77,7 +84,7 @@ internal sealed class TerrainApi
 
     private static int Clamp(int v, int min, int max) => v < min ? min : v > max ? max : v;
 
-    private string Scan(TerrainManager tm, int cellSize, int depth, int minX, int minY, int maxX, int maxY)
+    private TerrainResponse Scan(TerrainManager tm, int cellSize, int depth, int minX, int minY, int maxX, int maxY)
     {
         TerrainMaterialsSlimIdManager ids = tm.TerrainMaterialSlimIdManager;
         int bedrock = tm.Bedrock.SlimId.Value;
@@ -259,6 +266,6 @@ internal sealed class TerrainApi
             });
         }
 
-        return JsonDefaults.Serialize(response);
+        return response;
     }
 }

@@ -22,4 +22,12 @@
     <ProjectReference Include="..\..\src\Foreman.Advisor\Foreman.Advisor.csproj" />
   </ItemGroup>
 
+  <!-- The shared route cases with their response classes, and the JSON value comparison: one copy of each, kept in
+  Foreman.Application.Tests. The comparison parses with Newtonsoft (tests only). -->
+  <ItemGroup>
+    <Compile Include="..\Foreman.Application.Tests\RouteCases.cs" Link="RouteCases.cs" />
+    <Compile Include="..\Foreman.Application.Tests\JsonValues.cs" Link="JsonValues.cs" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+  </ItemGroup>
+
 </Project>

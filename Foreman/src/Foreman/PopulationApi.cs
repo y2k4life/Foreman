@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Foreman.Domain.Population;
+using Foreman.Application.Domain.Population;
+using Foreman.Application.Http;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Buildings.Settlements;
@@ -39,12 +40,14 @@ internal sealed class PopulationApi
         "months of food, starving, each food's monthly consumption and stock, and each need's % met last month.")]
     private WebRouteResponse Population(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray<string>.Empty, out WebRouteResponse error))
         {
             return error;
         }
 
-        return JsonDefaults.Response(Build());
+        return RouteJson.Response(Build(), timer);
     }
 
     /// <summary>The route's answer as an object; <see cref="VitalsApi"/> reads it too.</summary>

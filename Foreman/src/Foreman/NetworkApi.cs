@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
-using Foreman.Domain.Network;
+using Foreman.Application.Domain.Network;
+using Foreman.Application.Http;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Buildings.Storages;
@@ -38,6 +39,8 @@ internal sealed class NetworkApi
         "product, quantity and capacity. Transports themselves are left out.")]
     private WebRouteResponse Network(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray<string>.Empty, out WebRouteResponse error))
         {
             return error;
@@ -124,7 +127,7 @@ internal sealed class NetworkApi
             balancers.Add(info);
         }
 
-        return JsonDefaults.Response(new NetworkResponse { Nodes = nodes, Balancers = balancers });
+        return RouteJson.Response(new NetworkResponse { Nodes = nodes, Balancers = balancers }, timer);
     }
 
     /// <summary>

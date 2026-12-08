@@ -71,10 +71,6 @@ as trucks only.
 Machine time per building and recipe: working, starved, backed up, cannot work. The total at the top weighs each
 group by its number of running machines.
 
-### Balancers
-
-Each balancer's inputs and outputs with their priorities, to check who gets served first from a shared belt.
-
 ### Products
 
 ![Products](images/products.png)

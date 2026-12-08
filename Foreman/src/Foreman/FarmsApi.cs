@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Foreman.Domain.Farms;
+using Foreman.Application.Domain.Farms;
+using Foreman.Application.Http;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Buildings.Farms;
@@ -28,16 +29,18 @@ internal sealed class FarmsApi
 
     [WebRoute("/api/v1/mod/foreman/farms", WebRouteStage.Sim, "GET",
         "Foreman: crop farms: state, current crop with growth %, months to harvest and harvest estimate, whether it " +
-        "lacks water, soil water and water need per month, fertility and its target, the crop rotation, average yield " +
+        "lacks water, soil water and water need per month, fertility and its target, water in the irrigation tank and fertilizer in the farm's tank, the crop rotation, average yield " +
         "per year and harvested crops waiting in the farm.")]
     private WebRouteResponse Farms(WebRouteRequest request)
     {
+        RouteTimer timer = RouteTimer.Start();
+
         if (!request.TryCheckParameters(ImmutableArray<string>.Empty, out WebRouteResponse error))
         {
             return error;
         }
 
-        return JsonDefaults.Response(Build());
+        return RouteJson.Response(Build(), timer);
     }
 
     /// <summary>The route's answer as an object; <see cref="VitalsApi"/> reads it too.</summary>
@@ -62,6 +65,10 @@ internal sealed class FarmsApi
             Fertility = f.Fertility.ToIntPercentRounded(),
             FertilityTarget = f.FertilityTargetValue.ToIntPercentRounded(),
             FertilityNeededPerDay = Round(f.FertilityNeededPerDay.ToDouble() * 100),
+            IrrigationWater = f.ImportedWaterBuffer.Quantity.Value,
+            IrrigationWaterCapacity = f.ImportedWaterBuffer.Capacity.Value,
+            Fertilizer = f.StoredFertilizerCount.Value,
+            FertilizerCapacity = f.StoredFertilizerCapacity.Value,
             Rotation = f.Schedule.AsEnumerable().Select(c => c.HasValue ? c.Value.Id.Value : null).ToList(),
             RotationIndex = f.ActiveScheduleIndex,
             RotationMonths = Round(f.TotalRotationDurationDays / 30.0),

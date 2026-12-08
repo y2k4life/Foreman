@@ -1,0 +1,106 @@
+{
+ "note": "productivity values are % of ticks; lastMonth is the last full month, lastYear the last 12 months",
+ "machines": [
+  {
+   "building": "AirSeparator",
+   "name": "Air separator",
+   "recipes": [
+    "AirSeparation"
+   ],
+   "count": 3,
+   "constructed": 3,
+   "paused": 0,
+   "states": {
+    "OutputFull": 2,
+    "Working": 1
+   },
+   "lastMonth": {
+    "working": 38.1,
+    "missingInput": 0,
+    "fullOutput": 61.9,
+    "cannotWork": 0
+   },
+   "lastYear": {
+    "working": 30,
+    "missingInput": 0,
+    "fullOutput": 70,
+    "cannotWork": 0
+   }
+  },
+  {
+   "building": "AssemblyElectrifiedT2",
+   "name": "Assembly III",
+   "recipes": [
+    "MechPartsSteelAssembly"
+   ],
+   "count": 3,
+   "constructed": 2,
+   "paused": 0,
+   "states": {
+    "Working": 1,
+    "OutputFull": 1,
+    "Paused": 1
+   },
+   "lastMonth": {
+    "working": 46.6,
+    "missingInput": 0,
+    "fullOutput": 53.4,
+    "cannotWork": 0
+   },
+   "lastYear": {
+    "working": 44.4,
+    "missingInput": 0,
+    "fullOutput": 55.6,
+    "cannotWork": 0
+   }
+  },
+  {
+   "building": "AssemblyElectrifiedT2",
+   "name": "Assembly III",
+   "recipes": [
+    "LabEquipment1Assembly"
+   ],
+   "count": 1,
+   "constructed": 1,
+   "paused": 0,
+   "states": {
+    "OutputFull": 1
+   },
+   "lastMonth": {
+    "working": 0,
+    "missingInput": 0,
+    "fullOutput": 100,
+    "cannotWork": 0
+   },
+   "lastYear": {
+    "working": 0,
+    "missingInput": 0,
+    "fullOutput": 100,
+    "cannotWork": 0
+   }
+  }
+ ],
+ "others": [
+  {
+   "building": "Beacon",
+   "name": "Beacon",
+   "count": 1,
+   "constructed": 1,
+   "paused": 1
+  },
+  {
+   "building": "CaptainOfficeT2",
+   "name": "Captain's office II",
+   "count": 1,
+   "constructed": 1,
+   "paused": 0
+  },
+  {
+   "building": "CargoDepotModuleFluidT1",
+   "name": "Fluid module (S)",
+   "count": 2,
+   "constructed": 2,
+   "paused": 0
+  }
+ ]
+}

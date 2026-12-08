@@ -1,0 +1,19 @@
+{
+ "alerts": [
+  {
+   "kind": "MissingInputNotification",
+   "message": "Building 1 is missing input",
+   "style": "Warning",
+   "suppressed": false,
+   "about": "Building 1",
+   "entityId": 1234,
+   "building": "SmeltingFurnaceT2"
+  },
+  {
+   "kind": "LowFoodNotification",
+   "message": "Food is running low",
+   "style": "Critical",
+   "suppressed": true
+  }
+ ]
+}
