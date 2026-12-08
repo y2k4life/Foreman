@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-07
+
+New dashboard pages for water, pollution and food, farm tanks, and faster routes: the mod writes its JSON without
+Newtonsoft.Json.
+
 ### Changed
 
 - The mod's links include its Mod Hub page.
@@ -84,5 +89,6 @@ First public preview (Beta). Needs Captain of Industry 0.8.8 (Update 4); verifie
   production for your save's research and difficulty. `foreman-advisor.mcpb` for Claude Desktop; `Foreman.Advisor.exe`
   for Claude Code, VS Code, Cursor, LM Studio and other apps (stdio, or `--http` for a local HTTP server).
 
-[Unreleased]: https://github.com/y2k4life/foreman/compare/v0.9.1...develop
+[Unreleased]: https://github.com/y2k4life/foreman/compare/v0.9.2...develop
+[0.9.2]: https://github.com/y2k4life/foreman/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/y2k4life/foreman/releases/tag/v0.9.1
