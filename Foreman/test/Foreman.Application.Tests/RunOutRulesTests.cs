@@ -239,4 +239,15 @@ public sealed class RunOutRulesTests
     [InlineData(35.4, "~35 min")]
     [InlineData(150, "~2.5 h")]
     public void MinutesReadForPeople(double minutes, string text) => Assert.Equal(text, RunOutRules.FormatMinutes(minutes));
+
+    [Fact]
+    public void ShortTextIsTheRunOutInAFewWords()
+    {
+        // 60 game months at 3x is 20 real minutes; flat use holds; a short history is too recent.
+        Assert.Equal("empty in ~20 min", RunOutRules.ShortText(SixtyMonths(3)));
+        Trend? flat = Trend.OfFlows(Months(24, _ => 100), Months(24, _ => 100), null);
+        Assert.Equal("holds", RunOutRules.ShortText(RunOutRules.Stock("Diesel stock", "units", 400, flat, 1)));
+        Trend? young = Trend.OfFlows(Months(3, _ => 100), Months(3, _ => 120), null);
+        Assert.Equal("too recent to tell", RunOutRules.ShortText(RunOutRules.Stock("Diesel stock", "units", 400, young, 1)));
+    }
 }

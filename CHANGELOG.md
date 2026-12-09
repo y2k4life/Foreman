@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   New `speed`, `measuredSpeed`, `speedUsed` and `paused`. Foods have `monthsLeft` and `realMinutesLeft` instead of
   `minutesLeft`.
 - Vitals: the power row is red only while power is short now (the last 2 game seconds), then yellow "short N s ago" for the rest of the minute; it was red for a whole minute after any dip. The power route has `lastShortSecondsAgo`.
+- Vitals: the supplies row is short: each product with its stock and when it runs out, the soonest first ("Mechanical Parts 40, empty in ~13 min · Diesel 400, holds").
 - Dashboard: the Vitals rows show the run-out line in its colour; the Food page's "lasts" times are real minutes.
 - Foreman Advisor: the VITALS table shows each row's run-out.
 - Vitals: a pause keeps the measured speed; only a speed change or a load measures again.
