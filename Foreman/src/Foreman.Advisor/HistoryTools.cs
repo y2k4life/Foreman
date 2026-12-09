@@ -22,16 +22,21 @@ public static class HistoryTools
         "spent; health generated and lost; population, housing, workers needed, born and lost; each need's % met. " +
         "Per group it lists the values oldest first and the gaps: periods where use was above supply, the lowest " +
         "power headroom, workers needed against population. Use it for 'is it getting worse', 'since when' and to " +
-        "back a vitals verdict with the trend. Needs the Foreman mod with the history route.")]
+        "back a vitals verdict with the trend. With months or years, each series also says where it goes in the next " +
+        "periods if its trend keeps going ('at this rate'; none when too recent or a single delivery). Needs the Foreman " +
+        "mod with the history route.")]
     public static async Task<string> LiveHistory(
         [Description("days, months (default) or years")] string range = "months",
         [Description("How many periods, newest last (default 12; months and days up to 120, years up to 100)")] int count = 12,
-        [Description("Only one group: power, maintenance, unity, health, people or needs (default all)")] string? group = null)
+        [Description("Only one group: power, maintenance, unity, health, people or needs (default all)")] string? group = null,
+        [Description("Periods to forecast for months and years (default 6, up to 24; 0 for none; days never)")] int forecast = 6)
     {
         HistoryResponse history;
         try
         {
-            history = await s_client.GetAsync<HistoryResponse>($"/api/v1/mod/foreman/history?range={Uri.EscapeDataString(range)}&count={Math.Max(1, count)}");
+            int ahead = range == "days" ? 0 : Math.Max(0, Math.Min(24, forecast));
+            history = await s_client.GetAsync<HistoryResponse>(
+                $"/api/v1/mod/foreman/history?range={Uri.EscapeDataString(range)}&count={Math.Max(1, count)}" + (ahead > 0 ? $"&forecast={ahead}" : ""));
         }
         catch (LiveException ex)
         {
@@ -52,6 +57,10 @@ public static class HistoryTools
             foreach (HistorySeries series in groupSeries)
             {
                 text.AppendLine(Line(series));
+                if (series.Forecast is { Count: > 0 } next)
+                {
+                    text.AppendLine($"    at this rate: {string.Join(" ", next.Select(Fmt))} (next {next.Count} {period}s), {Fmt(next[^1])} in {next.Count} {period}s");
+                }
             }
 
             foreach (string gap in Gaps(groupSeries.Key, groupSeries.ToList(), period))
