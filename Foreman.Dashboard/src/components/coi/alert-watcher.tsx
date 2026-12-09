@@ -31,7 +31,8 @@ export function AlertWatcher({ children }: { children: React.ReactNode }) {
 
       const { prefs } = state
       const openVitals = { label: "Open Vitals", onClick: () => router.push("/vitals") }
-      const id = `alert-${event.area}`
+      // A new id each time: reusing one only updates a pop-up still open, so a second alert would not show.
+      const id = `alert-${event.area}-${Date.now()}`
       if (event.kind === "speed") {
         if (prefs.speedToast) {
           toast.info(event.title, { id, description: event.text, action: openVitals })
@@ -58,7 +59,7 @@ export function AlertWatcher({ children }: { children: React.ReactNode }) {
         }
 
         if (speaking && event.loud && prefs.redNotify && typeof Notification !== "undefined" && Notification.permission === "granted") {
-          const notification = new Notification(`Foreman: ${event.title}`, { body: event.text, tag: event.area })
+          const notification = new Notification(`Foreman: ${event.title}`, { body: event.text, tag: `${event.area}-${Date.now()}` })
           notification.onclick = () => {
             window.focus()
             router.push("/vitals")
