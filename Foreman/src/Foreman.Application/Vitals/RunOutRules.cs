@@ -44,10 +44,12 @@ public static class RunOutRules
     /// A stock that empties at the trend of its made − used (<see cref="Trend.OfFlows"/>): maintenance, a supply,
     /// Unity. <paramref name="trend"/> is null when there are fewer than <see cref="Trend.MinPoints"/> months.
     /// A jump in the last few months that the trend cannot confirm yet (<see cref="Trend.Warning"/>): for the better
-    /// (a fix) the row is only checked, so it calms down; for the worse it counts at once, the sooner of the two.
+    /// (a fix) the row is only checked, so it calms down; for the worse it counts at once, the sooner of the two, but
+    /// only when the stock fell too: <paramref name="storedMonths"/> (the stock each game month, oldest first) shows
+    /// whether it did. A refill that used a lot for a month or two while the stock held is not a new rate.
     /// </summary>
     public static VitalsRunOut Stock(string measure, string unit, double stored, Trend? trend, double speed,
-        VitalsLevel max = VitalsLevel.Critical)
+        VitalsLevel max = VitalsLevel.Critical, IReadOnlyList<double>? storedMonths = null)
     {
         var runOut = new VitalsRunOut { Measure = measure, Unit = unit, Now = stored, Line = "empty", MaxLevel = max };
         if (!Fitted(runOut, trend, isLevel: false))
@@ -89,7 +91,8 @@ public static class RunOutRules
                 return runOut;
             }
 
-            if (trend.WarningMonthsToEmpty(stored) is double sooner && (months is null || sooner < months))
+            if (trend.WarningMonthsToEmpty(stored) is double sooner && (months is null || sooner < months)
+                && StockFell(storedMonths, shift.Months, shift.Rate))
             {
                 runOut.State = "shift";
                 runOut.ChangedMonthsAgo = shift.Months;
@@ -129,6 +132,42 @@ public static class RunOutRules
 
         runOut.State = "trend";
         return Finish(runOut, trend.MonthsToLine(now, line), speed, isLevel: true);
+    }
+
+    /// <summary>
+    /// Whether the stock fell during the last <paramref name="months"/> game months by at least half of what
+    /// <paramref name="rate"/> (made − used a month, negative) says. True without the stock to check against.
+    /// </summary>
+    public static bool StockFell(IReadOnlyList<double>? storedMonths, int months, double rate)
+    {
+        if (storedMonths is null || months <= 0 || storedMonths.Count < months + 1 || rate >= 0)
+        {
+            return true;
+        }
+
+        double perMonth = (storedMonths[storedMonths.Count - 1] - storedMonths[storedMonths.Count - 1 - months]) / months;
+        return perMonth <= rate / 2;
+    }
+
+    /// <summary>
+    /// Food: the game's months of food (<see cref="Estimate"/>) count down only when food is eaten faster than it is
+    /// made (<paramref name="eaten"/> and <paramref name="made"/> a month, all foods); the game's figure assumes nothing
+    /// more is made. Made at least as fast as eaten: it holds.
+    /// </summary>
+    public static VitalsRunOut Food(string measure, double? gameMonths, double eaten, double made, double speed)
+    {
+        if (made < eaten || gameMonths is null)
+        {
+            return Estimate(measure, gameMonths, speed);
+        }
+
+        return new VitalsRunOut
+        {
+            Measure = measure, Unit = "months", Now = gameMonths.Value, Line = "empty", MaxLevel = VitalsLevel.Critical,
+            State = "holds", Level = VitalsLevel.Ok,
+            Text = $"{measure}: made {Number(made)} a game month on average, eaten {Number(eaten)}; holds "
+                + $"({Number(gameMonths.Value)} game months stored)",
+        };
     }
 
     /// <summary>The game's own estimate in game months (months of food): no trend, the months as they are.</summary>
