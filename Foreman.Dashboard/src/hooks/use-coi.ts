@@ -94,6 +94,16 @@ export const useWells = () => useCoi<Wells>("api/v1/mod/foreman/wells", EVERY.sl
 export const usePopulation = () => useCoi<Population>("api/v1/mod/foreman/population", EVERY.live)
 export const usePower = () => useCoi<Power>("api/v1/mod/foreman/power?seconds=120&series=true", EVERY.live)
 export const useResearch = () => useCoi<Research>("api/v1/mod/foreman/research", EVERY.slow)
+/**
+ * Game months per real minute, to turn months left into real minutes: the speed the game really runs at (measured,
+ * from /vitals), else the chosen speed, else 1.
+ */
+export function useSpeed(): number {
+  const vitals = useVitals()
+  const info = useGameInfo()
+  return vitals.data?.speedUsed || info.data?.speed || 1
+}
+
 export const useVitals = () => useCoi<Vitals>("api/v1/mod/foreman/vitals", EVERY.live, ALERT_READ)
 /** The game data (products, recipes, crops, foods); built once per game, so read rarely. */
 export const useGameData = () => useCoi<GameData>("api/v1/mod/foreman/recipes", EVERY.catalog)

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
-import { useBuildings, useNames, useNetwork, useStats, useTrends } from "@/hooks/use-coi"
+import { useBuildings, useNames, useNetwork, useSpeed, useStats, useTrends } from "@/hooks/use-coi"
 import { fmt, groupsOf, pct, productRows, storageTotals, storagesOf, timeLeft, totalTime } from "@/lib/coi/derive"
 
 import { BaseResources } from "./base-resources"
@@ -32,18 +32,19 @@ export function OverviewView() {
   const stats = useStats()
   const names = useNames()
   const { trends } = useTrends()
+  const speed = useSpeed()
 
   const groups = useMemo(() => (buildings.data ? groupsOf(buildings.data) : []), [buildings.data])
   const total = useMemo(() => totalTime(groups), [groups])
   const storages = useMemo(() => (network.data && network.graph ? storagesOf(network.data, network.graph) : []), [network.data, network.graph])
-  const products = useMemo(() => (stats.data ? productRows(stats.data, names, "lastMonth", storageTotals(storages)) : []), [stats.data, names, storages])
+  const products = useMemo(() => (stats.data ? productRows(stats.data, names, "lastMonth", storageTotals(storages), speed) : []), [stats.data, names, storages, speed])
 
   const problems = groups
     .filter((g) => g.flags.includes("starved") || g.flags.includes("cannotWork"))
     .sort((a, b) => (b.time?.missingInput ?? 0) + (b.time?.cannotWork ?? 0) - (a.time?.missingInput ?? 0) - (a.time?.cannotWork ?? 0))
   const atLimit = storages.filter((s) => s.status === "full" || s.status === "empty").sort((a, b) => a.fill - b.fill)
   const runningOut = products
-    .map((p) => ({ ...p, left: timeLeft(p, trends?.[p.id]) }))
+    .map((p) => ({ ...p, left: timeLeft(p, trends?.[p.id], speed) }))
     .filter((p) => p.left !== null)
     .sort((a, b) => a.left!.minutes - b.left!.minutes)
 
@@ -201,7 +202,7 @@ export function OverviewView() {
                         <span className="text-xs tabular-nums text-muted-foreground">
                           {fmt(p.stored, 0)} left · {fmt(p.net)}/min
                         </span>
-                        <TimeLeftBadge minutes={p.left!.minutes} confirmed={p.left!.confirmed} />
+                        <TimeLeftBadge left={p.left!} />
                       </ItemActions>
                     </Item>
                   ))}

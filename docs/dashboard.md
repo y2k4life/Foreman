@@ -26,8 +26,9 @@ up again when it is back.
   Flares, smoke stacks and waste dumps wait for input by design, so they are never "starved".
 - **Storages**: full at 95%, low under 15%.
 - **Running out**: a product is short only when it falls both last month and over the year. Short in just one of the
-  two is uneven (ship loads, harvests and mining come in batches), and a shortfall the stock covers for 10 hours or
-  more is a slow drift, not a countdown. When a product's storage is full while its makers wait, the problem is
+  two is uneven (ship loads, harvests and mining come in batches), and a shortfall the stock covers for 10 real hours or
+  more is a slow drift, not a countdown. The countdown is in real minutes at the speed the game really runs, as on
+  Vitals: yellow under 60, red under 30. When a product's storage is full while its makers wait, the problem is
   delivery (move it), not too few machines.
 
 ## The pages
@@ -105,8 +106,10 @@ group by its number of running machines.
 
 ![Products](images/products.png)
 
-Every product: stock, made, used and net, and how long the stock lasts when it falls. The countdown follows the trend
-of the last minutes when there is one, so a dip that is already recovering doesn't raise an alarm.
+Every product: stock, made, used and net, and how long the stock lasts when it falls, in real minutes at the speed the
+game really runs (hover for the game months). The countdown follows the trend of the last game months when there is
+one, so a dip that is already recovering doesn't raise an alarm. A product's chart shows the next 6 months dotted, if
+its trend keeps going; so does the Food page's stock chart, and the History charts on Vitals and the Overview.
 
 ### Power
 

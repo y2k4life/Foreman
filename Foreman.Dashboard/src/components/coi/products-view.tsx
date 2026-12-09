@@ -13,9 +13,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { useHistory, useNames, useNetwork, useStats, useTrends } from "@/hooks/use-coi"
+import { useHistory, useNames, useNetwork, useSpeed, useStats, useTrends } from "@/hooks/use-coi"
 import { CHART_FORECAST, forecastKey, forecastKeys, withForecast } from "@/lib/coi/chart-forecast"
-import { fmt, productRows, storageTotals, storagesOf, timeLeft, type ProductRow, type TimeLeft } from "@/lib/coi/derive"
+import { fmt, fmtMinutes, fmtSpeed, productRows, RED_MINUTES, storageTotals, storagesOf, timeLeft, YELLOW_MINUTES, type ProductRow, type TimeLeft } from "@/lib/coi/derive"
 import { describeTrend, fittedLine, isRecent, netPoints, TREND_MINUTES, type Trend } from "@/lib/coi/trend"
 import type { Period } from "@/lib/coi/types"
 
@@ -28,7 +28,6 @@ import { Hint } from "./hint"
 import { StatusBadge } from "./status"
 
 type Span = Extract<Period, "lastMonth" | "lastYear">
-const RUNNING_OUT = 30 // minutes
 
 type Show = "all" | "runningOut" | "unconfirmed" | "piling" | "stored"
 type Column = "name" | "stored" | "fill" | "made" | "used" | "net" | "trend" | "left"
@@ -63,15 +62,16 @@ export function ProductsView() {
   const [show, setShow] = useState<Show>("all")
   const [selected, setSelected] = useState<ProductRow | null>(null)
   const { trends } = useTrends()
+  const speed = useSpeed()
 
   const all = useMemo(() => {
-    const rows = data ? productRows(data, names, span, totals) : []
-    return rows.map((r) => ({ ...r, left: timeLeft(r, trends?.[r.id]) }))
-  }, [data, names, span, totals, trends])
+    const rows = data ? productRows(data, names, span, totals, speed) : []
+    return rows.map((r) => ({ ...r, left: timeLeft(r, trends?.[r.id], speed) }))
+  }, [data, names, span, totals, trends, speed])
   type Row = (typeof all)[number]
   const keeps = (r: Row, s: Show) =>
     s === "all" ||
-    (s === "runningOut" && !!r.left && r.left.minutes < RUNNING_OUT) ||
+    (s === "runningOut" && !!r.left && r.left.minutes < YELLOW_MINUTES) ||
     (s === "unconfirmed" && !!r.left && !r.left.confirmed) ||
     (s === "piling" && r.net > 0.5) ||
     (s === "stored" && r.stored > 0)
@@ -110,7 +110,7 @@ export function ProductsView() {
     ] as const
   ).map(([value, label]) => ({ value, label, count: all.filter((r) => keeps(r, value)).length }))
 
-  const runningOut = all.filter((r) => r.left && r.left.minutes < RUNNING_OUT)
+  const runningOut = all.filter((r) => r.left && r.left.minutes < YELLOW_MINUTES)
   const unconfirmed = all.filter((r) => r.left && !r.left.confirmed)
   const growing = all.filter((r) => r.net > 0.5)
   const soonest = [...runningOut].sort((a, b) => a.left!.minutes - b.left!.minutes)[0]
@@ -123,9 +123,13 @@ export function ProductsView() {
           loading={!data}
           label="Running out"
           value={runningOut.length}
-          badge={soonest?.left && <TimeLeftBadge minutes={soonest.left.minutes} confirmed={soonest.left.confirmed} />}
+          badge={soonest?.left && <TimeLeftBadge left={soonest.left} />}
           headline={soonest ? `${soonest.name} first` : "Nothing shrinking fast"}
-          detail={trends ? `Empty within ${RUNNING_OUT} minutes at the trend of the last ${TREND_MINUTES}` : `Short last month and over the year, empty within ${RUNNING_OUT} minutes`}
+          detail={
+            trends
+              ? `Empty within ${YELLOW_MINUTES} real minutes at ${fmtSpeed(speed)}, from the trend of the last ${TREND_MINUTES} game months`
+              : `Short last month and over the year, empty within ${YELLOW_MINUTES} real minutes at ${fmtSpeed(speed)}`
+          }
         />
         <StatCard
           loading={!data}
@@ -269,7 +273,7 @@ function TrendCell({ trend, stored }: { trend: Trend | undefined; stored: number
 
 /** The trend's countdown when there is one; without a trend, the totals' countdown or why there is none. */
 function TimeLeftCell({ row, left, trend }: { row: ProductRow; left: TimeLeft | null; trend: Trend | undefined }) {
-  if (left) return <TimeLeftBadge minutes={left.minutes} confirmed={left.confirmed} />
+  if (left) return <TimeLeftBadge left={left} />
   if (trend) {
     return (
       <Hint text={describeTrend(trend, row.stored)}>
@@ -280,20 +284,17 @@ function TimeLeftCell({ row, left, trend }: { row: ProductRow; left: TimeLeft | 
   return <TrendNote row={row} />
 }
 
-function minutesText(minutes: number) {
-  if (minutes < 1) return "< 1 min"
-  if (minutes < 60) return `${Math.round(minutes)} min`
-  return `${(minutes / 60).toFixed(1)} h`
-}
-
-export function TimeLeftBadge({ minutes, confirmed = true }: { minutes: number; confirmed?: boolean }) {
-  const urgent = minutes < RUNNING_OUT
+/** Real minutes left: red under 30, yellow under 60, as on Vitals; the hint gives the game months behind it. */
+export function TimeLeftBadge({ left }: { left: TimeLeft }) {
+  const { minutes, months, confirmed } = left
   const Icon = confirmed ? HourglassIcon : TriangleAlertIcon
+  const months1 = Math.round(months * 10) / 10
+  const hint = `${months1} game months left${confirmed ? "" : "; not confirmed yet: a change in the last few game months, if it holds"}`
   return (
-    <Hint text={confirmed ? undefined : "Not confirmed yet: a change in the last few minutes, if it holds"}>
-      <StatusBadge icon={Icon} tone={urgent ? (minutes < 10 ? "critical" : "serious") : undefined} className="tabular-nums">
+    <Hint text={hint}>
+      <StatusBadge icon={Icon} tone={minutes < RED_MINUTES ? "critical" : minutes < YELLOW_MINUTES ? "warning" : undefined} className="tabular-nums">
         {confirmed ? "" : "~"}
-        {minutesText(minutes)}
+        {fmtMinutes(minutes).replace(/^~/, "")}
       </StatusBadge>
     </Hint>
   )
@@ -421,7 +422,7 @@ function TrendChart({ id, stored }: { id: string; stored: number }) {
   return (
     <div className="flex flex-col gap-2">
       <div>
-        <h3 className="text-sm font-medium">Trend, last {TREND_MINUTES} minutes</h3>
+        <h3 className="text-sm font-medium">Trend, last {TREND_MINUTES} game months</h3>
         <p className="text-xs text-muted-foreground">{trend ? describeTrend(trend, stored) : "Made − used per game minute"}</p>
       </div>
       {error ? (
