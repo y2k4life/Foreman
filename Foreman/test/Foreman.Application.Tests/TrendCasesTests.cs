@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Foreman.Application.Trends;
@@ -51,6 +52,8 @@ public sealed class TrendCasesTests
             ["slopeCounts"] = t.SlopeCounts,
             ["rate"] = t.Rate,
             ["batches"] = t.Batches,
+            ["loads"] = t.Loads,
+            ["project"] = new JsonArray(t.Project(6).Select(v => (JsonNode)v).ToArray()),
             ["stockRate"] = t.StockRate,
             ["usesStock"] = t.UsesStock,
             ["recent"] = t.Recent,
@@ -84,7 +87,10 @@ public sealed class TrendCasesTests
         foreach (JsonNode? c in cases)
         {
             // Round trip, so numbers read back the same way as the expected ones from the file.
-            var actual = JsonNode.Parse(Result(Compute(c!), c!["storedNow"]!.GetValue<double>()).ToJsonString())!.AsObject();
+            JsonObject result = Result(Compute(c!), c!["storedNow"]!.GetValue<double>());
+            // The chart forecast of one raw series (made), with its own fit and the single-load rule.
+            result["forecastMade"] = new JsonArray(Forecast.Of(Series(c["made"]), 6).Select(v => (JsonNode)v).ToArray());
+            var actual = JsonNode.Parse(result.ToJsonString())!.AsObject();
             if (update)
             {
                 c["expected"] = actual;

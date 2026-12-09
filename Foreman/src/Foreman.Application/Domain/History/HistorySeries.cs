@@ -24,4 +24,10 @@ public sealed class HistorySeries
 
     /// <summary>Oldest first; the last value is the newest full period.</summary>
     public List<double> Values { get; set; } = new List<double>();
+
+    /// <summary>
+    /// With <c>forecast=N</c>: the next N periods if the trend keeps going, fitted on up to 24 periods; left out when
+    /// the series is too short or arrives in single batches.
+    /// </summary>
+    public List<double>? Forecast { get; set; }
 }

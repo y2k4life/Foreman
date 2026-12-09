@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
-import { isRecent, minutesToEmpty, slopeCounts, trendOfFlows, warningMinutesToEmpty, type Trend } from "./trend.ts"
+import { forecastOf, isRecent, minutesToEmpty, project, slopeCounts, trendOfFlows, warningMinutesToEmpty, type Trend } from "./trend.ts"
 
 type Case = { name: string; made: number[]; used: number[]; stored: number[] | null; storedNow: number; expected?: Record<string, unknown> }
 
@@ -25,6 +25,8 @@ function result(t: Trend | null, storedNow: number): Record<string, unknown> {
     slopeCounts: slopeCounts(t),
     rate: t.rate,
     batches: t.batches,
+    loads: t.loads,
+    project: project(t, 6),
     stockRate: t.stockRate,
     usesStock: t.usesStock,
     recent: isRecent(t),
@@ -54,7 +56,8 @@ for (const c of cases) {
   test(c.name, () => {
     assert.ok(c.expected, "no expected values: run the C# tests once with UPDATE_TREND_CASES=1")
     const failures: string[] = []
-    compare(c.name, c.expected, result(trendOfFlows(c.made, c.used, c.stored), c.storedNow), failures)
+    const actual = { ...result(trendOfFlows(c.made, c.used, c.stored), c.storedNow), forecastMade: forecastOf(c.made, 6) }
+    compare(c.name, c.expected, actual, failures)
     assert.deepEqual(failures, [])
   })
 }
