@@ -79,7 +79,7 @@ export function AlertMenu() {
 const KIND_ICON: Record<string, { icon: LucideIcon; className: string }> = {
   critical: { icon: OctagonAlertIcon, className: "text-status-critical" },
   watch: { icon: TriangleAlertIcon, className: "text-status-warning" },
-  ok: { icon: CircleCheckIcon, className: "text-status-ok" },
+  ok: { icon: CircleCheckIcon, className: "text-status-good" },
 }
 
 function NoticeItem({ notice, onOpen }: { notice: AlertNotice; onOpen: () => void }) {

@@ -88,7 +88,18 @@ export function AlertWatcher({ children }: { children: React.ReactNode }) {
   return (
     <AlertsContext.Provider value={state}>
       {children}
-      <Toaster position="bottom-right" />
+      <Toaster
+        position="bottom-right"
+        toastOptions={{
+          // The icon and a bar on the left in the Vitals colors; the text stays readable on the popover background.
+          classNames: {
+            error: "border-l-4! border-l-status-critical! [&_[data-icon]]:text-status-critical",
+            warning: "border-l-4! border-l-status-warning! [&_[data-icon]]:text-status-warning",
+            success: "border-l-4! border-l-status-good! [&_[data-icon]]:text-status-good",
+            info: "border-l-4! border-l-primary! [&_[data-icon]]:text-primary",
+          },
+        }}
+      />
     </AlertsContext.Provider>
   )
 }
