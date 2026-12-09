@@ -103,8 +103,8 @@ export const useTerrain = () => useCoi<Terrain>("api/v1/mod/foreman/terrain?cell
 export const useLayout = () => useCoi<Layout>("api/v1/mod/foreman/layout", EVERY.slow)
 export const useMachineDetail = () => useCoi<BuildingsDetail>("api/v1/mod/foreman/buildings?detail=true", EVERY.slow)
 /** The death-spiral numbers over time from the game's own statistics (Foreman history route). */
-export const useVitalsHistory = (range: HistoryRange = "months", count = 12) =>
-  useCoi<History>(`api/v1/mod/foreman/history?range=${range}&count=${count}`, EVERY.slow)
+export const useVitalsHistory = (range: HistoryRange = "months", count = 12, forecast = 0) =>
+  useCoi<History>(`api/v1/mod/foreman/history?range=${range}&count=${count}${forecast > 0 ? `&forecast=${forecast}` : ""}`, EVERY.slow)
 export const useStats = () => useCoi<ProductStats>("api/v1/products/stats?series=stored,storageCapacity,produced,consumed,producedByImport", EVERY.live)
 
 export function useNetwork() {

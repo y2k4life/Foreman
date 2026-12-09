@@ -718,6 +718,8 @@ export type HistorySeries = {
   name: string
   unit: string
   values: number[]
+  /** With `forecast=N`: the next N periods if the trend keeps going; missing when too recent or a single delivery. */
+  forecast?: number[]
 }
 
 /** /api/v1/mod/foreman/history: the game's own statistics over time. */

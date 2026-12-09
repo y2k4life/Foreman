@@ -2,11 +2,13 @@
 
 import Link from "next/link"
 import { useMemo, useState } from "react"
-import { CartesianGrid, Line, LineChart, ReferenceArea, XAxis, YAxis } from "recharts"
+import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, XAxis, YAxis } from "recharts"
 import { ChevronRightIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -27,7 +29,11 @@ const COLORS: Record<Kind, string> = {
   limit: "var(--muted-foreground)",
 }
 
-type Trace = { key: string; label: string; kind: Kind; values: (number | null)[] }
+/** `forecast`: the next periods if the trend keeps going (dotted), already scaled like `values`. */
+type Trace = { key: string; label: string; kind: Kind; values: (number | null)[]; forecast?: number[] }
+
+/** The data key of a trace's forecast line. */
+const forecastKey = (key: string) => `${key}Forecast`
 
 /** One chart: a few lines on one axis, with the periods where demand was above supply shaded. */
 type ChartSpec = {
@@ -43,11 +49,12 @@ type ChartSpec = {
   percent?: boolean
 }
 
-const RANGES: { value: string; label: string; range: HistoryRange; count: number; period: string }[] = [
-  { value: "days", label: "120 days", range: "days", count: 120, period: "day" },
-  { value: "months", label: "12 months", range: "months", count: 12, period: "month" },
-  { value: "decade", label: "10 years", range: "months", count: 120, period: "month" },
-  { value: "years", label: "All years", range: "years", count: 100, period: "year" },
+/** `forecast`: periods drawn ahead (none for days: too noisy). */
+const RANGES: { value: string; label: string; range: HistoryRange; count: number; period: string; forecast: number }[] = [
+  { value: "days", label: "120 days", range: "days", count: 120, period: "day", forecast: 0 },
+  { value: "months", label: "12 months", range: "months", count: 12, period: "month", forecast: 6 },
+  { value: "decade", label: "10 years", range: "months", count: 120, period: "month", forecast: 12 },
+  { value: "years", label: "All years", range: "years", count: 100, period: "year", forecast: 5 },
 ]
 
 const DAYS_PER_MONTH = 30
@@ -73,13 +80,21 @@ function periodDate(now: GameDay, range: HistoryRange, back: number): { axis: st
   return { axis: `M${month} D${day}`, full: `Year ${year}, month ${month}, day ${day}` }
 }
 
+const scaled = (v: number, scale: number) => Math.round((v / scale) * 10) / 10
+
 /** Pads every trace at the start so they all end at the newest period (a series that started later is shorter). */
 function aligned(series: HistorySeries | undefined, length: number, scale = 1): (number | null)[] {
   const values = series?.values ?? []
   return Array.from({ length }, (_, i) => {
     const index = i - (length - values.length)
-    return index >= 0 ? Math.round((values[index] / scale) * 10) / 10 : null
+    return index >= 0 ? scaled(values[index], scale) : null
   })
+}
+
+/** A trace from a series: its values padded to `length` and its forecast, both in the chart's unit. */
+function trace(key: string, label: string, kind: Kind, series: HistorySeries | undefined, length: number, scale = 1): Trace {
+  const forecast = series?.forecast?.map((v) => scaled(v, scale))
+  return { key, label, kind, values: aligned(series, length, scale), ...(forecast?.length ? { forecast } : {}) }
 }
 
 const signed = (v: number, digits = 1) => `${v >= 0 ? "+" : ""}${fmt(v, digits)}`
@@ -125,8 +140,8 @@ function chartsOf(history: History, period: string): { main: ChartSpec[]; mainte
           description: `Average capacity against average use per ${period}, in MW. Use near capacity leaves no room for the spikes the Power page shows.`,
           unit: "MW",
           traces: [
-            { key: "capacity", label: "Capacity", kind: "supply", values: aligned(find("power.capacity"), length, 1000) },
-            { key: "used", label: "Used", kind: "demand", values: aligned(find("power.consumed"), length, 1000) },
+            trace("capacity", "Capacity", "supply", find("power.capacity"), length, 1000),
+            trace("used", "Used", "demand", find("power.consumed"), length, 1000),
           ],
           short: "Used more than capacity",
         },
@@ -147,8 +162,8 @@ function chartsOf(history: History, period: string): { main: ChartSpec[]; mainte
           description: `Produced against used per ${period}. Months below use drain the depots' stock.`,
           unit: "",
           traces: [
-            { key: "produced", label: "Produced", kind: "supply", values: aligned(produced, length) },
-            { key: "used", label: "Used", kind: "demand", values: aligned(find(`maintenance.${tier}.consumed`), length) },
+            trace("produced", "Produced", "supply", produced, length),
+            trace("used", "Used", "demand", find(`maintenance.${tier}.consumed`), length),
           ],
           short: "Used more than produced",
         },
@@ -160,8 +175,8 @@ function chartsOf(history: History, period: string): { main: ChartSpec[]; mainte
         description: `What the depots held each ${period}, against their capacity. When it reaches 0 buildings slow down.`,
         unit: "",
         traces: [
-          { key: "stock", label: "Stock", kind: "supply", values: aligned(find(`maintenance.${tier}.stock`), length) },
-          { key: "capacity", label: "Capacity", kind: "limit", values: aligned(find(`maintenance.${tier}.capacity`), length) },
+          trace("stock", "Stock", "supply", find(`maintenance.${tier}.stock`), length),
+          trace("capacity", "Capacity", "limit", find(`maintenance.${tier}.capacity`), length),
         ],
       },
     )
@@ -176,8 +191,8 @@ function chartsOf(history: History, period: string): { main: ChartSpec[]; mainte
           description: `Generated against spent per ${period}. A deficit drains the stock; at 0 edicts switch off.`,
           unit: "",
           traces: [
-            { key: "generated", label: "Generated", kind: "supply", values: aligned(find("unity.generated"), length) },
-            { key: "spent", label: "Spent", kind: "demand", values: aligned(find("unity.consumed"), length) },
+            trace("generated", "Generated", "supply", find("unity.generated"), length),
+            trace("spent", "Spent", "demand", find("unity.consumed"), length),
           ],
           short: "Spent more than generated",
         },
@@ -195,8 +210,8 @@ function chartsOf(history: History, period: string): { main: ChartSpec[]; mainte
           description: `Health gained against lost per ${period}, in %. When losses win, the population shrinks.`,
           unit: "%",
           traces: [
-            { key: "gained", label: "Gained", kind: "supply", values: aligned(find("health.generated"), length) },
-            { key: "lost", label: "Lost", kind: "demand", values: aligned(find("health.consumed"), length) },
+            trace("gained", "Gained", "supply", find("health.generated"), length),
+            trace("lost", "Lost", "demand", find("health.consumed"), length),
           ],
           short: "Lost more than gained",
         },
@@ -214,9 +229,9 @@ function chartsOf(history: History, period: string): { main: ChartSpec[]; mainte
           description: `Population against workers needed, with housing as the limit. When needed passes population, buildings stop.`,
           unit: "",
           traces: [
-            { key: "population", label: "Population", kind: "supply", values: aligned(find("people.population"), length) },
-            { key: "needed", label: "Needed", kind: "demand", values: aligned(find("people.workersNeeded"), length) },
-            { key: "housing", label: "Housing", kind: "limit", values: aligned(find("people.housing"), length) },
+            trace("population", "Population", "supply", find("people.population"), length),
+            trace("needed", "Needed", "demand", find("people.workersNeeded"), length),
+            trace("housing", "Housing", "limit", find("people.housing"), length),
           ],
           short: "More workers needed than there are",
         },
@@ -233,19 +248,32 @@ function chartsOf(history: History, period: string): { main: ChartSpec[]; mainte
       description: `% met each ${period}`,
       unit: "%",
       percent: true,
-      traces: [{ key: "met", label: "Met", kind: "supply", values: aligned(s, length) }],
+      traces: [trace("met", "Met", "supply", s, length)],
       headline: s.values.length ? { value: `${fmt(s.values.at(-1) ?? 0, 0)}%`, caption: `met last ${period}` } : undefined,
     }))
 
   return { main, maintenance, needs }
 }
 
-function pointsOf(spec: ChartSpec, now: GameDay, range: HistoryRange) {
+/** Periods drawn ahead of now: the longest forecast of the chart's traces, or none. */
+const aheadOf = (spec: ChartSpec, forecast: boolean) => (forecast ? Math.max(0, ...spec.traces.map((t) => t.forecast?.length ?? 0)) : 0)
+
+/**
+ * One point per period, oldest first; with `forecast`, the periods ahead follow, each trace's forecast under its own key
+ * and also on the last real period, so the dotted line starts where the solid one ends.
+ */
+function pointsOf(spec: ChartSpec, now: GameDay, range: HistoryRange, forecast = false) {
   const length = spec.traces[0]?.values.length ?? 0
-  return Array.from({ length }, (_, i) => {
+  const ahead = length > 0 ? aheadOf(spec, forecast) : 0
+  return Array.from({ length: length + ahead }, (_, i) => {
     const date = periodDate(now, range, length - i)
-    const point: Record<string, number | string | null> = { x: i, axis: date.axis, full: date.full }
-    for (const t of spec.traces) point[t.key] = t.values[i]
+    const future = i >= length
+    const point: Record<string, number | string | boolean | null> = { x: i, axis: date.axis, full: future ? `${date.full} (forecast)` : date.full, future }
+    for (const t of spec.traces) {
+      point[t.key] = future ? null : t.values[i]
+      if (!ahead || !t.forecast) continue
+      point[forecastKey(t.key)] = future ? (t.forecast[i - length] ?? null) : i === length - 1 ? t.values[i] : null
+    }
     return point
   })
 }
@@ -277,11 +305,32 @@ function ShortBadge({ spec }: { spec: ChartSpec }) {
 }
 
 /** The chart itself: one axis, 2px lines, a crosshair tooltip with the game date, and the short periods shaded. */
-function TraceChart({ spec, now, range, compact = false }: { spec: ChartSpec; now: GameDay; range: HistoryRange; compact?: boolean }) {
-  const points = useMemo(() => pointsOf(spec, now, range), [spec, now, range])
+function TraceChart({
+  spec,
+  now,
+  range,
+  compact = false,
+  forecast = false,
+}: {
+  spec: ChartSpec
+  now: GameDay
+  range: HistoryRange
+  compact?: boolean
+  /** Draw each trace's forecast dotted after a "now" line. */
+  forecast?: boolean
+}) {
+  const points = useMemo(() => pointsOf(spec, now, range, forecast), [spec, now, range, forecast])
   const bands = useMemo(() => shortBands(spec), [spec])
+  const ahead = aheadOf(spec, forecast)
+  const lastReal = (spec.traces[0]?.values.length ?? 0) - 1
   const config = useMemo(
-    () => Object.fromEntries(spec.traces.map((t) => [t.key, { label: t.label, color: COLORS[t.kind] }])) satisfies ChartConfig,
+    () =>
+      Object.fromEntries(
+        spec.traces.flatMap((t) => [
+          [t.key, { label: t.label, color: COLORS[t.kind] }],
+          [forecastKey(t.key), { label: `${t.label} (forecast)`, color: COLORS[t.kind] }],
+        ]),
+      ) satisfies ChartConfig,
     [spec],
   )
   const unit = spec.unit ? ` ${spec.unit}` : ""
@@ -338,6 +387,32 @@ function TraceChart({ spec, now, range, compact = false }: { spec: ChartSpec; no
             isAnimationActive={false}
           />
         ))}
+        {ahead > 0 && (
+          <ReferenceLine
+            x={lastReal}
+            stroke="var(--muted-foreground)"
+            strokeOpacity={0.6}
+            label={compact ? undefined : { value: "now", position: "insideTopRight", fontSize: 11, fill: "var(--muted-foreground)" }}
+          />
+        )}
+        {ahead > 0 &&
+          spec.traces
+            .filter((t) => t.forecast)
+            .map((t) => (
+              <Line
+                key={forecastKey(t.key)}
+                dataKey={forecastKey(t.key)}
+                type="linear"
+                stroke={`var(--color-${t.key})`}
+                strokeWidth={2}
+                strokeDasharray="2 3"
+                dot={false}
+                activeDot={{ r: 3, strokeWidth: 2, stroke: "var(--background)" }}
+                legendType="none"
+                connectNulls={false}
+                isAnimationActive={false}
+              />
+            ))}
         {spec.traces.length > 1 && <ChartLegend content={<ChartLegendContent className={compact ? "pt-1" : undefined} />} />}
       </LineChart>
     </ChartContainer>
@@ -345,8 +420,8 @@ function TraceChart({ spec, now, range, compact = false }: { spec: ChartSpec; no
 }
 
 /** The same numbers as a table, newest first: the accessible view of every chart. */
-function TraceTable({ spec, now, range }: { spec: ChartSpec; now: GameDay; range: HistoryRange }) {
-  const points = pointsOf(spec, now, range).reverse()
+function TraceTable({ spec, now, range, forecast = false }: { spec: ChartSpec; now: GameDay; range: HistoryRange; forecast?: boolean }) {
+  const points = pointsOf(spec, now, range, forecast).reverse()
   return (
     <div className="max-h-56 overflow-auto rounded-lg border">
       <Table>
@@ -362,11 +437,11 @@ function TraceTable({ spec, now, range }: { spec: ChartSpec; now: GameDay; range
         </TableHeader>
         <TableBody>
           {points.map((p) => (
-            <TableRow key={String(p.x)}>
+            <TableRow key={String(p.x)} className={cn(p.future && "text-muted-foreground italic")}>
               <TableCell className="text-muted-foreground">{String(p.full)}</TableCell>
               {spec.traces.map((t) => (
                 <TableCell key={t.key} className="text-right tabular-nums">
-                  {p[t.key] === null ? "–" : fmt(Number(p[t.key]))}
+                  {(p[t.key] ?? p[forecastKey(t.key)] ?? null) === null ? "–" : fmt(Number(p[t.key] ?? p[forecastKey(t.key)]))}
                 </TableCell>
               ))}
             </TableRow>
@@ -377,7 +452,7 @@ function TraceTable({ spec, now, range }: { spec: ChartSpec; now: GameDay; range
   )
 }
 
-function ChartCard({ spec, now, range, asTable }: { spec: ChartSpec; now: GameDay; range: HistoryRange; asTable: boolean }) {
+function ChartCard({ spec, now, range, asTable, forecast }: { spec: ChartSpec; now: GameDay; range: HistoryRange; asTable: boolean; forecast: boolean }) {
   return (
     <Card className="gap-4 shadow-none">
       <CardHeader>
@@ -387,7 +462,9 @@ function ChartCard({ spec, now, range, asTable }: { spec: ChartSpec; now: GameDa
           <ShortBadge spec={spec} />
         </CardAction>
       </CardHeader>
-      <CardContent>{asTable ? <TraceTable spec={spec} now={now} range={range} /> : <TraceChart spec={spec} now={now} range={range} />}</CardContent>
+      <CardContent>
+        {asTable ? <TraceTable spec={spec} now={now} range={range} forecast={forecast} /> : <TraceChart spec={spec} now={now} range={range} forecast={forecast} />}
+      </CardContent>
     </Card>
   )
 }
@@ -399,8 +476,10 @@ function ChartCard({ spec, now, range, asTable }: { spec: ChartSpec; now: GameDa
 export function HistoryCard() {
   const [choice, setChoice] = useState("months")
   const [asTable, setAsTable] = useState(false)
+  const [showForecast, setShowForecast] = useState(true)
   const selected = RANGES.find((r) => r.value === choice) ?? RANGES[1]
-  const { data, error, isLoading } = useVitalsHistory(selected.range, selected.count)
+  const { data, error, isLoading } = useVitalsHistory(selected.range, selected.count, selected.forecast)
+  const forecast = showForecast && selected.forecast > 0
   const charts = useMemo(() => (data ? chartsOf(data, selected.period) : undefined), [data, selected.period])
 
   return (
@@ -409,6 +488,7 @@ export function HistoryCard() {
         <CardTitle>History</CardTitle>
         <CardDescription>
           From the statistics the game records, back to the start of the save. Red bands mark the {selected.period}s where use was above supply.
+          {selected.forecast > 0 && ` Dotted: the next ${selected.forecast} ${selected.period}s if the trend keeps going.`}
         </CardDescription>
         <CardAction className="flex flex-wrap justify-end gap-2">
           <ToggleGroup type="single" variant="outline" size="sm" value={choice} onValueChange={(v) => v && setChoice(v)} aria-label="Time range">
@@ -418,6 +498,14 @@ export function HistoryCard() {
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
+          {selected.forecast > 0 && (
+            <div className="flex items-center gap-2">
+              <Switch id="history-forecast" checked={showForecast} onCheckedChange={setShowForecast} />
+              <Label htmlFor="history-forecast" className="font-normal">
+                Forecast
+              </Label>
+            </div>
+          )}
           <ToggleGroup type="single" variant="outline" size="sm" value={asTable ? "table" : "chart"} onValueChange={(v) => v && setAsTable(v === "table")} aria-label="View">
             <ToggleGroupItem value="chart">Chart</ToggleGroupItem>
             <ToggleGroupItem value="table">Table</ToggleGroupItem>
@@ -430,7 +518,7 @@ export function HistoryCard() {
             <div className="flex flex-col gap-6">
               <div className="grid grid-cols-1 gap-4 @5xl/main:grid-cols-2">
                 {charts.main.map((spec) => (
-                  <ChartCard key={spec.id} spec={spec} now={data.now} range={data.range} asTable={asTable} />
+                  <ChartCard key={spec.id} spec={spec} now={data.now} range={data.range} asTable={asTable} forecast={forecast} />
                 ))}
               </div>
               {charts.maintenance.length > 0 && (
@@ -438,7 +526,7 @@ export function HistoryCard() {
                   <h3 className="text-sm font-medium">Maintenance by tier</h3>
                   <div className="grid grid-cols-1 gap-4 @5xl/main:grid-cols-2">
                     {charts.maintenance.map((spec) => (
-                      <ChartCard key={spec.id} spec={spec} now={data.now} range={data.range} asTable={asTable} />
+                      <ChartCard key={spec.id} spec={spec} now={data.now} range={data.range} asTable={asTable} forecast={forecast} />
                     ))}
                   </div>
                 </section>
@@ -454,7 +542,11 @@ export function HistoryCard() {
                           <CardTitle className="text-xl tabular-nums">{spec.headline?.value ?? "–"}</CardTitle>
                         </CardHeader>
                         <CardContent>
-                          {asTable ? <TraceTable spec={spec} now={data.now} range={data.range} /> : <TraceChart spec={spec} now={data.now} range={data.range} compact />}
+                          {asTable ? (
+                            <TraceTable spec={spec} now={data.now} range={data.range} forecast={forecast} />
+                          ) : (
+                            <TraceChart spec={spec} now={data.now} range={data.range} compact forecast={forecast} />
+                          )}
                         </CardContent>
                       </Card>
                     ))}
@@ -474,7 +566,8 @@ export function HistoryCard() {
  * headline. Maintenance shows the tier that was short most often.
  */
 export function VitalsTrends() {
-  const { data, error } = useVitalsHistory("months", 12)
+  // Same request as the Vitals page's default range, so both share one cache entry.
+  const { data, error } = useVitalsHistory("months", 12, 6)
   const cards = useMemo(() => {
     if (!data) return []
     const { main, maintenance } = chartsOf(data, "month")
@@ -497,7 +590,7 @@ export function VitalsTrends() {
               <ShortBadge spec={spec} />
             </CardAction>
           </CardHeader>
-          <CardContent>{data && <TraceChart spec={spec} now={data.now} range={data.range} compact />}</CardContent>
+          <CardContent>{data && <TraceChart spec={spec} now={data.now} range={data.range} compact forecast />}</CardContent>
           <CardFooter className="justify-between text-sm text-muted-foreground">
             <span className="line-clamp-1">{spec.headline?.caption}</span>
             <Button asChild variant="ghost" size="sm" className="-mr-2 text-muted-foreground">
