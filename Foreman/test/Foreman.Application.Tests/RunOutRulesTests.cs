@@ -250,4 +250,45 @@ public sealed class RunOutRulesTests
         Trend? young = Trend.OfFlows(Months(3, _ => 100), Months(3, _ => 120), null);
         Assert.Equal("too recent to tell", RunOutRules.ShortText(RunOutRules.Stock("Diesel stock", "units", 400, young, 1)));
     }
+
+    // Diesel in the user's game on 2026-12-08, ending with the two months a refill used about 290 a month.
+    private static readonly double[] DieselMade = { 96, 96, 108, 108, 108, 72, 84, 72, 72, 60, 72, 60, 72, 48, 84, 72, 72, 60, 72, 72, 48, 72, 48, 72 };
+    private static readonly double[] DieselUsed = { 79, 7, 24, 80, 15, 43, 74, 110, 170, 165, 4, 31, 53, 0, 170, 9, 8, 85, 60, 72, 60, 72, 278, 296 };
+    private static readonly double[] DieselStored = { 3545, 3477, 3502, 3503, 3518, 3562, 3556, 3496, 3484, 3519, 3571, 3601, 3640, 3675, 3665, 3555, 3628, 3640, 3589, 3600, 3610, 3605, 3554, 3536 };
+
+    [Fact]
+    public void JumpForTheWorseCountsOnlyWhenTheStockFell()
+    {
+        Trend? trend = Trend.OfFlows(DieselMade, DieselUsed, null);
+        VitalsRunOut flowsOnly = RunOutRules.Stock("Diesel stock", "units", 3536, trend, 1);
+        VitalsRunOut withStock = RunOutRules.Stock("Diesel stock", "units", 3536, trend, 1, storedMonths: DieselStored);
+
+        // The flows alone take the jump at once; the stock barely moved (3605 to 3536), so it is not a new rate.
+        Assert.Equal("shift", flowsOnly.State);
+        Assert.NotEqual("shift", withStock.State);
+        Assert.True((withStock.RealMinutesLeft ?? double.MaxValue) > (flowsOnly.RealMinutesLeft ?? 0));
+    }
+
+    [Fact]
+    public void StockThatFellConfirmsTheJump()
+    {
+        // Two months of -200 that the stock shows: -180 and -220.
+        Assert.True(RunOutRules.StockFell(new double[] { 1000, 1000, 820, 600 }, 2, -200));
+        Assert.False(RunOutRules.StockFell(new double[] { 1000, 1000, 990, 985 }, 2, -200));
+        Assert.True(RunOutRules.StockFell(null, 2, -200));
+    }
+
+    [Fact]
+    public void FoodHoldsWhileMadeKeepsUpWithEaten()
+    {
+        // The user's foods: 69.3 eaten a month, 72.7 made on average; the game says 23 months of food.
+        VitalsRunOut holds = RunOutRules.Food("food", 23, 69.25, 72.67, 1);
+        VitalsRunOut falls = RunOutRules.Food("food", 23, 69.25, 50, 1);
+
+        Assert.Equal(VitalsLevel.Ok, holds.Level);
+        Assert.Equal("holds", holds.State);
+        Assert.Null(holds.RealMinutesLeft);
+        Assert.Equal(VitalsLevel.Critical, falls.Level);
+        Assert.Equal(23, falls.RealMinutesLeft!.Value, Tolerance);
+    }
 }

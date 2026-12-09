@@ -128,7 +128,7 @@ internal sealed class VitalsApi
         }
     }
 
-    /// <summary>A product's made and used per game month, oldest first, kept for the month like the history.</summary>
+    /// <summary>A product's made, used and stock per game month, oldest first, kept for the month like the history.</summary>
     private ProductMonths ProductMonthsOf(ProductProto product)
     {
         lock (_lock)
@@ -139,7 +139,8 @@ internal sealed class VitalsApi
                 ProductStats stats = _products.Value.GetStatsFor(product);
                 months = new ProductMonths(
                     HistoryApi.LastMonths(stats.CreatedTotalStats, HistoryMonths, v => v.Value),
-                    HistoryApi.LastMonths(stats.UsedTotalStats, HistoryMonths, v => v.Value));
+                    HistoryApi.LastMonths(stats.UsedTotalStats, HistoryMonths, v => v.Value),
+                    HistoryApi.LastMonths(stats.StoredQuantityTotalStats, HistoryMonths, v => v.Value));
                 _productMonths[id] = months;
             }
 

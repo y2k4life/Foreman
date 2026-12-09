@@ -168,10 +168,10 @@ internal sealed class VitalsReport
 
     /// <summary>A stock's run-out from its monthly made and used; null without the history.</summary>
     private VitalsRunOut StockRunOut(string measure, string unit, double stored, List<double> made, List<double> used,
-        VitalsLevel max = VitalsLevel.Critical)
+        List<double>? storedMonths, VitalsLevel max = VitalsLevel.Critical)
     {
         (List<double> madeMonths, List<double> usedMonths) = Aligned(made, used);
-        return RunOutRules.Stock(measure, unit, stored, Trend.OfFlows(madeMonths, usedMonths, null), _speed, max);
+        return RunOutRules.Stock(measure, unit, stored, Trend.OfFlows(madeMonths, usedMonths, null), _speed, max, storedMonths);
     }
 
     /// <summary>A level's run-out to <paramref name="line"/> from its monthly values; null when the game has none.</summary>
@@ -419,7 +419,8 @@ internal sealed class VitalsReport
             else if (kind.NeededPerMonth > 0 || kind.ConsumedLastMonth > 0)
             {
                 VitalsRunOut runOut = StockRunOut($"{kind.Name} stock", "units", kind.Stored,
-                    Series($"maintenance.{kind.Product}.produced"), Series($"maintenance.{kind.Product}.consumed"));
+                    Series($"maintenance.{kind.Product}.produced"), Series($"maintenance.{kind.Product}.consumed"),
+                    Series($"maintenance.{kind.Product}.stock"));
                 runOuts.Add(runOut);
                 why.Add(runOut.Text);
             }
@@ -475,7 +476,7 @@ internal sealed class VitalsReport
             {
                 ProductMonths months = _productMonths(supply.Product);
                 VitalsRunOut runOut = StockRunOut($"{supply.Product.Strings.Name.TranslatedString} stock", "units", balance.Stored,
-                    months.Made, months.Used, capped ? VitalsLevel.Watch : VitalsLevel.Critical);
+                    months.Made, months.Used, months.Stored, capped ? VitalsLevel.Watch : VitalsLevel.Critical);
                 runOuts.Add(runOut);
                 // Now it is fine (there is stock); how soon it runs out is the run-out, which the row takes below.
                 level = VitalsLevel.Ok;
@@ -553,12 +554,16 @@ internal sealed class VitalsReport
             why.Add($"PEOPLE STARVING ({_population.StarvedLastMonth} died last month): workers are withheld and Unity drops");
         }
 
-        // The game's own months of food per settlement, as real minutes; the settlement that runs out first counts.
+        // The game's own months of food per settlement, as real minutes, but only while food is eaten faster than it
+        // is made: the game's figure assumes nothing more is made. The settlement that runs out first counts.
+        List<FoodBalance> foods = Foods();
+        double eaten = foods.Sum(food => food.Eaten);
+        double made = foods.Where(food => food.Eaten > 0).Sum(food => food.Average);
         bool several = _settlements.Count(settlement => settlement.Population > 0) > 1;
         VitalsRunOut foodLeft = RunOutRules.Worst(_settlements
             .Where(settlement => settlement.Population > 0)
-            .Select(settlement => RunOutRules.Estimate(several ? $"food in settlement {settlement.Id}" : "food",
-                settlement.MonthsOfFood, _speed)));
+            .Select(settlement => RunOutRules.Food(several ? $"food in settlement {settlement.Id}" : "food",
+                settlement.MonthsOfFood, eaten, made, _speed)));
         if (foodLeft is not null)
         {
             why.Add(foodLeft.Text);
@@ -580,7 +585,6 @@ internal sealed class VitalsReport
 
         // One food running out only costs its group's health bonus (-4%) when no other food of that group keeps up;
         // people eat its share from the rest. A watch, never a spiral by itself.
-        List<FoodBalance> foods = Foods();
         foreach (FoodBalance food in foods.Where(food => IsShort(food) && RunOutRules.LevelOf(food.RealMinutesLeft, VitalsLevel.Watch) != VitalsLevel.Ok))
         {
             bool covered = foods.Any(other => other.Category == food.Category && other.Product != food.Product
@@ -660,7 +664,7 @@ internal sealed class VitalsReport
 
         if (change < -0.01 || _unity.Stored <= 0)
         {
-            VitalsRunOut runOut = StockRunOut("Unity", "Unity", _unity.Stored, Series("unity.generated"), Series("unity.consumed"));
+            VitalsRunOut runOut = StockRunOut("Unity", "Unity", _unity.Stored, Series("unity.generated"), Series("unity.consumed"), null);
             VitalsLevel level = _unity.Stored <= 0 ? VitalsLevel.Critical : VitalsLevel.Watch;
             var row = new VitalsRow("UNITY", level, status, $"FALLING: at 0 the edicts and boosts that cost Unity stop; {runOut.Text}");
             return RunOutRules.Apply(row, runOut);
