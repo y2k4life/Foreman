@@ -68,6 +68,11 @@ sound and notifications**, then **Test**. Settings also sets which alerts make a
 With several dashboard tabs open, one of them speaks; the others show the same pop-ups. Settings and the alert list are
 kept in your browser.
 
+Windows turns on Do not disturb by itself while you play a game or use an app full screen: the notification then goes
+quietly to the notification centre instead of popping up (the sound still plays). To see it over the game, open
+Windows **Settings → System → Notifications → Turn on do not disturb automatically** and untick **When playing a
+game** and **When using an app in full-screen mode**.
+
 ### Map
 
 ![Map](images/map.png)
