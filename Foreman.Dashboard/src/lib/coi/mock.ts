@@ -77,20 +77,22 @@ const flow = (perMonth: number, month: number): Flow => {
 }
 
 /**
- * The demo walks one real minute per step through an 8-minute cycle so every alert can be seen without the game:
- * maintenance ok -> watch -> critical -> ok for 3 minutes (recovered), then the speed goes from 2x to 3x for 2 minutes
- * (levels changed by the speed, then back without "recovered"): 120 game months is ok at 1.8x (67 min) and
- * watch at 3x (40 min).
+ * The demo walks 10 real seconds per step through a 2-minute cycle so every alert can be seen without the game:
+ * maintenance ok -> watch -> critical -> ok for a minute, then the speed goes from 2x to 3x for 20 seconds and back
+ * (a level changed by the speed): 120 game months is ok at 1.8x (67 min) and watch at 3x (40 min).
  */
-const DEMO_MAINTENANCE_MONTHS = [200, 80, 40, 200, 200, 120, 120, 120] as const
+const DEMO_STEP_MS = 10_000
+const DEMO_MAINTENANCE_MONTHS = [200, 80, 40, 200, 200, 200, 200, 200, 120, 120, 120, 120] as const
+/** Steps at 3x: in the middle of the 120-month steps, so going up and back down changes only the speed. */
+const DEMO_FAST_STEPS = [9, 10]
 
 function demoStep(): number {
-  return Math.floor(Date.now() / 60_000) % DEMO_MAINTENANCE_MONTHS.length
+  return Math.floor(Date.now() / DEMO_STEP_MS) % DEMO_MAINTENANCE_MONTHS.length
 }
 
 /** Chosen speed in the demo, and what the game "manages" at it. */
 function demoSpeed(): { chosen: number; measured: number } {
-  return demoStep() >= 6 ? { chosen: 3, measured: 3 } : { chosen: 2, measured: 1.8 }
+  return DEMO_FAST_STEPS.includes(demoStep()) ? { chosen: 3, measured: 3 } : { chosen: 2, measured: 1.8 }
 }
 
 function gameInfo(): GameInfo {
@@ -872,7 +874,7 @@ function withRunOut(row: Omit<VitalsRow, "runOut">, runOut: VitalsRunOut): Vital
 
 /** /api/v1/mod/foreman/vitals: oil backed up by full diesel storage (supplies watch), tofu short (food watch), a cold going round. */
 function vitals(): Vitals {
-  // Chosen 2x, the game manages 1.8x (3x in the last 2 minutes of the demo cycle).
+  // Chosen 2x, the game manages 1.8x (3x for 20 seconds of the demo cycle).
   const speed = demoSpeed().measured
   const maintenanceMonths = DEMO_MAINTENANCE_MONTHS[demoStep()]
   const runOut = (
