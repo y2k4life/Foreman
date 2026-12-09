@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useHistory, useNames, useNetwork, useStats, useTrends } from "@/hooks/use-coi"
+import { CHART_FORECAST, forecastKey, forecastKeys, withForecast } from "@/lib/coi/chart-forecast"
 import { fmt, productRows, storageTotals, storagesOf, timeLeft, type ProductRow, type TimeLeft } from "@/lib/coi/derive"
 import { describeTrend, fittedLine, isRecent, netPoints, TREND_MINUTES, type Trend } from "@/lib/coi/trend"
 import type { Period } from "@/lib/coi/types"
@@ -303,6 +304,8 @@ export function TimeLeftBadge({ minutes, confirmed = true }: { minutes: number; 
 const HISTORY_CONFIG = {
   produced: { label: "Produced", color: "var(--chart-1)" },
   consumed: { label: "Consumed", color: "var(--chart-2)" },
+  producedForecast: { label: "Produced (forecast)", color: "var(--chart-1)" },
+  consumedForecast: { label: "Consumed (forecast)", color: "var(--chart-2)" },
 } satisfies ChartConfig
 
 function ProductSheet({ product, onClose }: { product: ProductRow | null; onClose: () => void }) {
@@ -347,14 +350,20 @@ function HistoryChart({ id }: { id: string }) {
     const produced = series.produced ?? []
     const consumed = series.consumed ?? []
     // The last value is the month in progress: leave it out so the line does not dip at the end.
-    return produced.slice(0, -1).map((p, i) => ({ month: monthLabel(data.start, i), produced: p ?? 0, consumed: consumed[i] ?? 0 }))
+    const real = produced.slice(0, -1).map((p, i) => ({ month: monthLabel(data.start, i), produced: p ?? 0, consumed: consumed[i] ?? 0 }))
+    // Then the next months dotted, if made and used keep their trend.
+    return withForecast(real, ["produced", "consumed"], (k) => ({ month: monthLabel(data.start, real.length - 1 + k) }))
   }, [data, id])
+  const dotted = useMemo(() => forecastKeys(points, ["produced", "consumed"]), [points])
+  const now = dotted.length > 0 ? points.findLast((p) => !p.future)?.month : undefined
 
   return (
     <div className="flex flex-col gap-2">
       <div>
         <h3 className="text-sm font-medium">Last 12 months</h3>
-        <p className="text-xs text-muted-foreground">Amount per game month (one minute at 1×)</p>
+        <p className="text-xs text-muted-foreground">
+          Amount per game month (one minute at 1×){dotted.length > 0 && `; dotted, the next ${CHART_FORECAST} months if the trend keeps going`}
+        </p>
       </div>
       {error ? (
         <p className="text-sm text-muted-foreground">History is not available.</p>
@@ -369,6 +378,20 @@ function HistoryChart({ id }: { id: string }) {
             <ChartTooltip cursor={{ strokeWidth: 1 }} content={<ChartTooltipContent indicator="line" />} />
             <Line dataKey="produced" type="monotone" stroke="var(--color-produced)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
             <Line dataKey="consumed" type="monotone" stroke="var(--color-consumed)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
+            {typeof now === "string" && <ReferenceLine x={now} stroke="var(--muted-foreground)" strokeOpacity={0.6} />}
+            {dotted.map((key) => (
+              <Line
+                key={forecastKey(key)}
+                dataKey={forecastKey(key)}
+                type="linear"
+                stroke={`var(--color-${key})`}
+                strokeWidth={2}
+                strokeDasharray="2 3"
+                dot={false}
+                legendType="none"
+                isAnimationActive={false}
+              />
+            ))}
             <ChartLegend content={<ChartLegendContent />} />
           </LineChart>
         </ChartContainer>

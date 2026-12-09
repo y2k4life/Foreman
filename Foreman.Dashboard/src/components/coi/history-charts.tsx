@@ -13,6 +13,7 @@ import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartToo
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useVitalsHistory } from "@/hooks/use-coi"
+import { forecastKey } from "@/lib/coi/chart-forecast"
 import { fmt } from "@/lib/coi/derive"
 import type { GameDay, History, HistoryRange, HistorySeries } from "@/lib/coi/types"
 import { cn } from "@/lib/utils"
@@ -32,8 +33,6 @@ const COLORS: Record<Kind, string> = {
 /** `forecast`: the next periods if the trend keeps going (dotted), already scaled like `values`. */
 type Trace = { key: string; label: string; kind: Kind; values: (number | null)[]; forecast?: number[] }
 
-/** The data key of a trace's forecast line. */
-const forecastKey = (key: string) => `${key}Forecast`
 
 /** One chart: a few lines on one axis, with the periods where demand was above supply shaded. */
 type ChartSpec = {
