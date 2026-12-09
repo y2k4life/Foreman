@@ -57,6 +57,8 @@ export const DEFAULT_PREFS: AlertPrefs = alertPrefsSchema.parse({})
 const rowMemorySchema = z.object({
   alerted: z.enum(["ok", "watch", "critical"]),
   alertedAt: z.number(),
+  /** The level on the last read, to see a row go back up to red while it is still remembered as red. */
+  level: z.enum(["ok", "watch", "critical"]).optional(),
   loudAt: z.number().optional(),
   betterSince: z.number().optional(),
   monthsLeft: z.number().optional(),
@@ -157,6 +159,7 @@ function memoryOf(row: VitalsRow, vitals: Vitals, alertedAt: number): RowMemory 
   return {
     alerted: row.level,
     alertedAt,
+    level: row.level,
     monthsLeft: row.runOut?.gameMonthsLeft ?? undefined,
     speedUsed: vitals.speedUsed,
   }
@@ -210,6 +213,7 @@ export function stepAlerts(memory: AlertMemory | undefined, vitals: Vitals, info
       ...before,
       monthsLeft: row.runOut?.gameMonthsLeft ?? undefined,
       speedUsed: vitals.speedUsed,
+      level: row.level,
       snoozedUntil: before.snoozedUntil != null && before.snoozedUntil > play ? before.snoozedUntil : undefined,
     }
     const speed = causedBySpeed(row, before, vitals)
@@ -257,6 +261,18 @@ export function stepAlerts(memory: AlertMemory | undefined, vitals: Vitals, info
       }
     } else {
       next.betterSince = undefined
+      // Back up to red before it counted as better (red, yellow, red): still a new red to show. The sound and the
+      // notification keep their own limit (repeatMinutes).
+      const backToRed = row.level === "critical" && before.level != null && before.level !== "critical"
+      if (backToRed && !silent && !speed) {
+        next.alertedAt = play
+        const loud = before.loudAt == null || play - before.loudAt >= prefs.repeatMinutes * 60
+        if (loud) {
+          next.loudAt = play
+        }
+
+        events.push({ area: row.area, kind: "worse", level: row.level, loud, title: `${areaTitle(row.area)} is ${LABEL[row.level]}`, text: rowText(row) })
+      }
     }
 
     rows[row.area] = next

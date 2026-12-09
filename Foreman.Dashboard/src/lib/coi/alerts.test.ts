@@ -112,7 +112,7 @@ test("red sounds again only after repeatMinutes of play", () => {
   assert.equal(steps[5].events[0].loud, true, "6 play minutes after the first sound")
 })
 
-test("recovered after recoverMinutes at a better level; a flicker makes nothing", () => {
+test("recovered after recoverMinutes at a better level; back to red before that is a quiet new red", () => {
   const { steps } = run([
     { v: vitals([row("FOOD", "ok", 90)]) },
     { v: vitals([row("FOOD", "critical", 20)]) },
@@ -122,7 +122,9 @@ test("recovered after recoverMinutes at a better level; a flicker makes nothing"
     { v: vitals([row("FOOD", "watch", 40)]), gapMs: MINUTE },
     { v: vitals([row("FOOD", "watch", 40)]), gapMs: MINUTE },
   ])
-  assert.deepEqual(steps.slice(2, 6).flatMap((s) => s.events), [], "the flicker back to red and one minute better")
+  assert.deepEqual(steps[2].events, [], "one minute better is not recovered yet")
+  assert.deepEqual(steps[3].events.map((e) => [e.kind, e.level, e.loud]), [["worse", "critical", false]], "back to red: shown, no sound within repeatMinutes")
+  assert.deepEqual(steps.slice(4, 6).flatMap((s) => s.events), [])
   assert.deepEqual(steps[6].events.map((e) => [e.kind, e.level, e.loud]), [["recovered", "watch", false]])
 })
 
