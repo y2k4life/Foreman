@@ -36,6 +36,10 @@ export type AlertsState = {
   unread: number
   markAllRead: () => void
   clearNotices: () => void
+  /** Forgets the rows and the list: the next answer is a new baseline. Keeps the settings. */
+  startOver: () => void
+  /** The red alert now: sound and a notification, whatever the settings. */
+  test: () => void
   /** Silences a row for this many play minutes. */
   snooze: (area: string, minutes: number) => void
   setMuted: (area: string, muted: boolean) => void
@@ -235,6 +239,7 @@ export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) 
 
   const markAllRead = React.useCallback(() => update((s) => (s.notices.some((n) => !n.read) ? { ...s, notices: readAll(s.notices) } : s)), [update])
   const clearNotices = React.useCallback(() => update((s) => ({ ...s, notices: [] })), [update])
+  const startOver = React.useCallback(() => update((s) => ({ prefs: s.prefs, notices: [] })), [update])
 
   const setPrefs = React.useCallback((prefs: AlertPrefs) => update((s) => ({ ...s, prefs })), [update])
 
@@ -273,6 +278,13 @@ export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) 
     [store.prefs.volume],
   )
 
+  const test = React.useCallback(() => {
+    playSound()
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      new Notification("Foreman: test alert", { body: "This is how a red alert looks.", tag: "foreman-test" })
+    }
+  }, [playSound])
+
   const counts = React.useMemo(() => levelCounts(vitals.data), [vitals.data])
 
   return {
@@ -283,6 +295,8 @@ export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) 
     unread: store.notices.filter((n) => !n.read).length,
     markAllRead,
     clearNotices,
+    startOver,
+    test,
     snooze,
     setMuted,
     speaking,

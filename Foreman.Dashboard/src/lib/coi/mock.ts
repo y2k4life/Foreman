@@ -79,9 +79,10 @@ const flow = (perMonth: number, month: number): Flow => {
 /**
  * The demo walks one real minute per step through an 8-minute cycle so every alert can be seen without the game:
  * maintenance ok -> watch -> critical -> ok for 3 minutes (recovered), then the speed goes from 2x to 3x for 2 minutes
- * (levels changed by the speed, then back without "recovered").
+ * (levels changed by the speed, then back without "recovered"): 120 game months is ok at 1.8x (67 min) and
+ * watch at 3x (40 min).
  */
-const DEMO_MAINTENANCE_MONTHS = [200, 80, 40, 200, 200, 200, 120, 120] as const
+const DEMO_MAINTENANCE_MONTHS = [200, 80, 40, 200, 200, 120, 120, 120] as const
 
 function demoStep(): number {
   return Math.floor(Date.now() / 60_000) % DEMO_MAINTENANCE_MONTHS.length

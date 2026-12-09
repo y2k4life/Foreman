@@ -44,12 +44,23 @@ export function AlertSettings() {
             <StatusLine label="Sound" value={alerts.soundReady ? "On for this page" : "Needs a click"} />
             <StatusLine label="Notifications" value={permissionText(alerts.permission)} />
             <StatusLine label="This tab" value={alerts.speaking ? "Speaking" : "Another tab is speaking"} />
-            {needsClick && (
-              <Button size="sm" className="mt-2 self-start" onClick={() => void alerts.enable()}>
-                <Volume2Icon />
-                Turn on sound and notifications
+            <div className="mt-2 flex flex-wrap gap-2">
+              {needsClick && (
+                <Button size="sm" onClick={() => void alerts.enable()}>
+                  <Volume2Icon />
+                  Turn on sound and notifications
+                </Button>
+              )}
+              <Button size="sm" variant="outline" onClick={alerts.test}>
+                Test
               </Button>
-            )}
+              <Button size="sm" variant="outline" onClick={alerts.startOver}>
+                Start over
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Test plays the sound and sends a notification now. Start over forgets what was already alerted and empties the bell; the next check is the new starting point. No Windows notification? Check that Windows notifications are on for the browser and Focus (Do not disturb) is off.
+            </p>
           </CardContent>
         </Card>
 
