@@ -1,4 +1,4 @@
-import { BoxesIcon, UtensilsIcon, CloudFogIcon, DropletIcon, FlaskConicalIcon, HeartPulseIcon, FactoryIcon, GlobeIcon, LayoutDashboardIcon, MapIcon, MountainIcon, ShipIcon, SproutIcon, UsersIcon, WarehouseIcon, ZapIcon, type LucideIcon } from "lucide-react"
+import { BoxesIcon, SettingsIcon, UtensilsIcon, CloudFogIcon, DropletIcon, FlaskConicalIcon, HeartPulseIcon, FactoryIcon, GlobeIcon, LayoutDashboardIcon, MapIcon, MountainIcon, ShipIcon, SproutIcon, UsersIcon, WarehouseIcon, ZapIcon, type LucideIcon } from "lucide-react"
 
 export type NavItem = { title: string; url: string; icon: LucideIcon; description: string }
 
@@ -19,6 +19,7 @@ export const NAV: NavItem[] = [
   { title: "Farms", url: "/farms", icon: SproutIcon, description: "Crops, harvests, water and fertility" },
   { title: "Ships", url: "/ships", icon: ShipIcon, description: "Cargo ships, oil rigs and whether imports keep up" },
   { title: "World", url: "/world", icon: GlobeIcon, description: "Main ship, locations, enemies and repairs" },
+  { title: "Settings", url: "/settings", icon: SettingsIcon, description: "Alerts: sound, notifications, pop-ups and timing" },
 ]
 
 export const navItemFor = (path: string) => NAV.find((n) => n.url === path) ?? NAV[0]

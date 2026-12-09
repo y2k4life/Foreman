@@ -153,6 +153,27 @@ public static class RunOutRules
         return row;
     }
 
+    /// <summary>
+    /// The run-out in a few words, for a list of many (the supplies row): "empty in ~13 min", "empty now", "holds",
+    /// "too recent to tell". The full sentence stays in <see cref="VitalsRunOut.Text"/>.
+    /// </summary>
+    public static string ShortText(VitalsRunOut runOut)
+    {
+        if (runOut.RealMinutesLeft is double minutes)
+        {
+            return runOut.GameMonthsLeft <= 0 ? $"{runOut.Line} now" : $"{runOut.Line} in {FormatMinutes(minutes)}";
+        }
+
+        return runOut.State switch
+        {
+            "batches" => "waiting for more months",
+            "checking" => "better lately, checking",
+            "tooRecent" => "too recent to tell",
+            "now" => $"{runOut.Line} now",
+            _ => "holds",
+        };
+    }
+
     /// <summary>Real minutes for people: "under a minute", "~35 min", "~2.5 h".</summary>
     public static string FormatMinutes(double minutes) =>
         minutes < 1 ? "under a minute"

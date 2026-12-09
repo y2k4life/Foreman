@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { ChevronRightIcon, CircleCheckIcon, OctagonAlertIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react"
+import { BellIcon, BellOffIcon, ChevronRightIcon, CircleCheckIcon, ClockIcon, OctagonAlertIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react"
 
 import { Section } from "@/components/dashboard-shell"
 import { SectionCards, StatCard } from "@/components/section-cards"
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item"
+import { useAlertsState } from "@/hooks/use-alerts"
 import { useVitals } from "@/hooks/use-coi"
 import { fmt, fmtMinutes, fmtSpeed } from "@/lib/coi/derive"
 import type { Vitals, VitalsFood, VitalsLevel, VitalsRow } from "@/lib/coi/types"
@@ -117,6 +118,7 @@ export function VitalsCard({ compact = false }: { compact?: boolean }) {
                     <span className="truncate @3xl/main:whitespace-normal">{r.status}</span>
                     {(!compact || r.level !== "ok") && <span className="text-xs text-muted-foreground">{r.why}</span>}
                     {(!compact || r.runOut?.level !== "ok") && <RunOutLine row={r} speedUsed={data.speedUsed} />}
+                    {!compact && <RowAlertControls area={r.area} />}
                   </div>
                 </li>
               ))}
@@ -125,6 +127,46 @@ export function VitalsCard({ compact = false }: { compact?: boolean }) {
         </LiveState>
       </CardContent>
     </Card>
+  )
+}
+
+const SNOOZE_MINUTES = [10, 30, 60] as const
+
+/** One row's alert state (muted, snoozed, last alerted) with mute and snooze, all in play minutes. */
+function RowAlertControls({ area }: { area: string }) {
+  const alerts = useAlertsState()
+  const muted = alerts.prefs.muted.includes(area)
+  const memory = alerts.memory
+  const row = memory?.rows[area]
+  const play = memory?.playSeconds ?? 0
+  const snoozedFor = row?.snoozedUntil != null && row.snoozedUntil > play ? Math.ceil((row.snoozedUntil - play) / 60) : null
+  const alertedAgo = row && row.alerted !== "ok" ? Math.floor((play - row.alertedAt) / 60) : null
+
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      {muted ? (
+        <span className="flex items-center gap-1">
+          <BellOffIcon className="size-3" /> Muted
+        </span>
+      ) : snoozedFor != null ? (
+        <span className="flex items-center gap-1">
+          <ClockIcon className="size-3" /> Snoozed for {snoozedFor} play min
+        </span>
+      ) : alertedAgo != null ? (
+        <span className="flex items-center gap-1">
+          <BellIcon className="size-3" /> Alerted {alertedAgo === 0 ? "under a play minute" : `${alertedAgo} play min`} ago
+        </span>
+      ) : null}
+      <Button variant="ghost" size="xs" onClick={() => alerts.setMuted(area, !muted)}>
+        {muted ? "Unmute" : "Mute"}
+      </Button>
+      {!muted &&
+        SNOOZE_MINUTES.map((minutes) => (
+          <Button key={minutes} variant="ghost" size="xs" disabled={!row} onClick={() => alerts.snooze(area, minutes)}>
+            Snooze {minutes}
+          </Button>
+        ))}
+    </div>
   )
 }
 

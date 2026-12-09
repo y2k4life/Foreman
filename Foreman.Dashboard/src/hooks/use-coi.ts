@@ -79,7 +79,10 @@ function useCoi<T>(path: string | null, refreshInterval: number, options?: SWRCo
   return { data: swr.data?.data, mock: swr.data?.mock ?? false, error: swr.error, isLoading: swr.isLoading }
 }
 
-export const useGameInfo = () => useCoi<GameInfo>("api/v1/game-info", EVERY.clock)
+/** Alerts read this and the vitals: both keep polling while the tab is hidden (the game is usually in front). */
+const ALERT_READ: SWRConfiguration = { refreshWhenHidden: true }
+
+export const useGameInfo = () => useCoi<GameInfo>("api/v1/game-info", EVERY.clock, ALERT_READ)
 export const useBuildings = () => useCoi<Buildings>("api/v1/mod/foreman/buildings", EVERY.live)
 export const useShips = () => useCoi<Ships>("api/v1/mod/foreman/ships", EVERY.live)
 export const useMaintenance = () => useCoi<Maintenance>("api/v1/mod/foreman/maintenance", EVERY.live)
@@ -91,7 +94,7 @@ export const useWells = () => useCoi<Wells>("api/v1/mod/foreman/wells", EVERY.sl
 export const usePopulation = () => useCoi<Population>("api/v1/mod/foreman/population", EVERY.live)
 export const usePower = () => useCoi<Power>("api/v1/mod/foreman/power?seconds=120&series=true", EVERY.live)
 export const useResearch = () => useCoi<Research>("api/v1/mod/foreman/research", EVERY.slow)
-export const useVitals = () => useCoi<Vitals>("api/v1/mod/foreman/vitals", EVERY.live)
+export const useVitals = () => useCoi<Vitals>("api/v1/mod/foreman/vitals", EVERY.live, ALERT_READ)
 /** The game data (products, recipes, crops, foods); built once per game, so read rarely. */
 export const useGameData = () => useCoi<GameData>("api/v1/mod/foreman/recipes", EVERY.catalog)
 /** What the save has unlocked and its multipliers (difficulty, edicts and research combined). */

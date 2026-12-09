@@ -185,7 +185,7 @@ internal sealed class VitalsReport
 
     private static string GroupName(string category) => category.Replace("FoodCategory_", "");
 
-    private static string JoinOr(List<string> parts, string empty) => parts.Count > 0 ? string.Join("; ", parts) : empty;
+    private static string JoinOr(List<string> parts, string empty, string separator = "; ") => parts.Count > 0 ? string.Join(separator, parts) : empty;
 
     #region Supplies
 
@@ -446,7 +446,8 @@ internal sealed class VitalsReport
 
         bool powerShort = _power.Recent?.ShortTicks > 0;
         var worst = VitalsLevel.Ok;
-        var why = new List<string>();
+        // Worst first, then the soonest run-out: "Mechanical Parts 40, empty in ~13 min · Diesel 400, holds".
+        var why = new List<(VitalsLevel Level, double Minutes, string Text)>();
         var runOuts = new List<VitalsRunOut>();
         foreach (Supply supply in _supplies)
         {
@@ -461,12 +462,14 @@ internal sealed class VitalsReport
             bool capped = (supply.IsOnlyFor("boilers") && !powerShort) || supply.IsOnlyFor("fertilizer");
             VitalsLevel level;
             string state;
+            double minutes = double.MaxValue;
+            VitalsLevel order;
             if (balance.Stored <= 0)
             {
                 // No stock: fed straight from its maker by pipe or belt (oil from distillation to the boilers).
                 bool keepsUp = balance.LastMonthMade >= balance.LastMonthUsed * 0.95 && balance.YearMade >= balance.YearUsed * 0.95;
                 level = keepsUp ? VitalsLevel.Ok : VitalsLevel.Critical;
-                state = keepsUp ? "no stock, fed straight through and keeping up" : "EMPTY and made slower than used";
+                state = keepsUp ? "fed straight through" : "EMPTY, made slower than used";
             }
             else
             {
@@ -474,8 +477,10 @@ internal sealed class VitalsReport
                 VitalsRunOut runOut = StockRunOut($"{supply.Product.Strings.Name.TranslatedString} stock", "units", balance.Stored,
                     months.Made, months.Used, capped ? VitalsLevel.Watch : VitalsLevel.Critical);
                 runOuts.Add(runOut);
+                // Now it is fine (there is stock); how soon it runs out is the run-out, which the row takes below.
                 level = VitalsLevel.Ok;
-                state = runOut.Text;
+                state = RunOutRules.ShortText(runOut);
+                minutes = runOut.RealMinutesLeft ?? double.MaxValue;
             }
 
             // A fuel only the boilers burn matters through power: while every step of demand is met, other boilers make
@@ -483,23 +488,24 @@ internal sealed class VitalsReport
             if (level == VitalsLevel.Critical && supply.IsOnlyFor("boilers") && !powerShort)
             {
                 level = VitalsLevel.Watch;
-                state += "; power is still met, other boilers make up for it";
+                state += " (power still met)";
             }
 
             // What fertilizer is made from matters through the fertilizer itself, which is checked on its own.
             if (level == VitalsLevel.Critical && supply.IsOnlyFor("fertilizer"))
             {
                 level = VitalsLevel.Watch;
-                state += "; the farms' fertilizer is checked on its own";
+                state += " (fertilizer checked on its own)";
             }
 
             worst = Worse(worst, level);
-            why.Add($"{supply.Product.Strings.Name.TranslatedString} ({string.Join(", ", supply.Uses)}): stored {Format(balance.Stored)}, " +
-                $"last year {Format(balance.YearMade)} made / {Format(balance.YearUsed)} used per month, {state}");
+            order = runOuts.Count > 0 && balance.Stored > 0 ? Worse(level, runOuts[runOuts.Count - 1].Level) : level;
+            string stock = balance.Stored > 0 ? $" {Format(balance.Stored)}" : "";
+            why.Add((order, minutes, $"{supply.Product.Strings.Name.TranslatedString}{stock}, {state}"));
         }
 
         var row = new VitalsRow("SUPPLIES", worst, $"{why.Count} products that power, vehicles, maintenance and farms run on",
-            JoinOr(why, "nothing found to check"));
+            JoinOr(why.OrderByDescending(w => w.Level).ThenBy(w => w.Minutes).Select(w => w.Text).ToList(), "nothing found to check", " · "));
         return RunOutRules.Apply(row, RunOutRules.Worst(runOuts));
     }
 

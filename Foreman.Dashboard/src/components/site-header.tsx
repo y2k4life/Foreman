@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation"
 import { useTheme } from "next-themes"
 import { MoonIcon, PauseIcon, PlayIcon, SunIcon } from "lucide-react"
 
+import { AlertMenu } from "@/components/coi/alert-menu"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
@@ -22,6 +23,7 @@ export function SiteHeader() {
         <span className="hidden text-sm text-muted-foreground md:inline">{item.description}</span>
         <div className="ml-auto flex items-center gap-2">
           <GameClock />
+          <AlertMenu />
           <ThemeToggle />
         </div>
       </div>
