@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Dashboard alerts: when a Vitals row gets worse, red gives a pop-up that stays, a sound and a browser notification;
+  yellow shows on the Vitals badge, the tab title and the tab icon. A speed change that alone moves a row says so.
+  The bell in the header lists the alerts; rows can be muted or snoozed; a new Settings page turns sound and
+  notifications on and sets what alerts and when. Quiet while the game is paused; only one open tab plays the sound.
+
 ### Changed
 
 - Vitals: each row now says when it runs out, in real minutes at the speed the game really runs (measured over the

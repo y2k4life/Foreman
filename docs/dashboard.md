@@ -47,6 +47,27 @@ now and from when it runs out at its trend: a coloured line under the row says "
 at the speed the game really runs. Watch under 60 minutes, Critical under 30, so Critical still leaves time to fix it. Below them: each food eaten against what is made, health by cause, Unity
 by source, and charts going back to the start of the save, to see whether something is getting worse and since when.
 
+### Alerts
+
+When a Vitals row gets worse while the dashboard is open in your browser, you hear about it, even with the game in
+front:
+
+- **Red**: a pop-up that stays until you close it, two short tones and a browser notification. The same row sounds
+  again at most every 5 play minutes.
+- **Yellow**: the Vitals badge in the sidebar, the count in the tab title and a dot on the tab icon.
+- **The speed**: when changing the game speed alone moves a row (the same stock lasts fewer real minutes at 3x), the
+  pop-up says so, without sound.
+- **Back to normal**: a quiet pop-up once a row has stayed better for 2 play minutes.
+
+The bell in the header lists these alerts, newest first; its number is the ones you have not seen. Each Vitals row
+can be muted or snoozed for 10, 30 or 60 play minutes. Nothing alerts while the game is paused. On first opening, rows
+that are already red show without sound: only changes after that alert.
+
+Browsers play sound and show notifications only after one click on the page: open **Settings** and click **Turn on
+sound and notifications**, then **Test**. Settings also sets which alerts make a pop-up, the volume and the timing.
+With several dashboard tabs open, one of them speaks; the others show the same pop-ups. Settings and the alert list are
+kept in your browser.
+
 ### Map
 
 ![Map](images/map.png)
