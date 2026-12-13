@@ -6,6 +6,7 @@
 import { z } from "zod"
 
 import type { GameInfo, Vitals, VitalsLevel, VitalsRow } from "./types.ts"
+import { DEFAULT_SAVE_SETTINGS, prefsOf } from "./mod-settings.ts"
 
 /** The localStorage key for settings and memory, per browser and dashboard address. */
 export const STORE_KEY = "foreman.alerts.v1"
@@ -19,40 +20,36 @@ const SPEED_CAUSE_SHARE = 0.1
 const RANK: Record<VitalsLevel, number> = { ok: 0, watch: 1, critical: 2 }
 const LABEL: Record<VitalsLevel, string> = { ok: "OK", watch: "watch", critical: "critical" }
 
-const flag = (value: boolean) => z.boolean().default(value).catch(value)
-const count = (value: number, min: number, max: number) => z.number().min(min).max(max).default(value).catch(value)
-
 /** Delivery settings, made from the save's mod settings by `prefsOf` (mod-settings.ts). */
-export const alertPrefsSchema = z.object({
+export type AlertPrefs = {
   /** Yellow: a quiet toast (the badge, tab title and favicon dot always show). */
-  yellowToast: flag(false),
+  yellowToast: boolean
   /** Red: a toast that stays until closed. */
-  redToast: flag(true),
+  redToast: boolean
   /** Red: a two-tone sound (needs one click on the page after each load). */
-  redSound: flag(true),
+  redSound: boolean
   /** Red: a browser notification (needs the permission once). */
-  redNotify: flag(true),
+  redNotify: boolean
   /** Sound volume, 0 to 1. */
-  volume: count(0.6, 0, 1),
+  volume: number
   /** A level the speed changed (1x to 3x): a toast with the reason, never a sound. */
-  speedToast: flag(true),
+  speedToast: boolean
   /** A row back to a better level for recoverMinutes: a quiet toast. */
-  recoveredToast: flag(true),
+  recoveredToast: boolean
   /** A sound on the game's own critical notifications. */
-  gameAlertSound: flag(false),
+  gameAlertSound: boolean
   /** No alerts while the game is paused; the memory still follows, so nothing piles up for the unpause. */
-  quietWhenPaused: flag(true),
+  quietWhenPaused: boolean
   /** The same row sounds again at most once in this many play minutes. */
-  repeatMinutes: count(5, 1, 60),
+  repeatMinutes: number
   /** A row counts as recovered after this many play minutes at a better level (no flicker). */
-  recoverMinutes: count(2, 0, 30),
+  recoverMinutes: number
   /** Rows (areas) that never alert. */
-  muted: z.array(z.string()).default([]).catch([]),
-})
+  muted: string[]
+}
 
-export type AlertPrefs = z.infer<typeof alertPrefsSchema>
-
-export const DEFAULT_PREFS: AlertPrefs = alertPrefsSchema.parse({})
+/** The defaults: the mod's config.json defaults, as alert settings. */
+export const DEFAULT_PREFS: AlertPrefs = prefsOf(DEFAULT_SAVE_SETTINGS)
 
 const rowMemorySchema = z.object({
   alerted: z.enum(["ok", "watch", "critical"]),
