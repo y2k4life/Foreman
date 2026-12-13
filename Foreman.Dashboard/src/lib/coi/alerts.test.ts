@@ -213,7 +213,7 @@ test("stored notices survive, bad ones are dropped", () => {
   assert.deepEqual(store.notices, [good])
 })
 
-test("alerts off in the mod's settings: nothing is said, and turning them on again is no burst", () => {
+test("alerts off in the mod's settings: nothing is said; turning them on again says the rows red now", () => {
   const off = (v: Vitals): Vitals => ({ ...v, settings: { yellowMinutes: 60, redMinutes: 30, alertsEnabled: false } })
   const { steps } = run([
     { v: off(vitals([row("FOOD", "critical", 20)])) },
@@ -225,7 +225,7 @@ test("alerts off in the mod's settings: nothing is said, and turning them on aga
   assert.deepEqual(steps[0].events, [], "baseline red while off")
   assert.deepEqual(steps[1].events, [], "food back to normal while off")
   assert.deepEqual(steps[2].events, [], "power turned red while off")
-  assert.deepEqual(steps[3].events, [], "on again: power was already red, not new")
-  assert.deepEqual(steps[4].events.map((e) => [e.area, e.kind, e.level]), [["FOOD", "worse", "watch"]])
+  assert.deepEqual(steps[3].events.map((e) => [e.area, e.kind, e.level, e.loud]), [["POWER", "worse", "critical", true]], "on again: power is red now, said once")
+  assert.deepEqual(steps[4].events.map((e) => [e.area, e.kind, e.level]), [["FOOD", "worse", "watch"]], "power not again, food is new")
   assert.equal(steps[2].memory.rows.POWER.alerted, "critical", "the memory followed while off")
 })
