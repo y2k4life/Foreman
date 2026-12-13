@@ -10,6 +10,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Mod settings, saved in each save: `yellowMinutes` (60) and `redMinutes` (30), the real minutes under which a Vitals
+  row turns yellow or red, and `alertsEnabled` (on) for the dashboard's pop-ups, sound and notifications. Change them
+  on the dashboard's Settings page (This save) at any time; the game's Mods window sets them when a new game starts.
+  Red set at or above yellow is swapped and said. The vitals route returns them as `settings`; new route `settings`
+  lists them with their defaults and limits (`GET`) and changes them (`POST`, the first route that is not read-only:
+  it changes only Foreman's own settings, never the factory). The Products page uses the same minutes; the Foreman Advisor's VITALS table names any that differ from the default.
+- The dashboard's alert settings (pop-ups, sound, volume, notifications, timing, muted rows) are mod settings too,
+  kept in the save instead of the browser: one Settings page with one Save button, every setting explained, the same
+  in every browser. Settings made in a browser before are not carried over: set them once on the Settings page.
+  Sound now turns on with any click on the dashboard, not only the Settings button.
 - Charts: a dotted forecast of the next months if the trend keeps going, after a "now" line, on the History charts
   (Vitals and Overview, with a Forecast switch), each food's stock on the Food page and a product's made and used on
   the Products page. History route: `forecast=N` gives each series its next N periods. Foreman Advisor: `live_history`

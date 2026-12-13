@@ -13,9 +13,9 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { useHistory, useNames, useNetwork, useSpeed, useStats, useTrends } from "@/hooks/use-coi"
+import { useHistory, useNames, useNetwork, useRunOutMinutes, useSpeed, useStats, useTrends } from "@/hooks/use-coi"
 import { CHART_FORECAST, forecastKey, forecastKeys, withForecast } from "@/lib/coi/chart-forecast"
-import { fmt, fmtMinutes, fmtSpeed, productRows, RED_MINUTES, storageTotals, storagesOf, timeLeft, YELLOW_MINUTES, type ProductRow, type TimeLeft } from "@/lib/coi/derive"
+import { fmt, fmtMinutes, fmtSpeed, productRows, storageTotals, storagesOf, timeLeft, type ProductRow, type TimeLeft } from "@/lib/coi/derive"
 import { describeTrend, fittedLine, isRecent, netPoints, TREND_MINUTES, type Trend } from "@/lib/coi/trend"
 import type { Period } from "@/lib/coi/types"
 
@@ -63,6 +63,7 @@ export function ProductsView() {
   const [selected, setSelected] = useState<ProductRow | null>(null)
   const { trends } = useTrends()
   const speed = useSpeed()
+  const { yellow } = useRunOutMinutes()
 
   const all = useMemo(() => {
     const rows = data ? productRows(data, names, span, totals, speed) : []
@@ -71,7 +72,7 @@ export function ProductsView() {
   type Row = (typeof all)[number]
   const keeps = (r: Row, s: Show) =>
     s === "all" ||
-    (s === "runningOut" && !!r.left && r.left.minutes < YELLOW_MINUTES) ||
+    (s === "runningOut" && !!r.left && r.left.minutes < yellow) ||
     (s === "unconfirmed" && !!r.left && !r.left.confirmed) ||
     (s === "piling" && r.net > 0.5) ||
     (s === "stored" && r.stored > 0)
@@ -110,7 +111,7 @@ export function ProductsView() {
     ] as const
   ).map(([value, label]) => ({ value, label, count: all.filter((r) => keeps(r, value)).length }))
 
-  const runningOut = all.filter((r) => r.left && r.left.minutes < YELLOW_MINUTES)
+  const runningOut = all.filter((r) => r.left && r.left.minutes < yellow)
   const unconfirmed = all.filter((r) => r.left && !r.left.confirmed)
   const growing = all.filter((r) => r.net > 0.5)
   const soonest = [...runningOut].sort((a, b) => a.left!.minutes - b.left!.minutes)[0]
@@ -127,8 +128,8 @@ export function ProductsView() {
           headline={soonest ? `${soonest.name} first` : "Nothing shrinking fast"}
           detail={
             trends
-              ? `Empty within ${YELLOW_MINUTES} real minutes at ${fmtSpeed(speed)}, from the trend of the last ${TREND_MINUTES} game months`
-              : `Short last month and over the year, empty within ${YELLOW_MINUTES} real minutes at ${fmtSpeed(speed)}`
+              ? `Empty within ${yellow} real minutes at ${fmtSpeed(speed)}, from the trend of the last ${TREND_MINUTES} game months`
+              : `Short last month and over the year, empty within ${yellow} real minutes at ${fmtSpeed(speed)}`
           }
         />
         <StatCard
@@ -284,15 +285,16 @@ function TimeLeftCell({ row, left, trend }: { row: ProductRow; left: TimeLeft | 
   return <TrendNote row={row} />
 }
 
-/** Real minutes left: red under 30, yellow under 60, as on Vitals; the hint gives the game months behind it. */
+/** Real minutes left: red and yellow at the save's minutes (30 / 60 by default), as on Vitals; the hint gives the game months. */
 export function TimeLeftBadge({ left }: { left: TimeLeft }) {
   const { minutes, months, confirmed } = left
+  const { yellow, red } = useRunOutMinutes()
   const Icon = confirmed ? HourglassIcon : TriangleAlertIcon
   const months1 = Math.round(months * 10) / 10
   const hint = `${months1} game months left${confirmed ? "" : "; not confirmed yet: a change in the last few game months, if it holds"}`
   return (
     <Hint text={hint}>
-      <StatusBadge icon={Icon} tone={minutes < RED_MINUTES ? "critical" : minutes < YELLOW_MINUTES ? "warning" : undefined} className="tabular-nums">
+      <StatusBadge icon={Icon} tone={minutes < red ? "critical" : minutes < yellow ? "warning" : undefined} className="tabular-nums">
         {confirmed ? "" : "~"}
         {fmtMinutes(minutes).replace(/^~/, "")}
       </StatusBadge>

@@ -2,6 +2,7 @@ using System.Text;
 using Foreman.Application.Domain.Population;
 using Foreman.Application.Domain.Unity;
 using Foreman.Application.Domain.Vitals;
+using Foreman.Application.Vitals;
 using static Foreman.Advisor.Planner;
 
 namespace Foreman.Advisor;
@@ -66,7 +67,47 @@ internal sealed class VitalsCheck
         }
 
         text.AppendLine($"  VERDICT: {_vitals.Verdict}");
+        if (SettingsText(_vitals.Settings) is { } settings)
+        {
+            text.AppendLine($"  SETTINGS: {settings}");
+        }
+
         return text.ToString();
+    }
+
+    /// <summary>
+    /// The mod settings of this save that differ from their default ("red at 45 real minutes, default 30"), and the
+    /// note when the values were made to agree; null when all are the defaults.
+    /// </summary>
+    public static string? SettingsText(VitalsSettings? settings)
+    {
+        if (settings is null)
+        {
+            return null;
+        }
+
+        var parts = new List<string>();
+        if (settings.YellowMinutes != VitalsSettings.DefaultYellowMinutes)
+        {
+            parts.Add($"yellow at {Fmt(settings.YellowMinutes)} real minutes, default {Fmt(VitalsSettings.DefaultYellowMinutes)}");
+        }
+
+        if (settings.RedMinutes != VitalsSettings.DefaultRedMinutes)
+        {
+            parts.Add($"red at {Fmt(settings.RedMinutes)} real minutes, default {Fmt(VitalsSettings.DefaultRedMinutes)}");
+        }
+
+        if (!settings.AlertsEnabled)
+        {
+            parts.Add("dashboard alerts off for this save, default on");
+        }
+
+        if (settings.Note is { } note)
+        {
+            parts.Add(note);
+        }
+
+        return parts.Count == 0 ? null : string.Join("; ", parts) + " (the mod settings for this save: the dashboard's Settings page changes them)";
     }
 
     /// <summary>One line per food: demand against average production, by food group.</summary>

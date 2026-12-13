@@ -45,7 +45,8 @@ up, and full or empty storages, with the history of the main numbers.
 The ten numbers that start a death spiral: power, maintenance, supplies (what power, vehicles and maintenance run on),
 workers, food, health, Unity, housing, needs and waste. Each is **Critical**, **Watch** or **OK** from what is happening
 now and from when it runs out at its trend: a coloured line under the row says "runs out in ~35 min", in real minutes
-at the speed the game really runs. Watch under 60 minutes, Critical under 30, so Critical still leaves time to fix it. Below them: each food eaten against what is made, health by cause, Unity
+at the speed the game really runs. Watch under 60 minutes, Critical under 30 (the save's settings, see Alerts), so
+Critical still leaves time to fix it. Below them: each food eaten against what is made, health by cause, Unity
 by source, and charts going back to the start of the save, to see whether something is getting worse and since when.
 
 ### Alerts
@@ -67,10 +68,17 @@ The bell in the header lists these alerts, newest first; its number is the ones 
 can be muted or snoozed for 10, 30 or 60 play minutes. Nothing alerts while the game is paused. On first opening, rows
 that are already red show without sound: only changes after that alert.
 
-Browsers play sound and show notifications only after one click on the page: open **Settings** and click **Turn on
-sound and notifications**, then **Test**. Settings also sets which alerts make a pop-up, the volume and the timing.
-With several dashboard tabs open, one of them speaks; the others show the same pop-ups. Settings and the alert list are
-kept in your browser.
+Browsers play sound only after one click on the page each time it loads (any click on the dashboard does it), and
+show notifications after one allow: **Settings → This browser → Turn on sound and notifications**, then **Test**.
+With several dashboard tabs open, one of them plays the sound; all show the same pop-ups. The alert list (the bell)
+is kept in your browser.
+
+Every alert setting is kept in the save, in Foreman's mod settings, and explained on the **Settings** page: when a row
+turns yellow (60 real minutes by default) and red (30), whether alerts come at all, what a red row does (pop-up,
+sound, volume, notification), which other changes make a pop-up, how often a row may alert again, and the muted
+rows. Change them there at any time and press **Save**: the same in every browser and for the Foreman Advisor. A new
+game starts from the defaults; the game's own **Mods** window shows them when a new game starts. With alerts off, no
+browser gives pop-ups, sound or notifications for that save; the Vitals rows still turn yellow and red.
 
 Windows turns on Do not disturb by itself while you play a game or use an app full screen: the notification then goes
 quietly to the notification centre instead of popping up (the sound still plays). To see it over the game, open

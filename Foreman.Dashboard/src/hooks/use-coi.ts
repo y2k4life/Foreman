@@ -1,9 +1,9 @@
 "use client"
 
 import { useMemo } from "react"
-import useSWR, { type SWRConfiguration } from "swr"
+import useSWR, { mutate, type SWRConfiguration } from "swr"
 
-import { graphOf, namesFrom, readableId } from "@/lib/coi/derive"
+import { DEFAULT_RED_MINUTES, DEFAULT_YELLOW_MINUTES, graphOf, namesFrom, readableId } from "@/lib/coi/derive"
 import { TREND_QUERY, trendsOfHistory } from "@/lib/coi/trend"
 import type {
   Alerts,
@@ -32,6 +32,7 @@ import type {
   Ships,
   Wells,
   Vitals,
+  SettingsResponse,
 } from "@/lib/coi/types"
 
 export class CoiError extends Error {
@@ -105,6 +106,42 @@ export function useSpeed(): number {
 }
 
 export const useVitals = () => useCoi<Vitals>("api/v1/mod/foreman/vitals", EVERY.live, ALERT_READ)
+
+/** The real minutes that make a run-out yellow or red: the save's settings from /vitals, else the defaults (60 / 30). */
+export function useRunOutMinutes(): { yellow: number; red: number } {
+  const vitals = useVitals()
+  const settings = vitals.data?.settings ?? vitals.data?.thresholds
+  return { yellow: settings?.yellowMinutes ?? DEFAULT_YELLOW_MINUTES, red: settings?.redMinutes ?? DEFAULT_RED_MINUTES }
+}
+
+const SETTINGS = "api/v1/mod/foreman/settings"
+
+/** Foreman's settings for this save (the mod's config.json, kept in the save), with their defaults and limits. */
+export const useModSettings = () => useCoi<SettingsResponse>(SETTINGS, EVERY.slow)
+
+/**
+ * Changes Foreman's settings for this save: the one route that is not read-only, and it touches nothing but Foreman's
+ * own settings. All or nothing: a value the game refuses throws a CoiError with the game's message. Then the settings
+ * and the vitals (which follow them) are read again.
+ */
+export async function postModSettings(values: Record<string, number | boolean | string>): Promise<SettingsResponse> {
+  const res = await fetch(`${BASE}/${SETTINGS}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(values),
+    cache: "no-store",
+  }).catch(() => {
+    throw new CoiError(502, "The game did not answer.")
+  })
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new CoiError(res.status, body.message ?? body.error ?? res.statusText)
+  }
+
+  const data = (await res.json()) as SettingsResponse
+  await Promise.all([mutate(SETTINGS), mutate("api/v1/mod/foreman/vitals")])
+  return data
+}
 /** The game data (products, recipes, crops, foods); built once per game, so read rarely. */
 export const useGameData = () => useCoi<GameData>("api/v1/mod/foreman/recipes", EVERY.catalog)
 /** What the save has unlocked and its multipliers (difficulty, edicts and research combined). */

@@ -188,12 +188,11 @@ test("a snoozed row is quiet until the snooze ends", () => {
   assert.deepEqual(later.steps[1].events.map((e) => e.level), ["critical"])
 })
 
-test("bad stored data gives the defaults", () => {
-  assert.deepEqual(parseStore(null).prefs, DEFAULT_PREFS)
-  assert.deepEqual(parseStore("not json").prefs, DEFAULT_PREFS)
+test("bad stored data gives an empty store; old browser settings are ignored (they are the save's now)", () => {
+  assert.deepEqual(parseStore(null), { memory: undefined, notices: [] })
+  assert.deepEqual(parseStore("not json"), { memory: undefined, notices: [] })
   const partly = parseStore(JSON.stringify({ prefs: { volume: 7, redSound: false }, memory: { gameId: 3 } }))
-  assert.equal(partly.prefs.volume, DEFAULT_PREFS.volume, "out of range falls back")
-  assert.equal(partly.prefs.redSound, false, "a good field is kept")
+  assert.equal("prefs" in partly, false, "the old settings are not read")
   assert.equal(partly.memory, undefined, "a bad memory is dropped")
 })
 
@@ -212,4 +211,34 @@ test("stored notices survive, bad ones are dropped", () => {
   const good = { id: "1", at: 1, area: "FOOD", kind: "worse", level: "critical", title: "t", text: "x", read: false }
   const store = parseStore(JSON.stringify({ notices: [good, { id: 2 }] }))
   assert.deepEqual(store.notices, [good])
+})
+
+test("alerts off in the mod's settings: nothing is said; turning them on again says the rows red now", () => {
+  const off = (v: Vitals): Vitals => ({ ...v, settings: { yellowMinutes: 60, redMinutes: 30, alertsEnabled: false } })
+  const { steps } = run([
+    { v: off(vitals([row("FOOD", "critical", 20)])) },
+    { v: off(vitals([row("FOOD", "ok", 90), row("POWER", "ok")])) },
+    { v: off(vitals([row("FOOD", "ok", 90), row("POWER", "critical", 10)])) },
+    { v: vitals([row("FOOD", "ok", 90), row("POWER", "critical", 10)]) },
+    { v: vitals([row("FOOD", "watch", 50), row("POWER", "critical", 10)]) },
+  ], { ...DEFAULT_PREFS, recoverMinutes: 0 })
+  assert.deepEqual(steps[0].events, [], "baseline red while off")
+  assert.deepEqual(steps[1].events, [], "food back to normal while off")
+  assert.deepEqual(steps[2].events, [], "power turned red while off")
+  assert.deepEqual(steps[3].events.map((e) => [e.area, e.kind, e.level, e.loud]), [["POWER", "worse", "critical", true]], "on again: power is red now, said once")
+  assert.deepEqual(steps[4].events.map((e) => [e.area, e.kind, e.level]), [["FOOD", "worse", "watch"]], "power not again, food is new")
+  assert.equal(steps[2].memory.rows.POWER.alerted, "critical", "the memory followed while off")
+})
+
+test("alerts turned on while paused: the red rows are said when the game runs", () => {
+  const off = (v: Vitals): Vitals => ({ ...v, settings: { yellowMinutes: 60, redMinutes: 30, alertsEnabled: false } })
+  const { steps } = run([
+    { v: off(vitals([row("POWER", "critical", 10)])) },
+    { v: vitals([row("POWER", "critical", 10)]), paused: true },
+    { v: vitals([row("POWER", "critical", 10)]) },
+    { v: vitals([row("POWER", "critical", 10)]) },
+  ])
+  assert.deepEqual(steps[1].events, [], "on, but paused: quiet")
+  assert.deepEqual(steps[2].events.map((e) => [e.area, e.level]), [["POWER", "critical"]], "running: said now")
+  assert.deepEqual(steps[3].events, [], "once")
 })

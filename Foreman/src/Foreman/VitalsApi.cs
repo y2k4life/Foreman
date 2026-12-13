@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Foreman.Application.Domain.History;
 using Foreman.Application.Domain.Vitals;
@@ -37,6 +38,7 @@ internal sealed class VitalsApi
     private readonly Option<ProtosDb> _protos;
     private readonly Option<SettlementsManager> _settlements;
     private readonly Option<ICalendar> _calendar;
+    private readonly Func<VitalsSettings> _settings;
 
     // The game's history only changes when a month ends: kept for the month it was read in.
     private readonly object _lock = new object();
@@ -55,7 +57,8 @@ internal sealed class VitalsApi
         Option<IProductsManager> products,
         Option<ProtosDb> protos,
         Option<SettlementsManager> settlements,
-        Option<ICalendar> calendar)
+        Option<ICalendar> calendar,
+        Func<VitalsSettings> settings)
     {
         _entities = entities;
         _population = population;
@@ -68,13 +71,14 @@ internal sealed class VitalsApi
         _protos = protos;
         _settlements = settlements;
         _calendar = calendar;
+        _settings = settings;
     }
 
     [WebRoute("/api/v1/mod/foreman/vitals", WebRouteStage.Sim, "GET",
         "Foreman: death-spiral check. Fixed rows (power, maintenance, supplies, workers, food, health, unity, " +
         "housing, needs, waste), each with level critical / watch / ok from what is happening now and from when it runs " +
-        "out at its trend, in real minutes at the speed the game runs (watch under 60, critical under 30); a status, " +
-        "why and the run-out; a verdict; every food's demand against average production; health by cause and Unity by " +
+        "out at its trend, in real minutes at the speed the game runs (watch under 60, critical under 30 by default: " +
+        "the mod settings yellowMinutes and redMinutes, returned in settings); a status, why and the run-out; a verdict; every food's demand against average production; health by cause and Unity by " +
         "source.")]
     private WebRouteResponse Vitals(WebRouteRequest request)
     {
@@ -88,6 +92,7 @@ internal sealed class VitalsApi
         int chosen = _speed?.Chosen ?? 1;
         double? measured = _speed?.Measured;
         double speedUsed = measured ?? chosen;
+        VitalsSettings settings = _settings();
 
         var report = new VitalsReport(
             _entities,
@@ -101,13 +106,14 @@ internal sealed class VitalsApi
             _farms.Build(),
             HistoryOfMonth(),
             ProductMonthsOf,
-            speedUsed);
+            new RunOutClock(speedUsed, settings));
 
         VitalsResponse response = report.Build();
         response.Speed = chosen;
         response.MeasuredSpeed = measured;
         response.SpeedUsed = speedUsed;
         response.Paused = _speed?.Paused ?? false;
+        response.Settings = settings;
         return RouteJson.Response(response, timer);
     }
 

@@ -163,9 +163,12 @@ export function storageTotals(storages: StorageView[]): Map<string, StorageTotal
   return totals
 }
 
-/** Real minutes left (game months ÷ the speed): yellow under 60, red under 30, the same rule as the Vitals rows. */
-export const YELLOW_MINUTES = 60
-export const RED_MINUTES = 30
+/**
+ * Real minutes left (game months ÷ the speed): yellow under 60, red under 30 by default, the same rule as the Vitals
+ * rows. The save's own minutes (the mod settings) come with /vitals: `useRunOutMinutes`.
+ */
+export const DEFAULT_YELLOW_MINUTES = 60
+export const DEFAULT_RED_MINUTES = 30
 /** A run-out further away than this many real minutes (10 hours) holds: no countdown, as on Vitals. */
 export const HOLDS_MINUTES = 600
 

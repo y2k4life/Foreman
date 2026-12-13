@@ -22,7 +22,7 @@ const LABEL: Record<VitalsLevel, string> = { ok: "OK", watch: "watch", critical:
 const flag = (value: boolean) => z.boolean().default(value).catch(value)
 const count = (value: number, min: number, max: number) => z.number().min(min).max(max).default(value).catch(value)
 
-/** Delivery settings, per browser. Bad or missing fields fall back to their default one by one. */
+/** Delivery settings, made from the save's mod settings by `prefsOf` (mod-settings.ts). */
 export const alertPrefsSchema = z.object({
   /** Yellow: a quiet toast (the badge, tab title and favicon dot always show). */
   yellowToast: flag(false),
@@ -71,6 +71,8 @@ const alertMemorySchema = z.object({
   playSeconds: z.number(),
   lastPoll: z.number(),
   rows: z.record(z.string(), rowMemorySchema),
+  /** Alerts were off in the mod's settings (or turned on while quiet): the next read that may speak says every red row again. */
+  off: z.boolean().optional(),
 })
 
 /** Notices kept for the bell, newest first. */
@@ -93,7 +95,8 @@ export type AlertMemory = z.infer<typeof alertMemorySchema>
 /** One alert as the bell lists it: what popped up, when, and whether the bell was opened since. */
 export type AlertNotice = z.infer<typeof noticeSchema>
 
-export type AlertStore = { prefs: AlertPrefs; memory?: AlertMemory; notices: AlertNotice[] }
+/** What this browser keeps: the alert memory and the bell's list. The settings are the save's (mod settings). */
+export type AlertStore = { memory?: AlertMemory; notices: AlertNotice[] }
 
 /** What was stored, or the defaults when it is missing or not readable; a bad memory alone is dropped. */
 export function parseStore(raw: string | null): AlertStore {
@@ -105,13 +108,12 @@ export function parseStore(raw: string | null): AlertStore {
   }
 
   const record = typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {}
-  const prefs = alertPrefsSchema.safeParse(record.prefs ?? {})
   const memory = alertMemorySchema.safeParse(record.memory)
   const notices = Array.isArray(record.notices) ? record.notices.flatMap((n) => {
     const notice = noticeSchema.safeParse(n)
     return notice.success ? [notice.data] : []
   }) : []
-  return { prefs: prefs.success ? prefs.data : DEFAULT_PREFS, memory: memory.success ? memory.data : undefined, notices }
+  return { memory: memory.success ? memory.data : undefined, notices }
 }
 
 /** The events as unread notices in front of the old ones, at most MAX_NOTICES. */
@@ -205,25 +207,31 @@ function causedBySpeed(row: VitalsRow, memory: RowMemory, vitals: Vitals): boole
 /**
  * One read of /vitals against what this browser remembers of the game. `now` is Date.now() in milliseconds: play
  * time is the real time between reads while the game was not paused, so a background tab polled once a minute still
- * counts right.
+ * counts right. Alerts turned off in the mod's settings (`settings.alertsEnabled`, per save) make every row silent
+ * while the memory follows the rows; turning them on again says each row that is red at that moment once (a row
+ * that went bad and recovered while off says nothing).
  */
 export function stepAlerts(memory: AlertMemory | undefined, vitals: Vitals, info: GameInfo, prefs: AlertPrefs, now: number): AlertStep {
+  const off = vitals.settings?.alertsEnabled === false
   if (!memory || memory.gameId !== info.gameId) {
     const rows: Record<string, RowMemory> = {}
     const events: AlertEvent[] = []
     for (const row of vitals.rows) {
       rows[row.area] = memoryOf(row, vitals, 0)
-      if (row.level === "critical" && !prefs.muted.includes(row.area)) {
+      if (row.level === "critical" && !prefs.muted.includes(row.area) && !off) {
         events.push({ area: row.area, kind: "worse", level: row.level, loud: false, title: `${areaTitle(row.area)} is critical`, text: rowText(row) })
       }
     }
 
-    return { memory: { gameId: info.gameId, playSeconds: 0, lastPoll: now, rows }, events, baseline: true }
+    return { memory: { gameId: info.gameId, playSeconds: 0, lastPoll: now, rows, off }, events, baseline: true }
   }
 
   const gap = Math.min(Math.max(0, (now - memory.lastPoll) / 1000), MAX_POLL_GAP_SECONDS)
   const play = memory.playSeconds + (info.isPaused ? 0 : gap)
-  const quiet = info.isPaused && prefs.quietWhenPaused
+  const quiet = (info.isPaused && prefs.quietWhenPaused) || off
+  // Alerts turned on again while the game is paused (quiet): the red rows are still owed, said when it runs.
+  const backOn = memory.off === true && !quiet
+  const owed = off || (memory.off === true && quiet)
   const rows: Record<string, RowMemory> = { ...memory.rows }
   const events: AlertEvent[] = []
 
@@ -285,6 +293,16 @@ export function stepAlerts(memory: AlertMemory | undefined, vitals: Vitals, info
           }
         }
       }
+    } else if (backOn && row.level === "critical" && !silent) {
+      // Alerts just turned on again: a row still red is said once more, as if it turned red now.
+      next.betterSince = undefined
+      next.alertedAt = play
+      const loud = before.loudAt == null || play - before.loudAt >= prefs.repeatMinutes * 60
+      if (loud) {
+        next.loudAt = play
+      }
+
+      events.push({ area: row.area, kind: "worse", level: row.level, loud, title: `${areaTitle(row.area)} is ${LABEL[row.level]}`, text: rowText(row) })
     } else {
       next.betterSince = undefined
       // Back up to red before it counted as better (red, yellow, red): still a new red to show. The sound and the
@@ -304,7 +322,7 @@ export function stepAlerts(memory: AlertMemory | undefined, vitals: Vitals, info
     rows[row.area] = next
   }
 
-  return { memory: { ...memory, playSeconds: play, lastPoll: now, rows }, events, baseline: false }
+  return { memory: { ...memory, playSeconds: play, lastPoll: now, rows, off: owed }, events, baseline: false }
 }
 
 /** Silences a row for `minutes` of play. */
