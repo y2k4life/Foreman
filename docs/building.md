@@ -132,10 +132,11 @@ pull request into `develop`. Pull requests need the Dashboard, Advisor and Appli
 1. Set the same version in `Foreman/src/Foreman/manifest.json`, `Foreman/mcpb/manifest.json` and `<Version>` in
    `Foreman/src/Foreman.Advisor/Foreman.Advisor.csproj` (the release workflow stops if they differ). Versions are
    `0.9.x`; the game compares each part as a number, so 0.9.10 is newer than 0.9.9.
-2. In `CHANGELOG.md`, turn `[Unreleased]` into the version and date; the Mod Hub has its own changelog box: paste
-   the player-facing points there when you upload.
+2. In `CHANGELOG.md`, turn `[Unreleased]` into the version and date. That section becomes the release notes (the
+   release workflow stops if it is missing; `pwsh .github/scripts/changelog-section.ps1 <version>` shows them). The
+   Mod Hub has its own changelog box: paste the player-facing points there when you upload.
 3. Merge `develop` into `main` with a pull request. GitHub Actions builds the exe and the `.mcpb` and drafts the
-   release (a pre-release while 0.x).
+   release (a pre-release while 0.x): the files table, the version's changelog section, then the merged pull requests.
 4. Build the dashboard and the mod locally (above), test in game, and attach `artifacts/Foreman_<version>.zip` to the
    draft. CI cannot build the mod: the game's DLLs are not in the repository.
 5. Publish the draft, and upload the same zip to the Mod Hub.
