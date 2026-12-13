@@ -20,8 +20,10 @@ dashboard.
   until closed, a sound and a browser notification. Yellow (within 60) shows on the Vitals badge, the tab title and the
   tab icon, with an optional pop-up. Each row has one pop-up at a time: its newest alert replaces it, and back to normal
   closes the red. A level that only the game speed changed says so. The bell in the header lists the alerts; rows can
-  be muted or snoozed. Quiet while the game is paused; with several dashboard tabs open, one plays the sound. Sound
-  turns on with any click on the dashboard.
+  be muted or snoozed. Quiet while the game is paused; with several dashboard tabs open, one plays the sound. Alerts
+  keep coming while the dashboard tab is in the background behind the game. Sound turns on with any click on the
+  dashboard. `docs/dashboard.md` says how to let Windows show the notifications while a game is in front (Windows
+  holds them back by default).
 - Settings page: every alert setting in one form with one Save button, each explained, with a "How alerts work"
   summary: when a row turns yellow and red, alerts on or off, what a red row does (pop-up, sound, volume,
   notification), which other changes make a pop-up, how soon a row may alert again, and the muted rows. Alerts off
@@ -76,9 +78,6 @@ dashboard.
 
 - Vitals: food in the food markets was counted twice in each food's stock (the game already includes it in the stored
   total).
-- Vitals: a product never made (or never used) had no run-out: the game keeps no months for a statistic that was
-  always 0, which read as "too recent".
-- Vitals: before the first power plant, the power row turned red for "0 kW headroom".
 - Vitals: with no maintenance depot yet, the maintenance row said "EMPTY"; it now says "build a maintenance depot"
   (still critical).
 
