@@ -630,6 +630,7 @@ export type VitalsRunOutState =
   | "holds"
   | "now"
   | "estimate"
+  | "gap"
 
 /** When a row reaches its line at its trend: game months, and real minutes at the speed the game runs. */
 export type VitalsRunOut = {

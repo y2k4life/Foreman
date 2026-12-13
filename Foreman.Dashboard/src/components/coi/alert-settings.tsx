@@ -15,6 +15,7 @@ import { Separator } from "@/components/ui/separator"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { useAlertsState } from "@/hooks/use-alerts"
+import { useGameInfo } from "@/hooks/use-coi"
 import { alertPrefsSchema, areaTitle, DEFAULT_PREFS, type AlertPrefs } from "@/lib/coi/alerts"
 
 type PrefsInput = z.input<typeof alertPrefsSchema>
@@ -25,6 +26,7 @@ const MINUTE_CHOICES = [0, 1, 2, 5, 10, 15, 30] as const
 /** The Settings page: what alerts do (sound, notifications, toasts) and when they come. Saved in this browser. */
 export function AlertSettings() {
   const alerts = useAlertsState()
+  const { mock } = useGameInfo()
   const { prefs, setPrefs } = alerts
   const form = useForm<PrefsInput, unknown, AlertPrefs>({ resolver: zodResolver(alertPrefsSchema), values: prefs })
 
@@ -57,6 +59,11 @@ export function AlertSettings() {
               <Button size="sm" variant="outline" onClick={alerts.startOver}>
                 Start over
               </Button>
+              {mock && (
+                <Button size="sm" variant="outline" onClick={alerts.fillDemo}>
+                  Fill the bell (demo)
+                </Button>
+              )}
             </div>
             <p className="text-xs text-muted-foreground">
               Test plays the sound and sends a notification now. Start over forgets what was already alerted and empties the bell; the next check is the new starting point. No Windows notification? Check that Windows notifications are on for the browser and Focus (Do not disturb) is off.

@@ -57,7 +57,10 @@ front:
 - **Yellow**: the Vitals badge in the sidebar, the count in the tab title and a dot on the tab icon.
 - **The speed**: when changing the game speed alone moves a row (the same stock lasts fewer real minutes at 3x), the
   pop-up says so, without sound.
-- **Back to normal**: a quiet pop-up once a row has stayed better for 2 play minutes.
+- **Back to normal**: a quiet pop-up once a row has stayed better for 2 play minutes; it replaces the row's red one.
+
+Each row has one pop-up at a time: its newest alert replaces the one still open, so they do not pile up while you
+play.
 
 The bell in the header lists these alerts, newest first; its number is the ones you have not seen. Each Vitals row
 can be muted or snoozed for 10, 30 or 60 play minutes. Nothing alerts while the game is paused. On first opening, rows

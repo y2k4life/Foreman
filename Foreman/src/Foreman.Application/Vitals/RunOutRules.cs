@@ -150,15 +150,38 @@ public static class RunOutRules
     }
 
     /// <summary>
-    /// Food: the game's months of food (<see cref="Estimate"/>) count down only when food is eaten faster than it is
-    /// made (<paramref name="eaten"/> and <paramref name="made"/> a month, all foods); the game's figure assumes nothing
-    /// more is made. Made at least as fast as eaten: it holds.
+    /// Food: the game's months of food assume nothing more is made, so they count down only by what is eaten beyond
+    /// what is made (<paramref name="eaten"/> and <paramref name="made"/> a month, all foods): the stock, months × eaten,
+    /// over eaten − made. Nothing made: the game's months as they are (<see cref="Estimate"/>). Made at least as fast
+    /// as eaten: it holds.
     /// </summary>
     public static VitalsRunOut Food(string measure, double? gameMonths, double eaten, double made, double speed)
     {
-        if (made < eaten || gameMonths is null)
+        if (gameMonths is not double months)
         {
             return Estimate(measure, gameMonths, speed);
+        }
+
+        if (made < eaten)
+        {
+            if (made <= 0)
+            {
+                return Estimate(measure, months, speed);
+            }
+
+            var runOut = new VitalsRunOut
+            {
+                Measure = measure, Unit = "months", Now = months, Line = "empty", MaxLevel = VitalsLevel.Critical,
+                State = "gap", ChangePerMonth = Round(made - eaten),
+            };
+            Finish(runOut, months * eaten / (eaten - made), speed, isLevel: false);
+            if (runOut.State == "gap")
+            {
+                runOut.Text += $" ({Number(months)} game months stored, made {Number(made)} a game month on average, "
+                    + $"eaten {Number(eaten)})";
+            }
+
+            return runOut;
         }
 
         return new VitalsRunOut
@@ -283,6 +306,7 @@ public static class RunOutRules
             "average" => $", at the average since a change {runOut.ChangedMonthsAgo} game months ago",
             "shift" => $", if the jump {runOut.ChangedMonthsAgo} game months ago holds (made − used {Number(runOut.ChangePerMonth)} a game month)",
             "estimate" => ", the game's own estimate",
+            "gap" => $", eaten {Number(-runOut.ChangePerMonth)} a game month more than made",
             "now" => "",
             _ when isLevel => $", falling {Number(-runOut.ChangePerMonth)} {runOut.Unit} a game month",
             _ => $", made − used {Number(runOut.ChangePerMonth)} a game month"

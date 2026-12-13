@@ -120,6 +120,32 @@ export function addNotices(notices: AlertNotice[], events: AlertEvent[], now: nu
   return [...fresh.reverse(), ...notices].slice(0, MAX_NOTICES)
 }
 
+/**
+ * A full bell for the demo (COI_MOCK=1): MAX_NOTICES notices, newest first, three minutes apart, the first ten unread,
+ * every kind and level and some long texts, to see the list scroll and wrap.
+ */
+export function demoNotices(now: number): AlertNotice[] {
+  const areas = ["POWER", "MAINTENANCE", "SUPPLIES", "WORKERS", "FOOD", "HEALTH", "UNITY", "HOUSING", "NEEDS", "WASTE"]
+  const kinds: { kind: AlertNotice["kind"]; level: AlertNotice["level"] }[] = [
+    { kind: "worse", level: "critical" },
+    { kind: "worse", level: "watch" },
+    { kind: "speed", level: "watch" },
+    { kind: "recovered", level: "ok" },
+  ]
+  const texts = [
+    "runs out in ~24 min at 1x",
+    "Diesel 400, empty in ~41 min · Mechanical Parts 40, empty in ~13 min · Coal 4394, holds",
+    "at 3x this row runs out in ~18 min; at 1x it is ~54 min",
+    "",
+  ]
+  return Array.from({ length: MAX_NOTICES }, (_, i) => {
+    const area = areas[i % areas.length]
+    const { kind, level } = kinds[i % kinds.length]
+    const title = kind === "recovered" ? `${areaTitle(area)} back to normal` : `${areaTitle(area)} is ${level === "critical" ? "critical" : "watch"}`
+    return { id: `demo-${i}`, at: now - i * 3 * 60_000, area, kind, level, title, text: texts[i % texts.length], read: i >= 10 }
+  })
+}
+
 /** All notices read (the bell was opened). */
 export const readAll = (notices: AlertNotice[]): AlertNotice[] => notices.map((n) => (n.read ? n : { ...n, read: true }))
 

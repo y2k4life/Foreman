@@ -283,12 +283,52 @@ public sealed class RunOutRulesTests
     {
         // The user's foods: 69.3 eaten a month, 72.7 made on average; the game says 23 months of food.
         VitalsRunOut holds = RunOutRules.Food("food", 23, 69.25, 72.67, 1);
-        VitalsRunOut falls = RunOutRules.Food("food", 23, 69.25, 50, 1);
 
         Assert.Equal(VitalsLevel.Ok, holds.Level);
         Assert.Equal("holds", holds.State);
         Assert.Null(holds.RealMinutesLeft);
-        Assert.Equal(VitalsLevel.Critical, falls.Level);
-        Assert.Equal(23, falls.RealMinutesLeft!.Value, Tolerance);
+    }
+
+    [Fact]
+    public void FoodCountsDownOnlyTheGapBetweenEatenAndMade()
+    {
+        // 23 months at 69.25 eaten is 1592.75 stored; made 50, so it falls 19.25 a month: 82.74 months.
+        VitalsRunOut falls = RunOutRules.Food("food", 23, 69.25, 50, 1);
+
+        Assert.Equal("gap", falls.State);
+        Assert.Equal(23 * 69.25 / 19.25, falls.GameMonthsLeft!.Value, 0.01);
+        Assert.Equal(VitalsLevel.Ok, falls.Level);
+        Assert.Equal(-19.25, falls.ChangePerMonth, Tolerance);
+        Assert.Contains("eaten 19.25 a game month more than made", falls.Text);
+
+        // At 2x the same stock lasts half the real minutes: under 60 is watch.
+        Assert.Equal(VitalsLevel.Watch, RunOutRules.Food("food", 23, 69.25, 50, 2).Level);
+    }
+
+    [Fact]
+    public void FoodSlightlyShortIsHoursAwayNotMinutes()
+    {
+        // The false alarm: made 65 against 69.25 eaten took the game's 23 months as 23 minutes, critical.
+        VitalsRunOut runOut = RunOutRules.Food("food", 23, 69.25, 65, 1);
+
+        Assert.Equal(VitalsLevel.Ok, runOut.Level);
+        Assert.Equal("gap", runOut.State);
+        Assert.Equal(23 * 69.25 / 4.25, runOut.RealMinutesLeft!.Value, 0.01);
+        Assert.Contains("empty in ~6.2 h", runOut.Text);
+
+        // Closer still (made 68): past 10 hours it holds.
+        VitalsRunOut holds = RunOutRules.Food("food", 23, 69.25, 68, 1);
+        Assert.Equal("holds", holds.State);
+        Assert.Null(holds.RealMinutesLeft);
+    }
+
+    [Fact]
+    public void FoodWithNothingMadeIsTheGamesOwnMonths()
+    {
+        VitalsRunOut runOut = RunOutRules.Food("food", 23, 69.25, 0, 1);
+
+        Assert.Equal("estimate", runOut.State);
+        Assert.Equal(VitalsLevel.Critical, runOut.Level);
+        Assert.Equal(23, runOut.RealMinutesLeft!.Value, Tolerance);
     }
 }

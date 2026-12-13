@@ -77,14 +77,15 @@ const flow = (perMonth: number, month: number): Flow => {
 }
 
 /**
- * The demo walks 10 real seconds per step through a 2-minute cycle so every alert can be seen without the game:
- * maintenance ok -> watch -> critical -> ok for a minute, then the speed goes from 2x to 3x for 20 seconds and back
- * (a level changed by the speed): 120 game months is ok at 1.8x (67 min) and watch at 3x (40 min).
+ * The demo walks 6 real seconds per step through a 30-second cycle so every alert can be seen without the game
+ * (steps longer than the 5-second vitals poll, so none is missed): maintenance ok -> watch -> critical -> back up, then
+ * the speed goes from 2x to 3x for one step (a level changed by the speed): 120 game months is ok at 1.8x (67 min) and
+ * watch at 3x (40 min). The green "back to normal" needs the row better for the recover time in Settings: set it to 0.
  */
-const DEMO_STEP_MS = 10_000
-const DEMO_MAINTENANCE_MONTHS = [200, 80, 40, 200, 200, 200, 200, 200, 120, 120, 120, 120] as const
-/** Steps at 3x: in the middle of the 120-month steps, so going up and back down changes only the speed. */
-const DEMO_FAST_STEPS = [9, 10]
+const DEMO_STEP_MS = 6_000
+const DEMO_MAINTENANCE_MONTHS = [200, 80, 40, 120, 120] as const
+/** Step at 3x: after a 120-month step at 2x, so going up changes only the speed. */
+const DEMO_FAST_STEPS = [4]
 
 function demoStep(): number {
   return Math.floor(Date.now() / DEMO_STEP_MS) % DEMO_MAINTENANCE_MONTHS.length
@@ -874,7 +875,7 @@ function withRunOut(row: Omit<VitalsRow, "runOut">, runOut: VitalsRunOut): Vital
 
 /** /api/v1/mod/foreman/vitals: oil backed up by full diesel storage (supplies watch), tofu short (food watch), a cold going round. */
 function vitals(): Vitals {
-  // Chosen 2x, the game manages 1.8x (3x for 20 seconds of the demo cycle).
+  // Chosen 2x, the game manages 1.8x (3x for 6 seconds of the demo cycle).
   const speed = demoSpeed().measured
   const maintenanceMonths = DEMO_MAINTENANCE_MONTHS[demoStep()]
   const runOut = (
@@ -938,7 +939,7 @@ function vitals(): Vitals {
       { area: "SUPPLIES", level: "watch", levelNow: "watch", status: "14 products that power, vehicles, maintenance and farms run on", why: "Diesel (vehicles): stored 3400, last year 28 made / 37.33 used per month, holds; Ammonia (fertilizer): stored 676, last year 4 made / 7.33 used per month, ~203 months left; Light oil (boilers): stored 0, last year 23.33 made / 25.5 used per month, EMPTY and made slower than used; power is still met, other boilers make up for it", runOut: runOut("Ammonia stock", "units", 676, -3.33, 203, "trend", "Ammonia stock: not heading for empty in the next ~2 h (203 game months at 1.8x)", "watch") },
       { area: "WORKERS", level: "watch", levelNow: "ok", status: "1112 of 1112 assigned, 113 free", why: "enough spare for new buildings", runOut: runOut("spare workers", "people", 113, -2, 56.5, "trend", "spare workers: at 0 spare in ~31 min (56.5 game months at 1.8x), falling 2 people a game month") },
       { area: "FOOD", level: "critical", levelNow: "watch", status: "16 months of food; 3 of 3 health food groups on sale (Carbs, Protein, Vitamins)", why: "Tofu made 6.67/month on average, eaten 7.56/month: 10 stored lasts ~11 months (the only Protein food that is made: -4% health on the days it is out)", runOut: runOut("food", "months", 16, 0, 16, "estimate", "food: empty in ~9 min (16 game months at 1.8x), the game's own estimate") },
-      { area: "HEALTH", level: "watch", levelNow: "watch", status: "19.24% last month; losses: Water pollution -5.83%, Air pollution -3.76%, Vehicles pollution -0.78%; DISEASE Cold, 8 months left", why: "above 0%: the population grows and health adds Unity", runOut: runOut("health", "%", 19.24, 0.4, null, "holds", "health: not heading for 0% at this rate") },
+      { area: "HEALTH", level: "watch", levelNow: "watch", status: "19.24% last month; pollution costs 10.37% (water 5.83, air 3.76, vehicles 0.78); DISEASE Cold, 8 months left", why: "above 0%, so people keep moving in and health adds Unity", runOut: runOut("health", "%", 19.24, 0.4, null, "holds", "health: not heading for 0% at this rate") },
       { area: "UNITY", level: "ok", levelNow: "ok", status: "128 of 128, +0 last month", why: "at the cap: 5.19/month of income is lost; spend it (edicts, boosts) or raise the cap" },
       { area: "HOUSING", level: "watch", levelNow: "ok", status: "1260 people, housing 1260, 0 free", why: "full: the population cannot grow until you add housing", runOut: runOut("free housing", "people", 0, 0, 0, "now", "free housing: at 0 free now (no more than watch for this one)", "watch") },
       { area: "NEEDS", level: "ok", levelNow: "ok", status: "Electricity 100%, Water 100%", why: "all met last month" },

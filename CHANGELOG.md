@@ -10,8 +10,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Dashboard alerts: when a Vitals row gets worse, red gives a pop-up that stays, a sound and a browser notification;
-  yellow shows on the Vitals badge, the tab title and the tab icon. A speed change that alone moves a row says so.
+- Dashboard alerts: when a Vitals row gets worse, red gives a pop-up that stays, a sound
+  and a browser notification; every pop-up has a close button, and each row has one pop-up at a time (its newest alert
+  replaces it, back to normal closes the red); yellow shows on the Vitals badge, the tab title and the tab icon. A speed change that alone moves a row says so.
   The bell in the header lists the alerts; rows can be muted or snoozed; a new Settings page turns sound and
   notifications on and sets what alerts and when. Quiet while the game is paused; only one open tab plays the sound.
 
@@ -29,8 +30,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Vitals: the power row is red only while power is short now (the last 2 game seconds), then yellow "short N s ago" for the rest of the minute; it was red for a whole minute after any dip. The power route has `lastShortSecondsAgo`.
 - Vitals: a jump for the worse in made − used (maintenance, supplies) counts at once only when the stock fell too; a
   refill that used a lot for a month or two while the stock held no longer gives a short countdown.
-- Vitals: food counts down from the game's months of food only while food is eaten faster than it is made; made at
-  least as fast as eaten, the row holds (the game's figure assumes nothing more is made).
+- Vitals: food counts down only by what is eaten beyond what is made: the stock over eaten − made, not the game's
+  months of food, which assume nothing more is made (made 65 against 69 eaten with 23 months stored is about 6 hours
+  at 1x, not 23 minutes). Made at least as fast as eaten, the row holds; nothing made, the game's months as they are.
+- Vitals: the health row sums the pollution: "17.44% last month; pollution costs 14.54% (water 8.14, air 4.2, vehicles
+  2.2)".
+- Vitals: in the supplies row, what is only made into another fertilizer is judged by that fertilizer. While Fertilizer
+  I holds, organic fertilizer, compost and ammonia still show their stock and run-out ("made into Fertilizer I, which
+  holds") but no longer turn the row yellow or red, nor alert: the stock between two machines swings in batches, and the
+  chemical plant falls back on its other recipe. When Fertilizer I itself runs out, its inputs count again.
 - Vitals: the supplies row is short: each product with its stock and when it runs out, the soonest first ("Mechanical Parts 40, empty in ~13 min · Diesel 400, holds").
 - Dashboard: the Vitals rows show the run-out line in its colour; the Food page's "lasts" times are real minutes.
 - Foreman Advisor: the VITALS table shows each row's run-out.

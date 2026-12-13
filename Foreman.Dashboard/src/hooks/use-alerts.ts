@@ -5,6 +5,7 @@ import * as React from "react"
 import { useGameInfo, useVitals } from "@/hooks/use-coi"
 import {
   addNotices,
+  demoNotices,
   DEFAULT_PREFS,
   levelCounts,
   parseStore,
@@ -36,6 +37,8 @@ export type AlertsState = {
   unread: number
   markAllRead: () => void
   clearNotices: () => void
+  /** Demo only (COI_MOCK=1): fills the bell with MAX_NOTICES notices, to see the list scroll. */
+  fillDemo: () => void
   /** Forgets the rows and the list: the next answer is a new baseline. Keeps the settings. */
   startOver: () => void
   /** The red alert now: sound and a notification, whatever the settings. */
@@ -239,6 +242,7 @@ export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) 
 
   const markAllRead = React.useCallback(() => update((s) => (s.notices.some((n) => !n.read) ? { ...s, notices: readAll(s.notices) } : s)), [update])
   const clearNotices = React.useCallback(() => update((s) => ({ ...s, notices: [] })), [update])
+  const fillDemo = React.useCallback(() => update((s) => ({ ...s, notices: demoNotices(Date.now()) })), [update])
   const startOver = React.useCallback(() => update((s) => ({ prefs: s.prefs, notices: [] })), [update])
 
   const setPrefs = React.useCallback((prefs: AlertPrefs) => update((s) => ({ ...s, prefs })), [update])
@@ -295,6 +299,7 @@ export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) 
     unread: store.notices.filter((n) => !n.read).length,
     markAllRead,
     clearNotices,
+    fillDemo,
     startOver,
     test,
     snooze,
