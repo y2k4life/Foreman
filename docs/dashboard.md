@@ -26,8 +26,9 @@ up again when it is back.
   Flares, smoke stacks and waste dumps wait for input by design, so they are never "starved".
 - **Storages**: full at 95%, low under 15%.
 - **Running out**: a product is short only when it falls both last month and over the year. Short in just one of the
-  two is uneven (ship loads, harvests and mining come in batches), and a shortfall the stock covers for 10 hours or
-  more is a slow drift, not a countdown. When a product's storage is full while its makers wait, the problem is
+  two is uneven (ship loads, harvests and mining come in batches), and a shortfall the stock covers for 10 real hours or
+  more is a slow drift, not a countdown. The countdown is in real minutes at the speed the game really runs, as on
+  Vitals: yellow under 60, red under 30. When a product's storage is full while its makers wait, the problem is
   delivery (move it), not too few machines.
 
 ## The pages
@@ -41,10 +42,48 @@ up, and full or empty storages, with the history of the main numbers.
 
 ![Vitals history](images/vitals-history.png)
 
-The ten numbers that start a death spiral, each **Critical**, **Watch** or **OK** by fixed thresholds, so the verdict
-doesn't change between two looks: power, maintenance, supplies (what power, vehicles and maintenance run on), workers,
-food, health, Unity, housing, needs and waste. Below them: each food eaten against what is made, health by cause, Unity
+The ten numbers that start a death spiral: power, maintenance, supplies (what power, vehicles and maintenance run on),
+workers, food, health, Unity, housing, needs and waste. Each is **Critical**, **Watch** or **OK** from what is happening
+now and from when it runs out at its trend: a coloured line under the row says "runs out in ~35 min", in real minutes
+at the speed the game really runs. Watch under 60 minutes, Critical under 30 (the save's settings, see Alerts), so
+Critical still leaves time to fix it. Below them: each food eaten against what is made, health by cause, Unity
 by source, and charts going back to the start of the save, to see whether something is getting worse and since when.
+
+### Alerts
+
+When a Vitals row gets worse while the dashboard is open in your browser, you hear about it, even with the game in
+front:
+
+- **Red**: a pop-up that stays until you close it, two short tones and a browser notification. The same row sounds
+  again at most every 5 play minutes.
+- **Yellow**: the Vitals badge in the sidebar, the count in the tab title and a dot on the tab icon.
+- **The speed**: when changing the game speed alone moves a row (the same stock lasts fewer real minutes at 3x), the
+  pop-up says so, without sound.
+- **Back to normal**: a quiet pop-up once a row has stayed better for 2 play minutes; it replaces the row's red one.
+
+Each row has one pop-up at a time: its newest alert replaces the one still open, so they do not pile up while you
+play.
+
+The bell in the header lists these alerts, newest first; its number is the ones you have not seen. Each Vitals row
+can be muted or snoozed for 10, 30 or 60 play minutes. Nothing alerts while the game is paused. On first opening, rows
+that are already red show without sound: only changes after that alert.
+
+Browsers play sound only after one click on the page each time it loads (any click on the dashboard does it), and
+show notifications after one allow: **Settings → This browser → Turn on sound and notifications**, then **Test**.
+With several dashboard tabs open, one of them plays the sound; all show the same pop-ups. The alert list (the bell)
+is kept in your browser.
+
+Every alert setting is kept in the save, in Foreman's mod settings, and explained on the **Settings** page: when a row
+turns yellow (60 real minutes by default) and red (30), whether alerts come at all, what a red row does (pop-up,
+sound, volume, notification), which other changes make a pop-up, how often a row may alert again, and the muted
+rows. Change them there at any time and press **Save**: the same in every browser and for the Foreman Advisor. A new
+game starts from the defaults; the game's own **Mods** window shows them when a new game starts. With alerts off, no
+browser gives pop-ups, sound or notifications for that save; the Vitals rows still turn yellow and red.
+
+Windows turns on Do not disturb by itself while you play a game or use an app full screen: the notification then goes
+quietly to the notification centre instead of popping up (the sound still plays). To see it over the game, open
+Windows **Settings → System → Notifications → Turn on do not disturb automatically** and untick **When playing a
+game** and **When using an app in full-screen mode**.
 
 ### Map
 
@@ -75,8 +114,10 @@ group by its number of running machines.
 
 ![Products](images/products.png)
 
-Every product: stock, made, used and net, and how long the stock lasts when it falls. The countdown follows the trend
-of the last minutes when there is one, so a dip that is already recovering doesn't raise an alarm.
+Every product: stock, made, used and net, and how long the stock lasts when it falls, in real minutes at the speed the
+game really runs (hover for the game months). The countdown follows the trend of the last game months when there is
+one, so a dip that is already recovering doesn't raise an alarm. A product's chart shows the next 6 months dotted, if
+its trend keeps going; so does the Food page's stock chart, and the History charts on Vitals and the Overview.
 
 ### Power
 

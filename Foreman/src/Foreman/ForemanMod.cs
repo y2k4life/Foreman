@@ -24,7 +24,8 @@ namespace Foreman;
 /// with the labs (<see cref="ResearchApi"/>), the terrain with sea depth and ore by map cell (<see cref="TerrainApi"/>), and the
 /// death-spiral check built from those (<see cref="VitalsApi"/>), and the game data itself: products, buildings, recipes
 /// and research, with what is unlocked and the multipliers in effect (<see cref="RecipesApi"/>), and those death-spiral
-/// numbers over time from the game's own statistics (<see cref="HistoryApi"/>), and the dashboard itself at /foreman
+/// numbers over time from the game's own statistics (<see cref="HistoryApi"/>), Foreman's own settings
+/// (<see cref="SettingsApi"/>), and the dashboard itself at /foreman
 /// (<see cref="DashboardApi"/>). Start the web
 /// server in game with the console command <c>web_api_start</c>. Nothing is changed in the game.
 /// </summary>
@@ -66,9 +67,17 @@ public sealed class ForemanMod : DataOnlyMod, IMod
             var farms = new FarmsApi(entities);
             var population = new PopulationApi(settlements, resolver.TryResolve<WorkersManager>(), resolver.TryResolve<PopsHealthManager>());
             PowerApi power = CreatePowerApi(resolver, entities);
-            // The vitals route reads the same objects as the population, power, maintenance, Unity and farms routes.
-            var vitals = new VitalsApi(entities, population, power, economy, farms,
-                resolver.TryResolve<Mafi.Core.Products.IProductsManager>(), resolver.TryResolve<Mafi.Core.Prototypes.ProtosDb>(), settlements);
+            var calendar = resolver.TryResolve<ICalendar>();
+            var history = new HistoryApi(calendar, resolver.TryResolve<ElectricityManager>(),
+                resolver.TryResolve<MaintenanceManager>(), resolver.TryResolve<UpointsManager>(), resolver.TryResolve<PopsHealthManager>(),
+                settlements, resolver.TryResolve<WorkersManager>());
+            // Foreman's own settings (config.json, saved in each save): the vitals minutes and alerts on or off.
+            var settingsApi = new SettingsApi(JsonConfig);
+            // The vitals route reads the same objects as the population, power, maintenance, Unity, farms and history
+            // routes, and the game's real speed for the run-out in real minutes.
+            var vitals = new VitalsApi(entities, population, power, economy, farms, history, CreateSpeedSampler(resolver),
+                resolver.TryResolve<Mafi.Core.Products.IProductsManager>(), resolver.TryResolve<Mafi.Core.Prototypes.ProtosDb>(), settlements,
+                calendar, settingsApi.ReadVitals);
             int routes = server.ScanObjectForRoutes(new LiveApi(entities))
                 + server.ScanObjectForRoutes(new NetworkApi(entities))
                 + server.ScanObjectForRoutes(new ShipsApi(entities, resolver.TryResolve<WorldMapManager>()))
@@ -83,11 +92,10 @@ public sealed class ForemanMod : DataOnlyMod, IMod
                 + server.ScanObjectForRoutes(new ResearchApi(entities, resolver.TryResolve<Mafi.Core.Research.ResearchManager>()))
                 + server.ScanObjectForRoutes(new TerrainApi(entities, resolver.TryResolve<Mafi.Core.Terrain.TerrainManager>()))
                 + server.ScanObjectForRoutes(vitals)
+                + server.ScanObjectForRoutes(settingsApi)
                 + server.ScanObjectForRoutes(new RecipesApi(resolver.TryResolve<Mafi.Core.Prototypes.ProtosDb>(),
                     resolver.TryResolve<Mafi.Core.PropertiesDb.IPropertiesDb>()))
-                + server.ScanObjectForRoutes(new HistoryApi(resolver.TryResolve<ICalendar>(), resolver.TryResolve<ElectricityManager>(),
-                    resolver.TryResolve<MaintenanceManager>(), resolver.TryResolve<UpointsManager>(), resolver.TryResolve<PopsHealthManager>(),
-                    settlements, resolver.TryResolve<WorkersManager>()));
+                + server.ScanObjectForRoutes(history);
             Log.Info($"Foreman: registered {routes} web API routes; start the server with the console command web_api_start");
 
             RegisterDashboard(server);
@@ -135,7 +143,23 @@ public sealed class ForemanMod : DataOnlyMod, IMod
         return new PowerApi(entities, electricity, shafts, sampler);
     }
 
-    /// <summary>No saved config to migrate.</summary>
+    /// <summary>The real game speed for the vitals run-out; null without the sim loop (the chosen speed 1x is used).</summary>
+    private static SpeedSampler CreateSpeedSampler(DependencyResolver resolver)
+    {
+        var simLoop = resolver.TryResolve<ISimLoopEvents>();
+        if (!simLoop.HasValue)
+        {
+            Log.Warning("Foreman: sim loop not available, the vitals run-out counts at 1x");
+            return null;
+        }
+
+        return new SpeedSampler(simLoop.Value);
+    }
+
+    /// <summary>
+    /// Nothing to migrate: the settings (config.json) came in 0.9.3 with their names unchanged since. The game gives
+    /// new settings their defaults and drops removed ones itself.
+    /// </summary>
     public override void MigrateJsonConfig(VersionSlim savedVersion, Dict<string, object> savedValues)
     {
     }

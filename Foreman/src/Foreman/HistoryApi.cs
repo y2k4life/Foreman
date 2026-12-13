@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Foreman.Application.Domain.History;
 using Foreman.Application.Http;
+using Foreman.Application.Trends;
 using Mafi;
 using Mafi.Collections;
 using Mafi.Collections.ImmutableCollections;
@@ -52,12 +53,13 @@ internal sealed class HistoryApi
         "and capacity; maintenance produced, used, stock and capacity per tier; Unity generated and spent; health " +
         "generated and lost; population, housing, workers needed, born and lost; and how well each need was met (%). " +
         "'range' = days (up to 120), months (default, up to 120) or years (up to 100); 'count' limits the values per " +
-        "series. Each series is oldest first and ends with the last full period.")]
+        "series. Each series is oldest first and ends with the last full period. 'forecast' = N (months and years, up to 24) " +
+        "adds each series' next N periods if its trend keeps going (fitted on up to 24 periods).")]
     private WebRouteResponse History(WebRouteRequest request)
     {
         RouteTimer timer = RouteTimer.Start();
 
-        if (!request.TryCheckParameters(ImmutableArray.Create("range", "count"), out WebRouteResponse error))
+        if (!request.TryCheckParameters(ImmutableArray.Create("range", "count", "forecast"), out WebRouteResponse error))
         {
             return error;
         }
@@ -76,11 +78,21 @@ internal sealed class HistoryApi
         }
 
         int count = request.TryGetQuery("count", out string c) && int.TryParse(c, out int n) ? Math.Max(1, Math.Min(max, n)) : max;
-        return RouteJson.Response(Build(range, count), timer);
+        int forecast = range != "days" && request.TryGetQuery("forecast", out string f) && int.TryParse(f, out int periods)
+            ? Math.Max(0, Math.Min(Forecast.MaxPeriods, periods))
+            : 0;
+        return RouteJson.Response(Build(range, count, forecast), timer);
     }
 
-    internal HistoryResponse Build(string range, int count)
+    internal HistoryResponse Build(string range, int count, int forecast = 0)
     {
+        // A forecast is fitted on up to 24 periods, however few the chart shows.
+        int shown = count;
+        if (forecast > 0)
+        {
+            count = Math.Max(count, Math.Min(Forecast.MaxPeriods, range == "years" ? MaxYears : MaxMonths));
+        }
+
         var response = new HistoryResponse { Range = range };
         if (_calendar.HasValue)
         {
@@ -139,6 +151,19 @@ internal sealed class HistoryApi
             reader.Add("people", "", "workersNeeded", "Workers needed", "people", _workers.Value.TotalWorkersNeededStats, v => v);
         }
 
+        if (forecast > 0)
+        {
+            foreach (HistorySeries series in response.Series)
+            {
+                IReadOnlyList<double> next = Forecast.Of(series.Values, forecast);
+                series.Forecast = next.Count > 0 ? next.Select(Round).ToList() : null;
+                if (series.Values.Count > shown)
+                {
+                    series.Values = series.Values.GetRange(series.Values.Count - shown, shown);
+                }
+            }
+        }
+
         return response;
     }
 
@@ -191,6 +216,10 @@ internal sealed class HistoryApi
     }
 
     private static double Round(double v) => Math.Round(v, 1);
+
+    /// <summary>The last <paramref name="count"/> full months of one of the game's series, oldest first.</summary>
+    internal static List<double> LastMonths<T>(ItemStats<T> stats, int count, Func<T, double> value) =>
+        new SeriesReader("months", count, new List<HistorySeries>()).Read(stats, value);
 
     /// <summary>Reads the game's series for one range, oldest first, and adds them to the answer.</summary>
     private sealed class SeriesReader

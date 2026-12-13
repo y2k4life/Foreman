@@ -16,7 +16,9 @@ your browser, next to the game, and, if you use an AI assistant, lets you ask ab
 ## What it tells you
 
 - **Is my base healthy?** Ten vital signs (power, maintenance, supplies, workers, food, health, Unity, housing,
-  needs, waste), each OK, watch or critical.
+  needs, waste), each OK, watch or critical, with when it runs out in real minutes at the speed you play.
+- **Will I see trouble coming?** A pop-up, a sound and a Windows notification when a vital sign turns red, while you play in
+  full screen. You choose when (30 real minutes left by default) and how, on the dashboard's Settings page.
 - **What runs out next?** A countdown for every product that is shrinking.
 - **Which machines are wasting time?** Starved, backed up or unable to work, worst first.
 - **Is it getting worse?** History back to the start of the save: power, maintenance, Unity, workers.
@@ -120,8 +122,10 @@ claude mcp add --scope user --transport http foreman http://localhost:3074/mcp
 
 ## Safe to use
 
-- **Read-only.** Foreman changes nothing in your game. Add it to or remove it from any save.
-- **Stays on your computer.** The mod only adds read-only pages to the game's own web server, which accepts
+- **Read-only, except its own settings.** Foreman changes nothing in your factory. The only thing it writes is its
+  own settings (when a Vitals row turns yellow or red, and how alerts reach you), which the game keeps in the save. Add it to
+  or remove it from any save.
+- **Stays on your computer.** The mod only adds pages to the game's own web server (read-only, except its settings), which accepts
   connections from this computer only. Foreman opens no internet connections. The advisor talks only to the game
   and to the AI app that started it; what your AI app does with the answers is up to that app.
 - **Light.** The pages are plain files served on the game's network thread, and the numbers are read between

@@ -1,0 +1,145 @@
+{
+ "note": "Foreman's settings for this save (the mod's config.json, saved with the save). The game's Mods window sets them when a game starts or Foreman is added to a save; after that, POST this route (the dashboard's Settings page does).",
+ "settings": [
+  {
+   "name": "alertsEnabled",
+   "kind": "bool",
+   "description": "Alerts on or off for this save. Off: no pop-ups, sounds or notifications at all; the Vitals rows still turn yellow and red, so you can look when you want.",
+   "boolValue": true,
+   "boolDefault": true,
+   "changed": false
+  },
+  {
+   "name": "gameAlertSound",
+   "kind": "bool",
+   "description": "Also play the tones on the game's own critical notifications (the ones in the game's notification list), so you hear them while in another window.",
+   "boolValue": false,
+   "boolDefault": false,
+   "changed": false
+  },
+  {
+   "name": "mutedRows",
+   "kind": "string",
+   "description": "Rows that never alert, separated by commas (for example FOOD,WASTE). Mute a row with its alert controls on the Vitals page, unmute it there or on the dashboard's Settings page; a muted row still shows its color.",
+   "textValue": "WASTE",
+   "textDefault": "",
+   "changed": true
+  },
+  {
+   "name": "quietWhenPaused",
+   "kind": "bool",
+   "description": "No pop-ups or sounds while the game is paused. Foreman still follows the rows, so nothing piles up when you unpause.",
+   "boolValue": true,
+   "boolDefault": true,
+   "changed": false
+  },
+  {
+   "name": "recoverMinutes",
+   "kind": "integer",
+   "description": "A row counts as back to normal only after it stayed better for this many play minutes, so a row on the edge does not flicker between alert and normal. 0: at once.",
+   "numberValue": 2,
+   "numberDefault": 2,
+   "min": 0,
+   "max": 30,
+   "changed": false
+  },
+  {
+   "name": "recoveredPopup",
+   "kind": "bool",
+   "description": "A short pop-up when a yellow or red row is back to normal, after it stayed better for the 'back to normal after' minutes.",
+   "boolValue": true,
+   "boolDefault": true,
+   "changed": false
+  },
+  {
+   "name": "redMinutes",
+   "kind": "integer",
+   "description": "A Vitals row turns red when it would run out within this many real minutes, or is failing now. Red is the loud alert: pop-up, sound and notification. Keep it below the yellow minutes. Raise it for earlier red alerts, lower it for fewer.",
+   "numberValue": 45,
+   "numberDefault": 30,
+   "min": 1,
+   "max": 600,
+   "changed": true
+  },
+  {
+   "name": "redNotification",
+   "kind": "bool",
+   "description": "Red: a Windows notification from the browser, seen even when the game is in front. The browser asks once to allow it.",
+   "boolValue": true,
+   "boolDefault": true,
+   "changed": false
+  },
+  {
+   "name": "redPopup",
+   "kind": "bool",
+   "description": "Red: a pop-up in the dashboard's lower right that stays until you close it, with what is running out and when.",
+   "boolValue": true,
+   "boolDefault": true,
+   "changed": false
+  },
+  {
+   "name": "redSound",
+   "kind": "bool",
+   "description": "Red: two short tones. The browser plays sound only after one click on the dashboard each time it loads.",
+   "boolValue": true,
+   "boolDefault": true,
+   "changed": false
+  },
+  {
+   "name": "repeatMinutes",
+   "kind": "integer",
+   "description": "After an alert, the same row stays quiet for this many play minutes (time with the game running, not paused), even if it goes up and down. Raise it for less noise.",
+   "numberValue": 5,
+   "numberDefault": 5,
+   "min": 1,
+   "max": 60,
+   "changed": false
+  },
+  {
+   "name": "speedPopup",
+   "kind": "bool",
+   "description": "A short pop-up when a row changes level only because you changed the game speed (at 3x a stock runs out three times sooner in real minutes). Never a sound.",
+   "boolValue": true,
+   "boolDefault": true,
+   "changed": false
+  },
+  {
+   "name": "volumePercent",
+   "kind": "integer",
+   "description": "Loudness of the alert tones, 0 to 100 percent of the browser's volume.",
+   "numberValue": 60,
+   "numberDefault": 60,
+   "min": 0,
+   "max": 100,
+   "changed": false
+  },
+  {
+   "name": "yellowMinutes",
+   "kind": "integer",
+   "description": "A Vitals row (power, food, maintenance...) turns yellow when, at its trend and the speed the game runs, it would run out within this many real minutes. Yellow is a heads-up: the dashboard shows it, no sound. Raise it to see trouble coming earlier.",
+   "numberValue": 60,
+   "numberDefault": 60,
+   "min": 5,
+   "max": 600,
+   "changed": false
+  },
+  {
+   "name": "yellowPopup",
+   "kind": "bool",
+   "description": "Yellow: a short pop-up that closes by itself. Off by default: yellow rows show on the Vitals page and the bell without one.",
+   "boolValue": false,
+   "boolDefault": false,
+   "changed": false
+  },
+  {
+   "name": "zScale",
+   "kind": "number",
+   "description": "A decimal setting, to cover the number kind.",
+   "numberValue": 1.5,
+   "numberDefault": 1,
+   "min": 0.1,
+   "max": 10,
+   "changed": true
+  }
+ ]
+}

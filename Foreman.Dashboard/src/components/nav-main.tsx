@@ -12,8 +12,18 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 import type { NavItem } from "@/lib/nav"
+import { cn } from "@/lib/utils"
 
-export function NavMain({ items, counts }: { items: NavItem[]; counts?: Partial<Record<string, number>> }) {
+export function NavMain({
+  items,
+  counts,
+  tones,
+}: {
+  items: NavItem[]
+  counts?: Partial<Record<string, number>>
+  /** A badge in the critical color (it always shows a count, so the color is never alone). */
+  tones?: Partial<Record<string, "critical">>
+}) {
   const pathname = usePathname()
   return (
     <SidebarGroup>
@@ -27,7 +37,11 @@ export function NavMain({ items, counts }: { items: NavItem[]; counts?: Partial<
                   <span>{item.title}</span>
                 </Link>
               </SidebarMenuButton>
-              {!!counts?.[item.url] && <SidebarMenuBadge className="tabular-nums">{counts[item.url]}</SidebarMenuBadge>}
+              {!!counts?.[item.url] && (
+                <SidebarMenuBadge className={cn("tabular-nums", tones?.[item.url] === "critical" && "bg-status-critical text-white")}>
+                  {counts[item.url]}
+                </SidebarMenuBadge>
+              )}
             </SidebarMenuItem>
           ))}
         </SidebarMenu>

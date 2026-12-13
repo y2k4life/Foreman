@@ -27,7 +27,11 @@ public sealed class FoodBalance
 
     public bool OnSale { get; set; }
 
-    public double? MinutesLeft { get; set; }
+    /// <summary>Game months the stock lasts while eaten faster than made on average; null when it keeps up.</summary>
+    public double? MonthsLeft { get; set; }
+
+    /// <summary><see cref="MonthsLeft"/> in real minutes at the speed the game runs.</summary>
+    public double? RealMinutesLeft { get; set; }
 
     public string Verdict { get; set; } = "";
 }

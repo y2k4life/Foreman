@@ -5,6 +5,8 @@ using Foreman.Advisor.Extensions;
 using Foreman.Application.Domain;
 using Foreman.Application.Domain.Buildings;
 using Foreman.Application.Domain.Network;
+using Foreman.Application.Trends;
+using Foreman.Application.Vitals;
 using static Foreman.Advisor.Planner;
 
 namespace Foreman.Advisor;
@@ -126,6 +128,13 @@ internal sealed class BaseCheck
     /// </summary>
     public ProductHistoryResponse? History { get; set; }
 
+    /// <summary>The speed the game runs at (from the vitals route), for real minutes; 1 without it.</summary>
+    public double Speed { get; set; } = 1;
+
+    /// <summary>Game months as "~N game months (~M real min at Sx)", the way the vitals rows give time.</summary>
+    private string Left(double gameMonths) =>
+        $"~{Fmt(gameMonths)} game months ({RunOutRules.FormatMinutes(RunOutClock.At(Speed).RealMinutes(gameMonths))} at {RunOutRules.FormatSpeed(Speed)})";
+
     /// <summary>Uneven products whose stock falls in a steady line: listed as running out, not as uneven.</summary>
     private readonly HashSet<string> _promoted = [];
 
@@ -135,7 +144,7 @@ internal sealed class BaseCheck
     {
         if (!_trends.TryGetValue(id, out Trend? t))
         {
-            _trends[id] = t = Trend.OfProduct(History, id);
+            _trends[id] = t = History?.TrendOf(id);
         }
 
         return t;
@@ -148,7 +157,7 @@ internal sealed class BaseCheck
     private double? TrendMinutes(string id, double stored)
     {
         Trend? t = TrendOf(id);
-        var both = new[] { t?.MinutesToEmpty(stored), t?.WarningMinutesToEmpty(stored) }.OfType<double>().ToList();
+        var both = new[] { t?.MonthsToEmpty(stored), t?.WarningMonthsToEmpty(stored) }.OfType<double>().ToList();
         return both.Count > 0 ? both.Min() : null;
     }
 
@@ -283,8 +292,8 @@ internal sealed class BaseCheck
         {
             string left = b.Stored <= 0 ? "EMPTY now"
                 : b.Imported ? "arrives by cargo ship in loads: run check_imports for the delivery cycle"
-                : MinutesLeft(id, b).fromTrend ? $"~{Fmt(minutes)} min left at the trend (see the trend line)"
-                : $"~{Fmt(minutes)} min left at the {_yearLabel} rate";
+                : MinutesLeft(id, b).fromTrend ? $"{Left(minutes)} left at the trend (see the trend line)"
+                : $"{Left(minutes)} left at the {_yearLabel} rate";
             sb.AppendLine($"  {_data.ProductName(id)}: {_yearLabel} made {Fmt(b.YearMade)}, used {Fmt(b.YearUsed)} -> {Fmt(b.YearNet)}/min "
                 + $"(last month {Fmt(b.Net)}/min); stored {Fmt(b.Stored)}, {left}");
             if (_promoted.Contains(id))
@@ -328,7 +337,7 @@ internal sealed class BaseCheck
                 + $"they make is not taken from storage, still keeps up, or its stock lasts {Fmt(DriftMinutes / 60)}+ hours):");
             foreach (var (id, b, minutes, note) in buffered)
             {
-                sb.AppendLine($"  {_data.ProductName(id)}: {_yearLabel} {Fmt(b.YearNet)}/min, stored {Fmt(b.Stored)} (~{Fmt(minutes)} min). "
+                sb.AppendLine($"  {_data.ProductName(id)}: {_yearLabel} {Fmt(b.YearNet)}/min, stored {Fmt(b.Stored)} ({Left(minutes)}). "
                     + $"After that: {note}");
             }
         }
@@ -462,7 +471,7 @@ internal sealed class BaseCheck
                 double minutes = untilEmpty + e.Stored / (used - after);
                 ok &= minutes >= DriftMinutes;
                 notes.Add($"{name} would fall by {Fmt(used - after)}/min ({Fmt(after)} made for {Fmt(used)} used): its {Fmt(e.Stored)} "
-                    + $"in stock lasts ~{Fmt(minutes)} min from now" + (minutes >= DriftMinutes ? " (slow drift)" : " <- RUNS OUT"));
+                    + $"in stock lasts {Left(minutes)} from now" + (minutes >= DriftMinutes ? " (slow drift)" : " <- RUNS OUT"));
             }
         }
 

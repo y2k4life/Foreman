@@ -1,6 +1,6 @@
 // Trend of a product's net flow (made − used) per game minute, and when its stock runs out if it keeps going.
 //
-// A port of Foreman.Advisor/src/Foreman.Advisor/Trend.cs, which is the reference: both are checked against the
+// A port of Foreman/src/Foreman.Application/Trends/Trend.cs, which is the reference: both are checked against the
 // shared cases in shared/trend-cases.json (trend.test.ts here, TrendCasesTests.cs there). Change the method there
 // first, regenerate the cases with UPDATE_TREND_CASES=1, then follow here until both tests pass. No imports, so the
 // test runs straight under Node.
@@ -41,6 +41,8 @@ export type Trend = {
   /** Mean net flow before the last change. */
   meanBefore: number | null
   batches: number
+  /** Points far above the median: deliveries. */
+  loads: number
   stockRate: number | null
   usesStock: boolean
   warning: RecentShift | null
@@ -150,12 +152,17 @@ function lastChange(y: readonly number[]): number {
   return start
 }
 
-/** Batches (points far from the median); with two or more, the whole cycles from just after the first to the last. */
-function wholeCycles(y: readonly number[]): { from: number; to: number; count: number } | null {
+/** Indexes of the points far from the median (median ± 5 robust standard deviations). */
+function farPoints(y: readonly number[]): number[] {
   const med = median([...y])
   const mad = median(y.map((v) => Math.abs(v - med)))
   const limit = Math.max(5 * 1.4826 * mad, 1e-6)
-  const batches = y.map((v, i) => (Math.abs(v - med) > limit ? i : -1)).filter((i) => i >= 0)
+  return y.map((v, i) => (Math.abs(v - med) > limit ? i : -1)).filter((i) => i >= 0)
+}
+
+/** Batches (points far from the median); with two or more, the whole cycles from just after the first to the last. */
+function wholeCycles(y: readonly number[]): { from: number; to: number; count: number } | null {
+  const batches = farPoints(y)
   if (batches.length < 2) return null
   const from = batches[0] + 1
   const to = batches[batches.length - 1]
@@ -194,7 +201,7 @@ function fitFrom(all: readonly number[], start: number): Trend {
     warning: null,
   }
   let mean = average(y)
-  if (n < MIN_POINTS) return { ...base, mean, slope: 0, slopeError: 0, rate: mean, batches: 0 }
+  if (n < MIN_POINTS) return { ...base, mean, slope: 0, slopeError: 0, rate: mean, batches: 0, loads: 0 }
   const b = theilSen(y, 0)
   let tMean = (n + 1) / 2
   let batches = 0
@@ -217,7 +224,9 @@ function fitFrom(all: readonly number[], start: number): Trend {
     ssT += (t - tAll) * (t - tAll)
   }
   const se = Math.sqrt(ssRes / (n - 2) / ssT / effectiveFactor(res))
-  const trend: Trend = { ...base, mean, slope: b, slopeError: se, rate: 0, batches }
+  const med = median([...y])
+  const loads = farPoints(y).filter((i) => y[i] > med).length
+  const trend: Trend = { ...base, mean, slope: b, slopeError: se, rate: 0, batches, loads }
   return { ...trend, rate: slopeCounts(trend) ? a + b * n : mean }
 }
 
@@ -371,6 +380,31 @@ export function describeTrend(t: Trend, stored: number): string {
     s += ` Not confirmed yet: ${t.warning.what} went from ${round(t.warning.before)} to ${round(t.warning.after)}/min ${t.warning.minutes} min ago${w !== null ? `; if it holds, empty in about ${Math.round(w)} min` : ""}.`
   }
   return s
+}
+
+/**
+ * The next `periods` values if the trend keeps going, for charts: from the series now (`rate`), changing by the slope
+ * each period while it counts and for at most `n` periods (no further than the data behind it), then flat. Empty when
+ * too recent. Same as Trend.Project in C#.
+ */
+export function project(t: Trend, periods: number): number[] {
+  if (isRecent(t) || periods <= 0) return []
+  const s = slopeCounts(t) ? t.slope : 0
+  return Array.from({ length: periods }, (_, i) => t.rate + s * Math.min(i + 1, t.n))
+}
+
+/** The most periods a chart forecast goes ahead. */
+export const MAX_FORECAST = 24
+
+/**
+ * The dotted line of a chart: the next `periods` values of a series (oldest first). Empty when it is too short or has a
+ * single load far above the rest (one delivery is not a rate); never below 0. Same as Forecast.Of in C#.
+ */
+export function forecastOf(values: readonly number[], periods: number): number[] {
+  if (periods <= 0) return []
+  const t = trendOf(values)
+  if (!t || t.loads === 1 || (t.batches > 0 && t.loads < 2)) return []
+  return project(t, Math.min(periods, MAX_FORECAST)).map((v) => Math.max(0, v))
 }
 
 /** The fitted line over the last `t.n` points (for a chart): its value at each of them, oldest first. */

@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
-import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts"
 import { CarrotIcon, HeartPulseIcon, SproutIcon, TriangleAlertIcon, UtensilsIcon } from "lucide-react"
 
 import { Section } from "@/components/dashboard-shell"
@@ -11,6 +11,7 @@ import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartToo
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useFarms, useGameData, useGameState, useHistory, useNames, usePopulation, useStats, useVitals } from "@/hooks/use-coi"
+import { CHART_FORECAST, forecastKey, forecastKeys, withForecast } from "@/lib/coi/chart-forecast"
 import { fmt, readableId, type Names } from "@/lib/coi/derive"
 import type { Farms, GameData, GameState, Population, ProductStats, VitalsFood } from "@/lib/coi/types"
 
@@ -77,8 +78,8 @@ export function FoodView() {
   const healthCategories = CATEGORIES.filter((c) => c !== "FoodCategory_Treats")
   const covered = healthCategories.filter((c) => rows.some((r) => r.category === c && r.onShelf > 0))
   const soonest = rows
-    .filter((r) => r.eaten > 0 && r.minutesLeft != null && r.average < r.eaten)
-    .sort((a, b) => (a.minutesLeft ?? 0) - (b.minutesLeft ?? 0))[0]
+    .filter((r) => r.eaten > 0 && r.realMinutesLeft != null && r.average < r.eaten)
+    .sort((a, b) => (a.realMinutesLeft ?? 0) - (b.realMinutesLeft ?? 0))[0]
 
   return (
     <>
@@ -117,11 +118,11 @@ export function FoodView() {
           value={soonest ? names(soonest.product) : vitals ? "Nothing" : "–"}
           badge={
             vitals ? (
-              <Verdict badIcon={TriangleAlertIcon} ok={!soonest || (soonest.minutesLeft ?? 0) > SOON_MINUTES} okText={soonest ? "Not soon" : "Keeps up"} badText="Soon" />
+              <Verdict badIcon={TriangleAlertIcon} ok={!soonest || (soonest.realMinutesLeft ?? 0) > SOON_MINUTES} okText={soonest ? "Not soon" : "Keeps up"} badText="Soon" />
             ) : undefined
           }
           headline={soonest ? `Eaten ${fmt(soonest.eaten)}/min, made ${fmt(soonest.average)}/min` : "Every food eaten is made fast enough"}
-          detail={soonest?.minutesLeft != null ? `Stock lasts about ${fmt(soonest.minutesLeft, 0)} min` : undefined}
+          detail={soonest?.realMinutesLeft != null ? `Stock lasts about ${fmt(soonest.realMinutesLeft, 0)} min` : undefined}
         />
       </SectionCards>
       <Section>
@@ -349,17 +350,29 @@ function StockChart({ rows, names }: { rows: FoodRow[]; names: Names }) {
   const ids = useMemo(() => rows.filter((r) => r.eaten > 0).map((r) => r.product), [rows])
   const { data, error } = useHistory(ids, MONTHS, ["stored"])
   const config = useMemo(
-    () => Object.fromEntries(ids.map((id, i) => [id, { label: names(id), color: STOCK_COLORS[i % STOCK_COLORS.length] }])) satisfies ChartConfig,
+    () =>
+      Object.fromEntries(
+        ids.flatMap((id, i) => {
+          const color = STOCK_COLORS[i % STOCK_COLORS.length]
+          return [
+            [id, { label: names(id), color }],
+            [forecastKey(id), { label: `${names(id)} (forecast)`, color }],
+          ]
+        }),
+      ) satisfies ChartConfig,
     [ids, names],
   )
+  // The last year solid, then the next months dotted if each food's trend keeps going.
   const points = useMemo(() => {
     if (!data) return []
     const length = Math.max(0, ...ids.map((id) => data.products[id]?.stored?.length ?? 0))
-    return Array.from({ length }, (_, i) => ({
+    const real = Array.from({ length }, (_, i) => ({
       month: i - (length - 1),
       ...Object.fromEntries(ids.map((id) => [id, data.products[id]?.stored?.[i] ?? null])),
     }))
+    return withForecast(real, ids, (k) => ({ month: k }))
   }, [data, ids])
+  const dotted = useMemo(() => forecastKeys(points, ids), [points, ids])
 
   return (
     <Card>
@@ -368,7 +381,7 @@ function StockChart({ rows, names }: { rows: FoodRow[]; names: Names }) {
           <CarrotIcon className="size-4" />
           Food stock over the last year
         </CardTitle>
-        <CardDescription>Each food eaten, on the shelves and in storage, at the end of each month. A falling line is eaten faster than it is made</CardDescription>
+        <CardDescription>Each food eaten, on the shelves and in storage, at the end of each month. A falling line is eaten faster than it is made; dotted, the next {CHART_FORECAST} months if it keeps going</CardDescription>
       </CardHeader>
       <CardContent>
         {error ? (
@@ -381,11 +394,33 @@ function StockChart({ rows, names }: { rows: FoodRow[]; names: Names }) {
           <ChartContainer config={config} className="aspect-auto h-56 w-full" aria-label="Stock of each food over the last year">
             <LineChart data={points} margin={{ left: 0, right: 8, top: 8 }}>
               <CartesianGrid vertical={false} />
-              <XAxis dataKey="month" tickLine={false} axisLine={false} tickFormatter={(m: number) => (m === 0 ? "now" : `${m}`)} />
+              <XAxis
+                dataKey="month"
+                type="number"
+                domain={["dataMin", "dataMax"]}
+                allowDecimals={false}
+                tickLine={false}
+                axisLine={false}
+                tickFormatter={(m: number) => (m === 0 ? "now" : m > 0 ? `+${m}` : `${m}`)}
+              />
               <YAxis tickLine={false} axisLine={false} width={40} tickFormatter={(v: number) => fmt(v, 0)} />
               <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => monthsAgo(p[0]?.payload.month ?? 0)} />} />
               {ids.map((id) => (
                 <Line key={id} dataKey={id} type="monotone" stroke={`var(--color-${id})`} strokeWidth={2} dot={false} connectNulls />
+              ))}
+              {dotted.length > 0 && <ReferenceLine x={0} stroke="var(--muted-foreground)" strokeOpacity={0.6} />}
+              {dotted.map((id) => (
+                <Line
+                  key={forecastKey(id)}
+                  dataKey={forecastKey(id)}
+                  type="linear"
+                  stroke={`var(--color-${id})`}
+                  strokeWidth={2}
+                  strokeDasharray="2 3"
+                  dot={false}
+                  legendType="none"
+                  isAnimationActive={false}
+                />
               ))}
               <ChartLegend content={<ChartLegendContent />} />
             </LineChart>
@@ -396,7 +431,7 @@ function StockChart({ rows, names }: { rows: FoodRow[]; names: Names }) {
   )
 }
 
-const monthsAgo = (month: number) => (month === 0 ? "Now" : `${-month} months ago`)
+const monthsAgo = (month: number) => (month === 0 ? "Now" : month > 0 ? `In ${month} months (forecast)` : `${-month} months ago`)
 
 function FoodTable({ rows, names }: { rows: FoodRow[]; names: Names }) {
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">No food eaten or made yet.</p>
@@ -446,7 +481,7 @@ function FoodTable({ rows, names }: { rows: FoodRow[]; names: Names }) {
                   )}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{fmt(r.inStorage, 0)}</TableCell>
-                <TableCell className="text-right tabular-nums">{r.minutesLeft != null && short ? `${fmt(r.minutesLeft, 0)} min` : "–"}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.realMinutesLeft != null && short ? `${fmt(r.realMinutesLeft, 0)} min` : "–"}</TableCell>
                 <TableCell className="max-w-64 text-xs text-muted-foreground">{r.verdict}</TableCell>
               </TableRow>
             )

@@ -2,13 +2,14 @@ using System.Text;
 using Foreman.Application.Domain.Population;
 using Foreman.Application.Domain.Unity;
 using Foreman.Application.Domain.Vitals;
+using Foreman.Application.Vitals;
 using static Foreman.Advisor.Planner;
 
 namespace Foreman.Advisor;
 
 /// <summary>
 /// Formats the Foreman vitals route (<c>/api/v1/mod/foreman/vitals</c>): the things that start a death spiral, each with
-/// a fixed verdict computed in the mod (<c>VitalsReport.cs</c>), so the MCP tools and the dashboard show the same rows
+/// a level computed in the mod from now and from its run-out in real minutes (<c>VitalsReport.cs</c>), so the MCP tools and the dashboard show the same rows
 /// from one set of rules. <see cref="Table"/> heads check_base and check_settlement; <see cref="FoodDetail"/> and
 /// <see cref="HealthDetail"/> are check_settlement's detail.
 /// </summary>
@@ -38,6 +39,9 @@ internal sealed class VitalsCheck
         }
     }
 
+    /// <summary>The speed the vitals times use (measured, else chosen); 1 without the route.</summary>
+    public double SpeedUsed => _vitals?.SpeedUsed is double speed && speed > 0 ? speed : 1;
+
     public string Table()
     {
         if (_vitals is null)
@@ -46,16 +50,64 @@ internal sealed class VitalsCheck
         }
 
         var text = new StringBuilder();
-        text.AppendLine("VITALS (what starts a death spiral; same rows in the same order every run; CRITICAL = act now, " +
-            "WATCH = going the wrong way; times in game months, 1 month = 1 minute):");
+        string speed = _vitals.MeasuredSpeed is double measured
+            ? $"{Fmt(measured)}x, the speed the game runs at (chosen {_vitals.Speed}x)"
+            : $"{_vitals.Speed}x, the chosen speed (not measured yet)";
+        text.AppendLine("VITALS (what starts a death spiral; same rows in the same order every run; CRITICAL = runs out within " +
+            $"{Fmt(_vitals.Thresholds.RedMinutes)} real minutes or broken now, WATCH = within {Fmt(_vitals.Thresholds.YellowMinutes)}; " +
+            $"1 game month = 1 minute at 1x, real minutes at {speed}{(_vitals.Paused ? ", paused" : "")}):");
         foreach (VitalsRow row in _vitals.Rows)
         {
             text.AppendLine($"  {row.Area,-12} {row.Level.ToString().ToUpperInvariant(),-8} {row.Status}");
             text.AppendLine($"  {"",-12} {"",-8} -> {row.Why}");
+            if (row.RunOut is { } runOut && !row.Why.Contains(runOut.Text, StringComparison.Ordinal))
+            {
+                text.AppendLine($"  {"",-12} {"",-8} -> {runOut.Text}");
+            }
         }
 
         text.AppendLine($"  VERDICT: {_vitals.Verdict}");
+        if (SettingsText(_vitals.Settings) is { } settings)
+        {
+            text.AppendLine($"  SETTINGS: {settings}");
+        }
+
         return text.ToString();
+    }
+
+    /// <summary>
+    /// The mod settings of this save that differ from their default ("red at 45 real minutes, default 30"), and the
+    /// note when the values were made to agree; null when all are the defaults.
+    /// </summary>
+    public static string? SettingsText(VitalsSettings? settings)
+    {
+        if (settings is null)
+        {
+            return null;
+        }
+
+        var parts = new List<string>();
+        if (settings.YellowMinutes != VitalsSettings.DefaultYellowMinutes)
+        {
+            parts.Add($"yellow at {Fmt(settings.YellowMinutes)} real minutes, default {Fmt(VitalsSettings.DefaultYellowMinutes)}");
+        }
+
+        if (settings.RedMinutes != VitalsSettings.DefaultRedMinutes)
+        {
+            parts.Add($"red at {Fmt(settings.RedMinutes)} real minutes, default {Fmt(VitalsSettings.DefaultRedMinutes)}");
+        }
+
+        if (!settings.AlertsEnabled)
+        {
+            parts.Add("dashboard alerts off for this save, default on");
+        }
+
+        if (settings.Note is { } note)
+        {
+            parts.Add(note);
+        }
+
+        return parts.Count == 0 ? null : string.Join("; ", parts) + " (the mod settings for this save: the dashboard's Settings page changes them)";
     }
 
     /// <summary>One line per food: demand against average production, by food group.</summary>

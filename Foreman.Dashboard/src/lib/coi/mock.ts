@@ -32,8 +32,18 @@ import type {
   Ships,
   Unity,
   Vitals,
+  SettingsResponse,
+  ModSetting,
+  VitalsSettings,
+  VitalsLevel,
+  VitalsRow,
+  VitalsRunOut,
   World,
 } from "./types"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+
+import { forecastOf, MAX_FORECAST } from "./trend"
 
 const DATE = "58-7-12"
 
@@ -73,8 +83,28 @@ const flow = (perMonth: number, month: number): Flow => {
   return [Math.round(perMonth * (month / 30)), perMonth, Math.round(perMonth * months), perMonth * 12, perMonth * 12 * 58]
 }
 
+/**
+ * The demo walks 6 real seconds per step through a 30-second cycle so every alert can be seen without the game
+ * (steps longer than the 5-second vitals poll, so none is missed): maintenance ok -> watch -> critical -> back up, then
+ * the speed goes from 2x to 3x for one step (a level changed by the speed): 120 game months is ok at 1.8x (67 min) and
+ * watch at 3x (40 min). The green "back to normal" needs the row better for the recover time in Settings: set it to 0.
+ */
+const DEMO_STEP_MS = 6_000
+const DEMO_MAINTENANCE_MONTHS = [200, 80, 40, 120, 120] as const
+/** Step at 3x: after a 120-month step at 2x, so going up changes only the speed. */
+const DEMO_FAST_STEPS = [4]
+
+function demoStep(): number {
+  return Math.floor(Date.now() / DEMO_STEP_MS) % DEMO_MAINTENANCE_MONTHS.length
+}
+
+/** Chosen speed in the demo, and what the game "manages" at it. */
+function demoSpeed(): { chosen: number; measured: number } {
+  return DEMO_FAST_STEPS.includes(demoStep()) ? { chosen: 3, measured: 3 } : { chosen: 2, measured: 1.8 }
+}
+
 function gameInfo(): GameInfo {
-  return { date: DATE, tick: 1_254_000, isPaused: false, speed: 1, gameId: "demo", sessionId: "demo" }
+  return { date: DATE, tick: 1_254_000, isPaused: false, speed: demoSpeed().chosen, gameId: "demo", sessionId: "demo" }
 }
 
 function catalog(): ProductCatalog {
@@ -560,6 +590,7 @@ export function mockResponse(route: string, params: URLSearchParams): Response {
     case "api/v1/mod/foreman/research": return json(research())
     case "api/v1/mod/foreman/terrain": return json(terrain())
     case "api/v1/mod/foreman/vitals": return json(vitals())
+    case "api/v1/mod/foreman/settings": return json(modSettings())
     case "api/v1/mod/foreman/recipes": return json(gameData())
     case "api/v1/mod/foreman/recipes/state": return json(gameState())
     case "api/v1/mod/foreman/history": return json(vitalsHistory(params))
@@ -844,8 +875,152 @@ function layoutMachines(): MachineDetail[] {
   }))
 }
 
+/** A row whose level comes from its run-out (worse of now and the run-out). */
+function withRunOut(row: Omit<VitalsRow, "runOut">, runOut: VitalsRunOut): VitalsRow {
+  const rank = { ok: 0, watch: 1, critical: 2 } as const
+  return { ...row, level: rank[runOut.level] > rank[row.levelNow] ? runOut.level : row.levelNow, runOut }
+}
+
+/** The mod's own config.json: the demo has the same settings, defaults, limits and descriptions as the game. */
+type ConfigEntry = { default: number | boolean | string; is_integer?: boolean; description?: string; min?: number; max?: number; max_length?: number; regex?: string }
+
+let mockConfig: Record<string, ConfigEntry> | undefined
+let mockSettingsList: ModSetting[] | undefined
+
+/** The demo's settings for "this save": read once from the mod's config.json, kept in the dev server's memory, changed by POST like the game's. */
+function mockSettings(): ModSetting[] {
+  if (mockSettingsList) {
+    return mockSettingsList
+  }
+
+  try {
+    mockConfig = JSON.parse(readFileSync(join(process.cwd(), "..", "Foreman", "src", "Foreman", "config.json"), "utf8")) as Record<string, ConfigEntry>
+  } catch {
+    mockConfig = { yellowMinutes: { default: 60, is_integer: true, min: 5, max: 600 }, redMinutes: { default: 30, is_integer: true, min: 1, max: 600 }, alertsEnabled: { default: true } }
+  }
+
+  mockSettingsList = Object.entries(mockConfig)
+    .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
+    .map(([name, entry]): ModSetting => {
+      const base = { name, description: entry.description ?? "", changed: false }
+      if (typeof entry.default === "boolean") {
+        return { ...base, kind: "bool", boolValue: entry.default, boolDefault: entry.default }
+      }
+
+      if (typeof entry.default === "string") {
+        return { ...base, kind: "string", textValue: entry.default, textDefault: entry.default }
+      }
+
+      return { ...base, kind: entry.is_integer ? "integer" : "number", numberValue: entry.default, numberDefault: entry.default, min: entry.min, max: entry.max }
+    })
+  return mockSettingsList
+}
+
+/** /api/v1/mod/foreman/settings */
+function modSettings(): SettingsResponse {
+  return {
+    note: "Foreman's settings for this save (the mod's config.json, saved with the save). The game's Mods window sets them when a game starts or Foreman is added to a save; after that, POST this route (the dashboard's Settings page does).",
+    settings: mockSettings().map((s) => ({ ...s })),
+  }
+}
+
+/** The settings in /vitals, made to agree as the mod does (red set at or above yellow: the smaller is red). */
+function mockVitalsSettings(): VitalsSettings {
+  const value = (name: string) => mockSettings().find((s) => s.name === name)
+  const yellow = value("yellowMinutes")?.numberValue ?? 60
+  const red = value("redMinutes")?.numberValue ?? 30
+  const alertsEnabled = value("alertsEnabled")?.boolValue ?? true
+  if (red > yellow) {
+    return { yellowMinutes: red, redMinutes: yellow, alertsEnabled, note: `red (${red} min) was set above yellow (${yellow} min): red is used at ${yellow} and yellow at ${red}` }
+  }
+
+  return red === yellow
+    ? { yellowMinutes: yellow, redMinutes: red, alertsEnabled, note: `red and yellow are both ${red} min: a row goes from ok straight to red` }
+    : { yellowMinutes: yellow, redMinutes: red, alertsEnabled }
+}
+
+/** POST /api/v1/mod/foreman/settings in the demo: the game's checks (name, type, integer, min, max), all or nothing. */
+export function mockPostSettings(body: string): Response {
+  const headers = { "x-coi-mock": "1", "cache-control": "no-store" }
+  const refuse = (message: string) => Response.json({ error: "invalidRequest", message }, { status: 400, headers })
+  let values: unknown
+  try {
+    values = JSON.parse(body)
+  } catch {
+    return refuse('The body is not valid JSON. Send a JSON object of setting names and values, e.g. {"redMinutes": 45}.')
+  }
+
+  if (typeof values !== "object" || values === null || Array.isArray(values) || Object.keys(values).length === 0) {
+    return refuse('Send a JSON object of setting names and values, e.g. {"redMinutes": 45}.')
+  }
+
+  const errors: string[] = []
+  for (const [name, value] of Object.entries(values)) {
+    const setting = mockSettings().find((s) => s.name === name)
+    if (!setting) {
+      errors.push(`Unknown setting '${name}'. Settings: ${mockSettings().map((s) => s.name).join(", ")}.`)
+    } else if (setting.kind === "string") {
+      const entry = mockConfig?.[name]
+      if (typeof value !== "string") {
+        errors.push(`Value for '${name}' must be a string.`)
+      } else if (entry?.max_length != null && value.length > entry.max_length) {
+        errors.push(`Value for '${name}' exceeds max length of ${entry.max_length}.`)
+      } else if (entry?.regex != null && !new RegExp(entry.regex).test(value)) {
+        errors.push(`Value for '${name}' does not match required pattern.`)
+      }
+    } else if (setting.kind === "bool" ? typeof value !== "boolean" : typeof value !== "number" || (setting.kind === "integer" && !Number.isInteger(value))) {
+      errors.push(`Value for '${name}' must be ${setting.kind === "bool" ? "a boolean" : setting.kind === "integer" ? "an integer" : "a number"}.`)
+    } else if (typeof value === "number" && setting.min != null && value < setting.min) {
+      errors.push(`Value ${value} for '${name}' is below minimum ${setting.min}.`)
+    } else if (typeof value === "number" && setting.max != null && value > setting.max) {
+      errors.push(`Value ${value} for '${name}' is above maximum ${setting.max}.`)
+    }
+  }
+
+  if (errors.length > 0) {
+    return refuse(errors.join(" "))
+  }
+
+  for (const [name, value] of Object.entries(values)) {
+    const setting = mockSettings().find((s) => s.name === name)!
+    if (typeof value === "boolean") {
+      setting.boolValue = value
+      setting.changed = value !== setting.boolDefault
+    } else if (typeof value === "string") {
+      setting.textValue = value
+      setting.changed = value !== setting.textDefault
+    } else {
+      setting.numberValue = value as number
+      setting.changed = value !== setting.numberDefault
+    }
+  }
+
+  return Response.json(modSettings(), { headers })
+}
+
 /** /api/v1/mod/foreman/vitals: oil backed up by full diesel storage (supplies watch), tofu short (food watch), a cold going round. */
 function vitals(): Vitals {
+  // Chosen 2x, the game manages 1.8x (3x for 6 seconds of the demo cycle).
+  const speed = demoSpeed().measured
+  const maintenanceMonths = DEMO_MAINTENANCE_MONTHS[demoStep()]
+  const runOut = (
+    measure: string,
+    unit: string,
+    now: number,
+    changePerMonth: number,
+    gameMonthsLeft: number | null,
+    state: VitalsRunOut["state"],
+    text: string,
+    maxLevel: VitalsLevel = "critical",
+  ): VitalsRunOut => {
+    const realMinutesLeft = gameMonthsLeft == null ? null : Math.round((gameMonthsLeft / speed) * 10) / 10
+    const raw: VitalsLevel = realMinutesLeft == null ? "ok" : realMinutesLeft < 30 ? "critical" : realMinutesLeft < 60 ? "watch" : "ok"
+    const level: VitalsLevel = raw === "critical" && maxLevel === "watch" ? "watch" : raw
+    return {
+      measure, unit, now, changePerMonth, slopePerMonth: 0, significant: state === "trend", line: unit === "units" ? "empty" : "0",
+      gameMonthsLeft, realMinutesLeft, level, maxLevel, state, basedOnMonths: 24, text,
+    }
+  }
   const food = (
     product: string,
     name: string,
@@ -856,7 +1031,8 @@ function vitals(): Vitals {
     farm = true,
   ): Vitals["foods"][number] => {
     const short = eaten > average + 0.01
-    const minutesLeft = short ? stored / (eaten - average) : null
+    const monthsLeft = short ? stored / (eaten - average) : null
+    const realMinutesLeft = monthsLeft == null ? null : Math.round((monthsLeft / speed) * 10) / 10
     return {
       product,
       name,
@@ -869,24 +1045,30 @@ function vitals(): Vitals {
       average,
       stored,
       onSale: stored > 0,
-      minutesLeft,
-      verdict: short ? `short ${(eaten - average).toFixed(2)}/month, stock lasts ~${minutesLeft!.toFixed(0)} months` : "keeps up",
+      monthsLeft,
+      realMinutesLeft,
+      verdict: short
+        ? `short ${(eaten - average).toFixed(2)}/month, stock lasts ~${realMinutesLeft!.toFixed(0)} min (${monthsLeft!.toFixed(0)} game months)`
+        : "keeps up",
     }
   }
   return {
-    note: "Rates per game month (1 month = 1 minute). Levels: critical = act now, watch = going the wrong way, ok.",
+    note: "Rates per game month (1 month = 1 minute at 1x). Each row's run-out is in real minutes at the speed the game runs: watch under thresholds.yellowMinutes, critical under thresholds.redMinutes. Levels: critical = act now, watch = going the wrong way, ok.",
     verdict: "Look at SUPPLIES, FOOD, HEALTH first.",
     rows: [
-      { area: "POWER", level: "ok", status: "demand 7.29 MW (peak 8.12 MW in 60 s), generators up to 24 MW if the boilers give enough steam", why: "note: 1 shaft(s) have turbines but no generators (shaft 4530): their steam makes no electricity" },
-      { area: "MAINTENANCE", level: "ok", status: "Maintenance I 4004/4200, needs 329.76/month", why: "Maintenance I near full: the depots wait for room, so made < used is normal" },
-      { area: "SUPPLIES", level: "watch", status: "14 products that power, vehicles, maintenance and farms run on", why: "Diesel (vehicles): stored 3400, last year 28 made / 37.33 used per month, holds; Ammonia (fertilizer): stored 676, last year 4 made / 7.33 used per month, ~203 months left; Light oil (boilers): stored 0, last year 23.33 made / 25.5 used per month, EMPTY and made slower than used; power is still met, other boilers make up for it" },
-      { area: "WORKERS", level: "ok", status: "1112 of 1112 assigned, 113 free", why: "enough spare for new buildings" },
-      { area: "FOOD", level: "watch", status: "16 months of food; 3 of 3 health food groups on sale (Carbs, Protein, Vitamins)", why: "Tofu made 6.67/month on average, eaten 7.56/month: 10 stored lasts ~11 months (the only Protein food that is made: -4% health on the days it is out)" },
-      { area: "HEALTH", level: "watch", status: "19.24% last month; losses: Water pollution -5.83%, Air pollution -3.76%, Vehicles pollution -0.78%; DISEASE Cold, 8 months left", why: "above 0%: the population grows and health adds Unity" },
-      { area: "UNITY", level: "ok", status: "128 of 128, +0 last month", why: "at the cap: 5.19/month of income is lost; spend it (edicts, boosts) or raise the cap" },
-      { area: "HOUSING", level: "ok", status: "1260 people, housing 1260, 0 free", why: "full: the population cannot grow until you add housing" },
-      { area: "NEEDS", level: "ok", status: "Electricity 100%, Water 100%", why: "all met last month" },
-      { area: "WASTE", level: "ok", status: "0.45 of 252 allowed in the settlement", why: "collected" },
+      { area: "POWER", level: "ok", levelNow: "ok", status: "demand 7.29 MW (peak 8.12 MW in 60 s), generators up to 24 MW if the boilers give enough steam", why: "note: 1 shaft(s) have turbines but no generators (shaft 4530): their steam makes no electricity", runOut: runOut("power headroom on paper", "kW", 16710, -12, null, "holds", "power headroom on paper: not heading for 0 kW at this rate") },
+      withRunOut(
+        { area: "MAINTENANCE", level: "ok", levelNow: "ok", status: "Maintenance I 4004/4200, needs 329.76/month", why: "Maintenance I falling: the depots get less Mechanical parts than they need" },
+        runOut("Maintenance I stock", "units", 4004, -50, maintenanceMonths, "trend", `Maintenance I stock: empty in ~${Math.round(maintenanceMonths / speed)} min (${maintenanceMonths} game months at ${speed}x), made − used -50 a game month`),
+      ),
+      { area: "SUPPLIES", level: "watch", levelNow: "watch", status: "14 products that power, vehicles, maintenance and farms run on", why: "Diesel (vehicles): stored 3400, last year 28 made / 37.33 used per month, holds; Ammonia (fertilizer): stored 676, last year 4 made / 7.33 used per month, ~203 months left; Light oil (boilers): stored 0, last year 23.33 made / 25.5 used per month, EMPTY and made slower than used; power is still met, other boilers make up for it", runOut: runOut("Ammonia stock", "units", 676, -3.33, 203, "trend", "Ammonia stock: not heading for empty in the next ~2 h (203 game months at 1.8x)", "watch") },
+      { area: "WORKERS", level: "watch", levelNow: "ok", status: "1112 of 1112 assigned, 113 free", why: "enough spare for new buildings", runOut: runOut("spare workers", "people", 113, -2, 56.5, "trend", "spare workers: at 0 spare in ~31 min (56.5 game months at 1.8x), falling 2 people a game month") },
+      { area: "FOOD", level: "critical", levelNow: "watch", status: "16 months of food; 3 of 3 health food groups on sale (Carbs, Protein, Vitamins)", why: "Tofu made 6.67/month on average, eaten 7.56/month: 10 stored lasts ~11 months (the only Protein food that is made: -4% health on the days it is out)", runOut: runOut("food", "months", 16, 0, 16, "estimate", "food: empty in ~9 min (16 game months at 1.8x), the game's own estimate") },
+      { area: "HEALTH", level: "watch", levelNow: "watch", status: "19.24% last month; pollution costs 10.37% (water 5.83, air 3.76, vehicles 0.78); DISEASE Cold, 8 months left", why: "above 0%, so people keep moving in and health adds Unity", runOut: runOut("health", "%", 19.24, 0.4, null, "holds", "health: not heading for 0% at this rate") },
+      { area: "UNITY", level: "ok", levelNow: "ok", status: "128 of 128, +0 last month", why: "at the cap: 5.19/month of income is lost; spend it (edicts, boosts) or raise the cap" },
+      { area: "HOUSING", level: "watch", levelNow: "ok", status: "1260 people, housing 1260, 0 free", why: "full: the population cannot grow until you add housing", runOut: runOut("free housing", "people", 0, 0, 0, "now", "free housing: at 0 free now (no more than watch for this one)", "watch") },
+      { area: "NEEDS", level: "ok", levelNow: "ok", status: "Electricity 100%, Water 100%", why: "all met last month" },
+      { area: "WASTE", level: "ok", levelNow: "ok", status: "0.45 of 252 allowed in the settlement", why: "collected" },
     ],
     foods: [
       food("Product_Corn", "Corn", "FoodCategory_Carbs", 6.3, 4.42, 70),
@@ -909,7 +1091,12 @@ function vitals(): Vitals {
       ],
     },
     unity: unity(),
-    thresholds: { criticalMinutes: 120, watchMinutes: 600, healthWatch: 5 },
+    thresholds: { yellowMinutes: mockVitalsSettings().yellowMinutes, redMinutes: mockVitalsSettings().redMinutes, healthWatch: 5 },
+    settings: mockVitalsSettings(),
+    speed: demoSpeed().chosen,
+    measuredSpeed: speed,
+    speedUsed: speed,
+    paused: false,
   }
 }
 
@@ -917,11 +1104,17 @@ function vitals(): Vitals {
  * /api/v1/mod/foreman/history: a base that grows. Power headroom shrinks until new turbines land, Maintenance I dips
  * below use for a while after an expansion, Unity runs a deficit while an edict is on, health losses rise at the end.
  */
+function withForecast(series: HistorySeries, periods: number): HistorySeries {
+  const forecast = forecastOf(series.values, periods).map((v) => Math.round(v * 10) / 10)
+  return forecast.length > 0 ? { ...series, forecast } : series
+}
+
 function vitalsHistory(params: URLSearchParams): History {
   const range = (params.get("range") ?? "months") as HistoryRange
   const max = range === "years" ? 57 : 120 // the demo save is in year 58
   const count = Math.min(max, Math.max(1, Number(params.get("count") ?? max) || max))
   const scale = range === "days" ? 1 / 30 : range === "years" ? 12 : 1
+  const forecast = range === "days" ? 0 : Math.min(MAX_FORECAST, Math.max(0, Number(params.get("forecast") ?? 0) || 0))
   const start = max - count
   const at = (f: (t: number) => number) => Array.from({ length: count }, (_, i) => Math.round(Math.max(0, f((start + i + 1) / max)) * 10) / 10)
   const wobble = (t: number, seed: number) => Math.sin(t * 40 + seed) * 0.04 + Math.sin(t * 97 + seed * 3) * 0.02
@@ -965,7 +1158,8 @@ function vitalsHistory(params: URLSearchParams): History {
     note: "Each series is oldest first and ends with the last full period before 'now'.",
     range,
     now: { year: 58, month: 7, day: 12 },
-    series,
+    // Like the mod: each series' next N periods from its trend (the demo fits only the periods shown).
+    series: forecast > 0 ? series.map((x) => withForecast(x, forecast)) : series,
   }
 }
 

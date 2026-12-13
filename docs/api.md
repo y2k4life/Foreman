@@ -1,7 +1,7 @@
 # Foreman API
 
-Foreman adds read-only routes to the game's own web API. Anything that can make an HTTP GET and read JSON can use
-them: a script, a spreadsheet, your own dashboard, an AI tool. The Foreman dashboard and the AI advisor use exactly
+Foreman adds routes to the game's own web API, all read-only except the one that changes Foreman's own settings.
+Anything that can make an HTTP GET and read JSON can use them: a script, a spreadsheet, your own dashboard, an AI tool. The Foreman dashboard and the AI advisor use exactly
 these routes, nothing else.
 
 ## Basics
@@ -9,7 +9,8 @@ these routes, nothing else.
 - **Turn it on:** load a save with Foreman, open the console (`` ` ``) and type `web_api_start 3073 true`.
 - **Base URL:** `http://localhost:3073/api/v1/mod/foreman/`. The game answers only on `localhost` / `127.0.0.1`, so
   only programs on the same PC can call it.
-- **Read-only:** every route is `GET` and changes nothing in the game.
+- **Read-only, except its own settings:** every route is `GET` and changes nothing in the game, except `POST
+  settings`, which changes only Foreman's own settings (never the factory).
 - **JSON:** names in camelCase, enums as camelCase strings, empty values left out. Dictionary keys (product and
   building ids such as `Product_IronOre`) stay as the game writes them.
 - **Units:** rates are per game month (1 month = 1 minute at normal speed) unless a field says otherwise; power is in
@@ -28,8 +29,10 @@ Paths below are relative to `/api/v1/mod/foreman/`.
 
 | Route | Parameters | What it returns |
 |---|---|---|
-| `vitals` | | The death-spiral check: fixed rows (power, maintenance, supplies, workers, food, health, Unity, housing, needs, waste), each `critical`, `watch` or `ok` from fixed thresholds, with a status and why; an overall verdict; every food's demand against average production; health by cause; Unity by source |
-| `history` | `range` = `days` (up to 120), `months` (default, up to 120) or `years` (up to 100); `count` = values per series | The vitals numbers over time from the game's own statistics, back to the start of the save: electricity generated, used and capacity; maintenance produced, used, stock and capacity per tier; Unity generated and spent; health gained and lost; population, housing, workers needed, born and lost; each need's % met. Oldest first; every series ends with the last full period |
+| `vitals` | | The death-spiral check: fixed rows (power, maintenance, supplies, workers, food, health, Unity, housing, needs, waste), each `critical`, `watch` or `ok` from what is happening now (`levelNow`) and when it runs out at its trend (`runOut`: game months, and real minutes at the measured speed; watch under 60, critical under 30 by default), with a status and why; the speeds used; the save's `settings` (yellow and red minutes, alerts on or off); an overall verdict; every food's demand against average production; health by cause; Unity by source |
+| `history` | `range` = `days` (up to 120), `months` (default, up to 120) or `years` (up to 100); `count` = values per series; `forecast` = N (months and years, up to 24) | The vitals numbers over time from the game's own statistics, back to the start of the save: electricity generated, used and capacity; maintenance produced, used, stock and capacity per tier; Unity generated and spent; health gained and lost; population, housing, workers needed, born and lost; each need's % met. Oldest first; every series ends with the last full period. With `forecast`, each series has `forecast`: its next N periods if the trend keeps going (fitted on up to 24 periods; left out when too recent or a single delivery) |
+| `settings` | | Foreman's settings for this save (the mod's `config.json`, saved in each save): `yellowMinutes` (60), `redMinutes` (30), `alertsEnabled` (on) and the alert delivery settings the dashboard uses (pop-ups, sound, `volumePercent`, notifications, `repeatMinutes`, `recoverMinutes`, `mutedRows`), each with kind, description, value, default, min, max and whether it differs from the default. The game's Mods window sets them when a game starts or Foreman is added to a save; after that, `POST` this route |
+| `settings` (`POST`) | body `{"redMinutes": 45}`, `Content-Type: application/json` | Changes Foreman's settings for this save; the game saves them with the save. All or nothing: each value is checked for type, min and max, and any problem answers 400 with every error and changes nothing. Answers like `GET`. Only the browser page the game serves (the dashboard at `localhost:3073/foreman`) and programs on this PC may call it; other web sites only if the game's web API was started with `allowOtherOriginsPost` |
 | `alerts` | | The game's active notifications: message, kind, style (`critical`, `warning`, `success`) and the building or vehicle they are about |
 
 ### Production

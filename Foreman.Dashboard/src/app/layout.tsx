@@ -11,7 +11,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: "Foreman",
-  description: "Live view of a Captain of Industry base: storages, machines, balancers and product flows.",
+  description: "Live view of a Captain of Industry base: vital signs with alerts, storages, machines, products, power, food and history.",
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

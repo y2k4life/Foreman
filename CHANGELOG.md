@@ -8,6 +8,80 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-12
+
+Alerts: Foreman tells you when something will run out, in real minutes at the speed you play, with a pop-up, a sound
+and a Windows notification, before the factory slows down. Its settings are kept in the save and changed on the
+dashboard.
+
+### Added
+
+- Dashboard alerts: when a Vitals row turns red (runs out within 30 real minutes, or failing now), a pop-up that stays
+  until closed, a sound and a browser notification. Yellow (within 60) shows on the Vitals badge, the tab title and the
+  tab icon, with an optional pop-up. Each row has one pop-up at a time: its newest alert replaces it, and back to normal
+  closes the red. A level that only the game speed changed says so. The bell in the header lists the alerts; rows can
+  be muted or snoozed. Quiet while the game is paused; with several dashboard tabs open, one plays the sound. Alerts
+  keep coming while the dashboard tab is in the background behind the game. Sound turns on with any click on the
+  dashboard. `docs/dashboard.md` says how to let Windows show the notifications while a game is in front (Windows
+  holds them back by default).
+- Settings page: every alert setting in one form with one Save button, each explained, with a "How alerts work"
+  summary: when a row turns yellow and red, alerts on or off, what a red row does (pop-up, sound, volume,
+  notification), which other changes make a pop-up, how soon a row may alert again, and the muted rows. Alerts off
+  closes the pop-ups still open; turning them on again says each row that is red at that moment once.
+- Mod settings, kept in each save: the 15 settings above, among them `yellowMinutes` (60), `redMinutes` (30) and
+  `alertsEnabled`. The same in every browser and for the Foreman Advisor; a new game starts from the defaults, and the
+  game's Mods window shows them, each explained, when a new game starts. Red set at or above yellow is swapped and
+  said. The vitals route returns the minutes in use as `settings`. New route `settings`: `GET` lists them with their
+  defaults and limits, `POST` changes them in a running save (all or nothing, checked like the game's own settings).
+  The first route that is not read-only, and it changes only Foreman's own settings, never the factory.
+- Charts: a dotted forecast of the next months if the trend keeps going, after a "now" line, on the History charts
+  (Vitals and Overview, with a Forecast switch), each food's stock on the Food page and a product's made and used on
+  the Products page. History route: `forecast=N` gives each series its next N periods. Foreman Advisor: `live_history`
+  says "at this rate" per series.
+
+### Changed
+
+- Vitals: each row says when it runs out, in real minutes at the speed the game really runs (measured over the last
+  minute of play). Yellow under 60 minutes, red under 30 (or the save's settings), so red still leaves time to fix it.
+  The times come from the trend of the last 24 game months, not last month's numbers. A row that got better in the
+  last few months says "checking" instead of warning; one that got worse counts at once. A run-out more than 10 real
+  hours away says the row holds. Housing and boiler-only fuels stop at yellow. A pause keeps the measured speed; only
+  a speed change or a load measures again.
+- Vitals route: rows have `levelNow` (what is happening now) and `runOut`; `level` is the worse of the two. The
+  thresholds are `yellowMinutes` and `redMinutes` (were `criticalMinutes` and `watchMinutes`, which were game months).
+  New `speed`, `measuredSpeed`, `speedUsed`, `paused` and `settings`. Foods have `monthsLeft` and `realMinutesLeft`
+  instead of `minutesLeft`.
+- Vitals: the power row is red only while power is short (the last 2 game seconds), then yellow "short N s ago" for the
+  rest of the minute; it was red for a whole minute after any dip. The power route has `lastShortSecondsAgo`.
+- Vitals: food counts down only by what is eaten beyond what is made: the stock over eaten − made, not the game's
+  months of food, which assume nothing more is made (made 65 against 69 eaten with 23 months stored is about 6 hours
+  at 1x, not 23 minutes). Made at least as fast as eaten, the row holds; nothing made, the game's months as they are.
+- Vitals: a jump for the worse in made − used (maintenance, supplies) counts at once only when the stock fell too; a
+  refill that used a lot for a month or two while the stock held no longer gives a short countdown.
+- Vitals: in the supplies row, what is only made into another fertilizer is judged by that fertilizer. While
+  Fertilizer I holds, organic fertilizer, compost and ammonia still show their stock and run-out ("made into Fertilizer
+  I, which holds") but no longer turn the row yellow or red, nor alert. When Fertilizer I itself runs out, its inputs
+  count again.
+- Vitals: the supplies row is short: each product with its stock and when it runs out, the soonest first
+  ("Mechanical Parts 40, empty in ~13 min · Diesel 400, holds").
+- Vitals: the health row sums the pollution: "17.44% last month; pollution costs 14.54% (water 8.14, air 4.2,
+  vehicles 2.2)".
+- Dashboard: the Vitals rows show the run-out line in its colour; the Food page's "lasts" times are real minutes.
+- Products: "running out" is in real minutes at the speed the game really runs, with the same yellow and red as
+  Vitals (was game minutes with red under 10); hover for the game months.
+- Foreman Advisor: the VITALS table shows each row's run-out and names any setting that differs from the default;
+  `check_base` gives times left as game months and real minutes at the speed the game runs (before, "min" meant game
+  months).
+- "Read-only" is now "read-only, except its own settings" in the README, the mod's readme and its description.
+- Dashboard: a wrench as the tab icon and the logo (was the framework's default icon and a radar).
+
+### Fixed
+
+- Vitals: food in the food markets was counted twice in each food's stock (the game already includes it in the stored
+  total).
+- Vitals: with no maintenance depot yet, the maintenance row said "EMPTY"; it now says "build a maintenance depot"
+  (still critical).
+
 ## [0.9.2] - 2026-12-07
 
 New dashboard pages for water, pollution and food, farm tanks, and faster routes: the mod writes its JSON without
@@ -89,6 +163,7 @@ First public preview (Beta). Needs Captain of Industry 0.8.8 (Update 4); verifie
   production for your save's research and difficulty. `foreman-advisor.mcpb` for Claude Desktop; `Foreman.Advisor.exe`
   for Claude Code, VS Code, Cursor, LM Studio and other apps (stdio, or `--http` for a local HTTP server).
 
-[Unreleased]: https://github.com/y2k4life/foreman/compare/v0.9.2...develop
+[Unreleased]: https://github.com/y2k4life/foreman/compare/v0.9.3...develop
+[0.9.3]: https://github.com/y2k4life/foreman/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/y2k4life/foreman/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/y2k4life/foreman/releases/tag/v0.9.1

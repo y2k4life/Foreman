@@ -444,6 +444,8 @@ export type PowerRecent = {
   /** Runs of consecutive seconds with a short step. */
   shortSpells: number
   longestSpellSeconds: number
+  /** Game seconds since the last second with a short step (0 = the newest); absent when none was short. */
+  lastShortSecondsAgo?: number | null
   missingMaxKw: number
   missingAvgKw: number
   capacityMinKw: number
@@ -614,10 +616,51 @@ export type Terrain = {
   mineTowers: MineTowerArea[]
 }
 
-/** /api/v1/mod/foreman/vitals: the death-spiral check, computed in the mod with fixed thresholds (same rows every read). */
+/** /api/v1/mod/foreman/vitals: the death-spiral check, computed in the mod (same rows every read; levels from now and from the run-out in real minutes). */
 export type VitalsLevel = "ok" | "watch" | "critical"
 
-export type VitalsRow = { area: string; level: VitalsLevel; status: string; why: string }
+/** How a run-out was worked out (see VitalsRunOut.cs). */
+export type VitalsRunOutState =
+  | "trend"
+  | "average"
+  | "checking"
+  | "shift"
+  | "tooRecent"
+  | "batches"
+  | "holds"
+  | "now"
+  | "estimate"
+  | "gap"
+
+/** When a row reaches its line at its trend: game months, and real minutes at the speed the game runs. */
+export type VitalsRunOut = {
+  measure: string
+  unit: string
+  now: number
+  changePerMonth: number
+  slopePerMonth: number
+  significant: boolean
+  line: string
+  gameMonthsLeft?: number | null
+  realMinutesLeft?: number | null
+  level: VitalsLevel
+  maxLevel: VitalsLevel
+  state: VitalsRunOutState
+  basedOnMonths: number
+  changedMonthsAgo?: number | null
+  text: string
+}
+
+export type VitalsRow = {
+  area: string
+  /** The worse of levelNow and the run-out's level. */
+  level: VitalsLevel
+  /** What is happening now, without the run-out. */
+  levelNow: VitalsLevel
+  status: string
+  why: string
+  runOut?: VitalsRunOut
+}
 
 export type VitalsFood = {
   product: string
@@ -634,7 +677,10 @@ export type VitalsFood = {
   average: number
   stored: number
   onSale: boolean
-  minutesLeft?: number | null
+  /** Game months the stock lasts at the shortfall. */
+  monthsLeft?: number | null
+  /** The same in real minutes at the speed the game runs. */
+  realMinutesLeft?: number | null
   verdict: string
 }
 
@@ -645,7 +691,17 @@ export type Vitals = {
   foods: VitalsFood[]
   health?: Health
   unity?: Unity
-  thresholds: { criticalMinutes: number; watchMinutes: number; healthWatch: number }
+  /** Run-out within these real minutes: watch (yellow) and critical (red). */
+  thresholds: { yellowMinutes: number; redMinutes: number; healthWatch: number }
+  /** The player's settings for this save (the mod's config.json); missing from mods before 0.9.3. */
+  settings?: VitalsSettings
+  /** Chosen speed (1-20; a pause keeps it). */
+  speed: number
+  /** Measured over the last minute of unpaused play; null until there is one. */
+  measuredSpeed?: number | null
+  /** The speed the real minutes use: measured, else chosen. */
+  speedUsed: number
+  paused: boolean
 }
 
 /** A date in the game's calendar: year, month 1-12, day 1-30. */
@@ -664,6 +720,8 @@ export type HistorySeries = {
   name: string
   unit: string
   values: number[]
+  /** With `forecast=N`: the next N periods if the trend keeps going; missing when too recent or a single delivery. */
+  forecast?: number[]
 }
 
 /** /api/v1/mod/foreman/history: the game's own statistics over time. */
@@ -711,4 +769,37 @@ export type GameState = {
   unlockedRecipes: string[]
   unlockedCrops?: string[]
   multipliers: { farmYieldPct: number; foodConsumptionPct: number } & Record<string, number>
+}
+
+/** The minutes and alerts switch the vitals are judged by: the mod's settings for this save. */
+export type VitalsSettings = {
+  yellowMinutes: number
+  redMinutes: number
+  /** Off: no pop-ups, sound or notifications in any browser; the levels stay. */
+  alertsEnabled: boolean
+  /** What was changed to make the values agree (red set at or above yellow). */
+  note?: string
+}
+
+/** One of Foreman's settings: /api/v1/mod/foreman/settings. Each kind has its own value fields. */
+export type ModSetting = {
+  name: string
+  kind: "number" | "integer" | "bool" | "string"
+  description: string
+  numberValue?: number
+  numberDefault?: number
+  min?: number
+  max?: number
+  boolValue?: boolean
+  boolDefault?: boolean
+  textValue?: string
+  textDefault?: string
+  /** Differs from the default. */
+  changed: boolean
+}
+
+/** /api/v1/mod/foreman/settings */
+export type SettingsResponse = {
+  note: string
+  settings: ModSetting[]
 }
