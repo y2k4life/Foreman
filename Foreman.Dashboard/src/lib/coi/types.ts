@@ -693,6 +693,8 @@ export type Vitals = {
   unity?: Unity
   /** Run-out within these real minutes: watch (yellow) and critical (red). */
   thresholds: { yellowMinutes: number; redMinutes: number; healthWatch: number }
+  /** The player's settings for this save (the mod's config.json); missing from mods before 0.9.3. */
+  settings?: VitalsSettings
   /** Chosen speed (1-20; a pause keeps it). */
   speed: number
   /** Measured over the last minute of unpaused play; null until there is one. */
@@ -767,4 +769,37 @@ export type GameState = {
   unlockedRecipes: string[]
   unlockedCrops?: string[]
   multipliers: { farmYieldPct: number; foodConsumptionPct: number } & Record<string, number>
+}
+
+/** The minutes and alerts switch the vitals are judged by: the mod's settings for this save. */
+export type VitalsSettings = {
+  yellowMinutes: number
+  redMinutes: number
+  /** Off: no pop-ups, sound or notifications in any browser; the levels stay. */
+  alertsEnabled: boolean
+  /** What was changed to make the values agree (red set at or above yellow). */
+  note?: string
+}
+
+/** One of Foreman's settings: /api/v1/mod/foreman/settings. Each kind has its own value fields. */
+export type ModSetting = {
+  name: string
+  kind: "number" | "integer" | "bool" | "string"
+  description: string
+  numberValue?: number
+  numberDefault?: number
+  min?: number
+  max?: number
+  boolValue?: boolean
+  boolDefault?: boolean
+  textValue?: string
+  textDefault?: string
+  /** Differs from the default. */
+  changed: boolean
+}
+
+/** /api/v1/mod/foreman/settings */
+export type SettingsResponse = {
+  note: string
+  settings: ModSetting[]
 }

@@ -9,6 +9,7 @@ using Foreman.Application.Domain.Population;
 using Foreman.Application.Domain.Power;
 using Foreman.Application.Domain.Recipes;
 using Foreman.Application.Domain.Research;
+using Foreman.Application.Domain.Settings;
 using Foreman.Application.Domain.Ships;
 using Foreman.Application.Domain.Terrain;
 using Foreman.Application.Domain.Unity;
@@ -37,6 +38,7 @@ namespace Foreman.Application.Json;
     typeof(RecipesResponse),
     typeof(RecipesState),
     typeof(ResearchResponse),
+    typeof(SettingsResponse),
     typeof(ShipsResponse),
     typeof(TerrainResponse),
     typeof(UnityResponse),

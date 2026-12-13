@@ -209,7 +209,7 @@ function useGameAlertSound(state: AlertsState) {
     const critical = data.alerts.filter((a) => a.style === "Critical" && !a.suppressed).map((a) => `${a.kind}|${a.entityId ?? a.about ?? ""}`)
     const fresh = seen.current ? critical.filter((key) => !seen.current!.has(key)) : []
     seen.current = new Set(critical)
-    if (fresh.length > 0 && state.prefs.gameAlertSound && state.speaking) {
+    if (fresh.length > 0 && state.prefs.gameAlertSound && state.speaking && !state.alertsOff) {
       state.playSound()
     }
   }, [data, state])

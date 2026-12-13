@@ -1,11 +1,14 @@
 import type { NextRequest } from "next/server"
 
-import { mockResponse } from "@/lib/coi/mock"
+import { mockPostSettings, mockResponse } from "@/lib/coi/mock"
 
-// Read-only proxy to the game's web API, so the browser never needs CORS and the page works from any origin.
-// Only GET, and only the read routes: the game's /api/v1/command route (which controls the game) is never reachable.
+// Proxy to the game's web API, so the browser never needs CORS and the page works from any origin. GET for the read
+// routes, POST for Foreman's own settings and nothing else: the game's /api/v1/command route (which controls the game)
+// is never reachable.
 const GAME_API = process.env.COI_WEB_API ?? "http://127.0.0.1:3073"
 const ALLOWED = ["api/v1/game-info", "api/v1/server-info", "api/v1/products", "api/v1/icons", "api/v1/mod/foreman"]
+/** The only route a POST may reach: it changes Foreman's own settings, never the factory. */
+const POST_ALLOWED = "api/v1/mod/foreman/settings"
 
 // Typed directly, not with the generated RouteContext: `npm run export` leaves this route out, so that type is missing there.
 export async function GET(request: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
@@ -33,9 +36,39 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ path: s
       },
     })
   } catch {
-    return Response.json(
-      { error: "unreachable", message: `The game's web API at ${GAME_API} did not answer.` },
-      { status: 502 },
-    )
+    return unreachable()
   }
+}
+
+export async function POST(request: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
+  const { path } = await ctx.params
+  const route = path.join("/")
+  if (route !== POST_ALLOWED) {
+    return Response.json({ error: "route not allowed" }, { status: 403 })
+  }
+
+  const body = await request.text()
+  if (process.env.COI_MOCK === "1") {
+    return mockPostSettings(body)
+  }
+
+  try {
+    const upstream = await fetch(`${GAME_API}/${route}`, {
+      method: "POST",
+      headers: { "content-type": request.headers.get("content-type") ?? "application/json" },
+      body,
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    })
+    return new Response(upstream.body, {
+      status: upstream.status,
+      headers: { "content-type": upstream.headers.get("content-type") ?? "application/json", "cache-control": "no-store" },
+    })
+  } catch {
+    return unreachable()
+  }
+}
+
+function unreachable() {
+  return Response.json({ error: "unreachable", message: `The game's web API at ${GAME_API} did not answer.` }, { status: 502 })
 }

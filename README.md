@@ -120,7 +120,9 @@ claude mcp add --scope user --transport http foreman http://localhost:3074/mcp
 
 ## Safe to use
 
-- **Read-only.** Foreman changes nothing in your game. Add it to or remove it from any save.
+- **Read-only, except its own settings.** Foreman changes nothing in your factory. The only thing it writes is its
+  own settings (when a Vitals row turns yellow or red, alerts on or off), which the game keeps in the save. Add it to
+  or remove it from any save.
 - **Stays on your computer.** The mod only adds read-only pages to the game's own web server, which accepts
   connections from this computer only. Foreman opens no internet connections. The advisor talks only to the game
   and to the AI app that started it; what your AI app does with the answers is up to that app.

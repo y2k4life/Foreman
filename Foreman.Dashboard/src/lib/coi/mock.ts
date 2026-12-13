@@ -32,11 +32,17 @@ import type {
   Ships,
   Unity,
   Vitals,
+  SettingsResponse,
+  ModSetting,
+  VitalsSettings,
   VitalsLevel,
   VitalsRow,
   VitalsRunOut,
   World,
 } from "./types"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+
 import { forecastOf, MAX_FORECAST } from "./trend"
 
 const DATE = "58-7-12"
@@ -584,6 +590,7 @@ export function mockResponse(route: string, params: URLSearchParams): Response {
     case "api/v1/mod/foreman/research": return json(research())
     case "api/v1/mod/foreman/terrain": return json(terrain())
     case "api/v1/mod/foreman/vitals": return json(vitals())
+    case "api/v1/mod/foreman/settings": return json(modSettings())
     case "api/v1/mod/foreman/recipes": return json(gameData())
     case "api/v1/mod/foreman/recipes/state": return json(gameState())
     case "api/v1/mod/foreman/history": return json(vitalsHistory(params))
@@ -874,6 +881,123 @@ function withRunOut(row: Omit<VitalsRow, "runOut">, runOut: VitalsRunOut): Vital
   return { ...row, level: rank[runOut.level] > rank[row.levelNow] ? runOut.level : row.levelNow, runOut }
 }
 
+/** The mod's own config.json: the demo has the same settings, defaults, limits and descriptions as the game. */
+type ConfigEntry = { default: number | boolean | string; is_integer?: boolean; description?: string; min?: number; max?: number; max_length?: number; regex?: string }
+
+let mockConfig: Record<string, ConfigEntry> | undefined
+let mockSettingsList: ModSetting[] | undefined
+
+/** The demo's settings for "this save": read once from the mod's config.json, kept in the dev server's memory, changed by POST like the game's. */
+function mockSettings(): ModSetting[] {
+  if (mockSettingsList) {
+    return mockSettingsList
+  }
+
+  try {
+    mockConfig = JSON.parse(readFileSync(join(process.cwd(), "..", "Foreman", "src", "Foreman", "config.json"), "utf8")) as Record<string, ConfigEntry>
+  } catch {
+    mockConfig = { yellowMinutes: { default: 60, is_integer: true, min: 5, max: 600 }, redMinutes: { default: 30, is_integer: true, min: 1, max: 600 }, alertsEnabled: { default: true } }
+  }
+
+  mockSettingsList = Object.entries(mockConfig)
+    .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
+    .map(([name, entry]): ModSetting => {
+      const base = { name, description: entry.description ?? "", changed: false }
+      if (typeof entry.default === "boolean") {
+        return { ...base, kind: "bool", boolValue: entry.default, boolDefault: entry.default }
+      }
+
+      if (typeof entry.default === "string") {
+        return { ...base, kind: "string", textValue: entry.default, textDefault: entry.default }
+      }
+
+      return { ...base, kind: entry.is_integer ? "integer" : "number", numberValue: entry.default, numberDefault: entry.default, min: entry.min, max: entry.max }
+    })
+  return mockSettingsList
+}
+
+/** /api/v1/mod/foreman/settings */
+function modSettings(): SettingsResponse {
+  return {
+    note: "Foreman's settings for this save (the mod's config.json, saved with the save). The game's Mods window sets them when a game starts or Foreman is added to a save; after that, POST this route (the dashboard's Settings page does).",
+    settings: mockSettings().map((s) => ({ ...s })),
+  }
+}
+
+/** The settings in /vitals, made to agree as the mod does (red set at or above yellow: the smaller is red). */
+function mockVitalsSettings(): VitalsSettings {
+  const value = (name: string) => mockSettings().find((s) => s.name === name)
+  const yellow = value("yellowMinutes")?.numberValue ?? 60
+  const red = value("redMinutes")?.numberValue ?? 30
+  const alertsEnabled = value("alertsEnabled")?.boolValue ?? true
+  if (red > yellow) {
+    return { yellowMinutes: red, redMinutes: yellow, alertsEnabled, note: `red (${red} min) was set above yellow (${yellow} min): red is used at ${yellow} and yellow at ${red}` }
+  }
+
+  return red === yellow
+    ? { yellowMinutes: yellow, redMinutes: red, alertsEnabled, note: `red and yellow are both ${red} min: a row goes from ok straight to red` }
+    : { yellowMinutes: yellow, redMinutes: red, alertsEnabled }
+}
+
+/** POST /api/v1/mod/foreman/settings in the demo: the game's checks (name, type, integer, min, max), all or nothing. */
+export function mockPostSettings(body: string): Response {
+  const headers = { "x-coi-mock": "1", "cache-control": "no-store" }
+  const refuse = (message: string) => Response.json({ error: "invalidRequest", message }, { status: 400, headers })
+  let values: unknown
+  try {
+    values = JSON.parse(body)
+  } catch {
+    return refuse('The body is not valid JSON. Send a JSON object of setting names and values, e.g. {"redMinutes": 45}.')
+  }
+
+  if (typeof values !== "object" || values === null || Array.isArray(values) || Object.keys(values).length === 0) {
+    return refuse('Send a JSON object of setting names and values, e.g. {"redMinutes": 45}.')
+  }
+
+  const errors: string[] = []
+  for (const [name, value] of Object.entries(values)) {
+    const setting = mockSettings().find((s) => s.name === name)
+    if (!setting) {
+      errors.push(`Unknown setting '${name}'. Settings: ${mockSettings().map((s) => s.name).join(", ")}.`)
+    } else if (setting.kind === "string") {
+      const entry = mockConfig?.[name]
+      if (typeof value !== "string") {
+        errors.push(`Value for '${name}' must be a string.`)
+      } else if (entry?.max_length != null && value.length > entry.max_length) {
+        errors.push(`Value for '${name}' exceeds max length of ${entry.max_length}.`)
+      } else if (entry?.regex != null && !new RegExp(entry.regex).test(value)) {
+        errors.push(`Value for '${name}' does not match required pattern.`)
+      }
+    } else if (setting.kind === "bool" ? typeof value !== "boolean" : typeof value !== "number" || (setting.kind === "integer" && !Number.isInteger(value))) {
+      errors.push(`Value for '${name}' must be ${setting.kind === "bool" ? "a boolean" : setting.kind === "integer" ? "an integer" : "a number"}.`)
+    } else if (typeof value === "number" && setting.min != null && value < setting.min) {
+      errors.push(`Value ${value} for '${name}' is below minimum ${setting.min}.`)
+    } else if (typeof value === "number" && setting.max != null && value > setting.max) {
+      errors.push(`Value ${value} for '${name}' is above maximum ${setting.max}.`)
+    }
+  }
+
+  if (errors.length > 0) {
+    return refuse(errors.join(" "))
+  }
+
+  for (const [name, value] of Object.entries(values)) {
+    const setting = mockSettings().find((s) => s.name === name)!
+    if (typeof value === "boolean") {
+      setting.boolValue = value
+      setting.changed = value !== setting.boolDefault
+    } else if (typeof value === "string") {
+      setting.textValue = value
+      setting.changed = value !== setting.textDefault
+    } else {
+      setting.numberValue = value as number
+      setting.changed = value !== setting.numberDefault
+    }
+  }
+
+  return Response.json(modSettings(), { headers })
+}
+
 /** /api/v1/mod/foreman/vitals: oil backed up by full diesel storage (supplies watch), tofu short (food watch), a cold going round. */
 function vitals(): Vitals {
   // Chosen 2x, the game manages 1.8x (3x for 6 seconds of the demo cycle).
@@ -967,7 +1091,8 @@ function vitals(): Vitals {
       ],
     },
     unity: unity(),
-    thresholds: { yellowMinutes: 60, redMinutes: 30, healthWatch: 5 },
+    thresholds: { yellowMinutes: mockVitalsSettings().yellowMinutes, redMinutes: mockVitalsSettings().redMinutes, healthWatch: 5 },
+    settings: mockVitalsSettings(),
     speed: demoSpeed().chosen,
     measuredSpeed: speed,
     speedUsed: speed,

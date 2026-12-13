@@ -35,7 +35,8 @@ https://github.com/y2k4life/foreman
 
 Safe to use
 ===========
-Read-only: Foreman changes nothing in your game. It only adds read-only pages to the game's own web server, which
+Read-only, except its own settings: Foreman changes nothing in your factory; the only thing it writes is its own
+settings, which the game keeps in the save. It only adds pages to the game's own web server, which
 accepts connections from this computer only, and it opens no internet connections.
 
 For tinkerers
@@ -62,8 +63,9 @@ Every number comes from read-only JSON routes on the game's web server (port 307
   /api/v1/mod/foreman/terrain     the map summed over ?cell= tile cells: land/sea, height, sea depth, ore within ?depth=
                           tiles, mine tower areas (cached 60 s)
   /api/v1/mod/foreman/vitals      the death-spiral check: ten fixed rows (power, maintenance, supplies, workers, food,
-                          health, Unity, housing, needs, waste), each critical / watch / ok from fixed
-                          thresholds, a verdict, every food eaten against average production, health by
+                          health, Unity, housing, needs, waste), each critical / watch / ok from what happens
+                          now and when it runs out in real minutes (yellow under 60, red under 30 by
+                          default, see Settings below), a verdict, every food eaten against average production, health by
                           cause and Unity by source
   /api/v1/mod/foreman/recipes     the game data itself: products, buildings, every recipe per building (per cycle and
                           per minute), farm crops, animal farms, settlement needs per 100 people, the research
@@ -73,6 +75,17 @@ Every number comes from read-only JSON routes on the game's web server (port 307
   /api/v1/mod/foreman/history     the death-spiral numbers over time, from the statistics the game records (back to the
                           start of the save): electricity, maintenance per tier, Unity, health, people, needs
                           met; ?range=days|months|years, ?count= values per series
+  /api/v1/mod/foreman/settings    Foreman's settings for this save (below)
+
+Settings (saved in each save; set in the game's Mods window when a new game starts, changed later on the
+dashboard's Settings page or with POST /api/v1/mod/foreman/settings):
+  yellowMinutes   60   a Vitals row turns yellow when it runs out within this many real minutes
+  redMinutes      30   ... and red within this many (keep it below yellowMinutes)
+  alertsEnabled   on   dashboard pop-ups, sound and browser notifications
+  and how alerts reach you: redPopup, redSound, volumePercent (60), redNotification, yellowPopup (off),
+  speedPopup, recoveredPopup, gameAlertSound (off), quietWhenPaused, repeatMinutes (5), recoverMinutes (2),
+  mutedRows; each explained in the game's Mods window and on the dashboard's Settings page
+
 Any program on this computer can read them: a browser, a spreadsheet, scripts.
 
 Source and license (MIT): https://github.com/y2k4life/foreman

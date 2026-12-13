@@ -51,6 +51,7 @@
 		<UpToDateCheckInput Include="manifest.json">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</UpToDateCheckInput>
+		<UpToDateCheckInput Include="config.json" />
 	</ItemGroup>
 
 	<!-- The application layer (response models and shared logic), shipped as Foreman.Application.dll next to
@@ -344,6 +345,7 @@
 	element -->
 	<Target Name="DeployToModsFolder" AfterTargets="PostBuildEvent" Condition=" '$(DeployToModsFolder)' == 'true' AND '$(ProjectDir)' != '*Undefined*' ">
 		<Copy SourceFiles="$(ProjectDir)\manifest.json" DestinationFolder="$(COI_MODS)\$(TargetName)\" />
+		<Copy SourceFiles="$(ProjectDir)\config.json" DestinationFolder="$(COI_MODS)\$(TargetName)\" />
 		<Copy SourceFiles="$(ProjectDir)\readme.txt" DestinationFolder="$(COI_MODS)\$(TargetName)" ContinueOnError="true" />
 		<Copy SourceFiles="$(ThirdPartyNotices)" DestinationFolder="$(COI_MODS)\$(TargetName)\" />
 		<Copy SourceFiles="$(TargetPath)" DestinationFolder="$(COI_MODS)\$(TargetName)\" />
@@ -365,7 +367,7 @@
 			<PackageStage>$(ProjectDir)$(IntermediateOutputPath)package\</PackageStage>
 		</PropertyGroup>
 		<RemoveDir Directories="$(PackageStage)" />
-		<Copy SourceFiles="$(ProjectDir)manifest.json;$(ProjectDir)readme.txt;$(TargetPath);$(TargetDir)Foreman.Application.dll;$(ThirdPartyNotices)" DestinationFolder="$(PackageStage)$(TargetName)\" />
+		<Copy SourceFiles="$(ProjectDir)manifest.json;$(ProjectDir)config.json;$(ProjectDir)readme.txt;$(TargetPath);$(TargetDir)Foreman.Application.dll;$(ThirdPartyNotices)" DestinationFolder="$(PackageStage)$(TargetName)\" />
 		<Copy SourceFiles="@(AssetBundles)" DestinationFolder="$(PackageStage)$(TargetName)\AssetBundles" />
 		<Copy SourceFiles="@(DashboardFiles)" DestinationFiles="@(DashboardFiles->'$(PackageStage)$(TargetName)\dashboard\%(RecursiveDir)%(Filename)%(Extension)')" />
 		<MakeDir Directories="$(ArtifactsDir)" />

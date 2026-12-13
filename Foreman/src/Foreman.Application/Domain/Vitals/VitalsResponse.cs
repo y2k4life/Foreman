@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Foreman.Application.Domain.Population;
 using Foreman.Application.Domain.Unity;
+using Foreman.Application.Vitals;
 
 namespace Foreman.Application.Domain.Vitals;
 
@@ -23,6 +24,9 @@ public sealed class VitalsResponse
     public UnityResponse? Unity { get; set; }
 
     public VitalsThresholds Thresholds { get; set; } = new VitalsThresholds();
+
+    /// <summary>The player's settings in use (the mod's config.json, saved in each save): the minutes and alerts on or off.</summary>
+    public VitalsSettings Settings { get; set; } = VitalsSettings.Default;
 
     /// <summary>The speed chosen in the game (1x to 20x; pausing does not change it).</summary>
     public int Speed { get; set; }

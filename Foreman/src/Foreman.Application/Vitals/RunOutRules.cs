@@ -10,35 +10,14 @@ namespace Foreman.Application.Vitals;
 /// <summary>
 /// When a vital runs out, in real time. The trend of each row's measure gives the game months until it reaches its
 /// line (a stock empty, a headroom or room at 0); divided by the speed the game runs at, that is real minutes. Under
-/// <see cref="YellowMinutes"/> it is watch, under <see cref="RedMinutes"/> critical: red means start now and there is
-/// still time, not too late. One game month is a minute of play at 1x.
+/// the yellow minutes it is watch, under the red minutes critical (<see cref="RunOutClock"/>, from the player's
+/// <see cref="VitalsSettings"/>): red means start now and there is still time, not too late. One game month is a
+/// minute of play at 1x.
 /// </summary>
 public static class RunOutRules
 {
-    /// <summary>Runs out within this many real minutes: watch (yellow).</summary>
-    public const double YellowMinutes = 60;
-
-    /// <summary>Runs out within this many real minutes: critical (red).</summary>
-    public const double RedMinutes = 30;
-
     /// <summary>Real minutes past which a run-out is not counted down: the row holds (10 hours).</summary>
     public const double HoldsMinutes = 600;
-
-    /// <summary>The slowest speed counted, so a game that barely runs does not give endless minutes.</summary>
-    private const double MinSpeed = 0.1;
-
-    /// <summary>Game months as real minutes at <paramref name="speed"/> (1 game month = 1 minute at 1x).</summary>
-    public static double RealMinutes(double gameMonths, double speed) => gameMonths / Math.Max(speed, MinSpeed);
-
-    /// <summary>The level for real minutes left, no worse than <paramref name="max"/>.</summary>
-    public static VitalsLevel LevelOf(double? realMinutes, VitalsLevel max)
-    {
-        VitalsLevel level = realMinutes is not double minutes ? VitalsLevel.Ok
-            : minutes < RedMinutes ? VitalsLevel.Critical
-            : minutes < YellowMinutes ? VitalsLevel.Watch
-            : VitalsLevel.Ok;
-        return level > max ? max : level;
-    }
 
     /// <summary>
     /// A stock that empties at the trend of its made − used (<see cref="Trend.OfFlows"/>): maintenance, a supply,
@@ -48,7 +27,7 @@ public static class RunOutRules
     /// only when the stock fell too: <paramref name="storedMonths"/> (the stock each game month, oldest first) shows
     /// whether it did. A refill that used a lot for a month or two while the stock held is not a new rate.
     /// </summary>
-    public static VitalsRunOut Stock(string measure, string unit, double stored, Trend? trend, double speed,
+    public static VitalsRunOut Stock(string measure, string unit, double stored, Trend? trend, RunOutClock clock,
         VitalsLevel max = VitalsLevel.Critical, IReadOnlyList<double>? storedMonths = null)
     {
         var runOut = new VitalsRunOut { Measure = measure, Unit = unit, Now = stored, Line = "empty", MaxLevel = max };
@@ -101,7 +80,7 @@ public static class RunOutRules
             }
         }
 
-        return Finish(runOut, months, speed, isLevel: false);
+        return Finish(runOut, months, clock, isLevel: false);
     }
 
     /// <summary>
@@ -109,13 +88,13 @@ public static class RunOutRules
     /// spare workers, health. <paramref name="now"/> is the level now; at or below <paramref name="line"/> it is there.
     /// </summary>
     public static VitalsRunOut Level(string measure, string unit, double now, double line, string lineText, Trend? trend,
-        double speed, VitalsLevel max = VitalsLevel.Critical)
+        RunOutClock clock, VitalsLevel max = VitalsLevel.Critical)
     {
         var runOut = new VitalsRunOut { Measure = measure, Unit = unit, Now = now, Line = lineText, MaxLevel = max };
         if (now <= line)
         {
             runOut.State = "now";
-            return Finish(runOut, 0, speed, isLevel: true);
+            return Finish(runOut, 0, clock, isLevel: true);
         }
 
         if (!Fitted(runOut, trend, isLevel: true))
@@ -127,11 +106,11 @@ public static class RunOutRules
         {
             // A change 3 to 7 months ago: too few months since then for a slope.
             runOut.State = "average";
-            return Finish(runOut, null, speed, isLevel: true);
+            return Finish(runOut, null, clock, isLevel: true);
         }
 
         runOut.State = "trend";
-        return Finish(runOut, trend.MonthsToLine(now, line), speed, isLevel: true);
+        return Finish(runOut, trend.MonthsToLine(now, line), clock, isLevel: true);
     }
 
     /// <summary>
@@ -155,18 +134,18 @@ public static class RunOutRules
     /// over eaten − made. Nothing made: the game's months as they are (<see cref="Estimate"/>). Made at least as fast
     /// as eaten: it holds.
     /// </summary>
-    public static VitalsRunOut Food(string measure, double? gameMonths, double eaten, double made, double speed)
+    public static VitalsRunOut Food(string measure, double? gameMonths, double eaten, double made, RunOutClock clock)
     {
         if (gameMonths is not double months)
         {
-            return Estimate(measure, gameMonths, speed);
+            return Estimate(measure, gameMonths, clock);
         }
 
         if (made < eaten)
         {
             if (made <= 0)
             {
-                return Estimate(measure, months, speed);
+                return Estimate(measure, months, clock);
             }
 
             var runOut = new VitalsRunOut
@@ -174,7 +153,7 @@ public static class RunOutRules
                 Measure = measure, Unit = "months", Now = months, Line = "empty", MaxLevel = VitalsLevel.Critical,
                 State = "gap", ChangePerMonth = Round(made - eaten),
             };
-            Finish(runOut, months * eaten / (eaten - made), speed, isLevel: false);
+            Finish(runOut, months * eaten / (eaten - made), clock, isLevel: false);
             if (runOut.State == "gap")
             {
                 runOut.Text += $" ({Number(months)} game months stored, made {Number(made)} a game month on average, "
@@ -194,10 +173,10 @@ public static class RunOutRules
     }
 
     /// <summary>The game's own estimate in game months (months of food): no trend, the months as they are.</summary>
-    public static VitalsRunOut Estimate(string measure, double? gameMonths, double speed, VitalsLevel max = VitalsLevel.Critical)
+    public static VitalsRunOut Estimate(string measure, double? gameMonths, RunOutClock clock, VitalsLevel max = VitalsLevel.Critical)
     {
         var runOut = new VitalsRunOut { Measure = measure, Unit = "months", Now = gameMonths ?? 0, Line = "empty", MaxLevel = max, State = "estimate" };
-        return Finish(runOut, gameMonths, speed, isLevel: false);
+        return Finish(runOut, gameMonths, clock, isLevel: false);
     }
 
     /// <summary>The run-out to act on first: the highest level, then the fewest real minutes.</summary>
@@ -272,7 +251,7 @@ public static class RunOutRules
         return true;
     }
 
-    private static VitalsRunOut Finish(VitalsRunOut runOut, double? gameMonths, double speed, bool isLevel)
+    private static VitalsRunOut Finish(VitalsRunOut runOut, double? gameMonths, RunOutClock clock, bool isLevel)
     {
         if (gameMonths is not double months)
         {
@@ -286,7 +265,7 @@ public static class RunOutRules
             return runOut;
         }
 
-        double minutes = RealMinutes(months, speed);
+        double minutes = clock.RealMinutes(months);
         if (minutes >= HoldsMinutes && runOut.State is not "estimate" and not "now")
         {
             // A countdown many hours away helps nobody: it holds, as check_base says past 10 hours.
@@ -298,9 +277,9 @@ public static class RunOutRules
 
         runOut.GameMonthsLeft = Round(months);
         runOut.RealMinutesLeft = Round(minutes);
-        runOut.Level = LevelOf(minutes, runOut.MaxLevel);
+        runOut.Level = clock.LevelOf(minutes, runOut.MaxLevel);
         string when = months <= 0 ? $"at {runOut.Line} now" : $"{runOut.Line} in {FormatMinutes(minutes)}";
-        string game = months <= 0 ? "" : $" ({Round(months).ToString("0.#", CultureInfo.InvariantCulture)} game months at {FormatSpeed(speed)})";
+        string game = months <= 0 ? "" : $" ({Round(months).ToString("0.#", CultureInfo.InvariantCulture)} game months at {FormatSpeed(clock.Speed)})";
         string basis = runOut.State switch
         {
             "average" => $", at the average since a change {runOut.ChangedMonthsAgo} game months ago",
@@ -312,7 +291,7 @@ public static class RunOutRules
             _ => $", made − used {Number(runOut.ChangePerMonth)} a game month"
                 + (runOut.Significant && runOut.SlopePerMonth < 0 ? " and getting worse" : ""),
         };
-        string capped = runOut.MaxLevel < VitalsLevel.Critical && LevelOf(minutes, VitalsLevel.Critical) > runOut.MaxLevel
+        string capped = runOut.MaxLevel < VitalsLevel.Critical && clock.LevelOf(minutes, VitalsLevel.Critical) > runOut.MaxLevel
             ? " (no more than watch for this one)"
             : "";
         runOut.Text = $"{runOut.Measure}: {when}{game}{basis}{capped}";

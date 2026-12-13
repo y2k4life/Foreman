@@ -1,0 +1,41 @@
+{
+ "note": "Foreman's settings for this save (the mod's config.json, saved with the save). The game's Mods window sets them when a game starts or Foreman is added to a save; after that, POST this route (the dashboard's Settings page does).",
+ "settings": [
+  {
+   "name": "alertsEnabled",
+   "kind": "bool",
+   "description": "Dashboard alerts: pop-ups, sound and browser notifications when a Vitals row gets worse. Off: the rows still show their levels.",
+   "boolValue": true,
+   "boolDefault": true,
+   "changed": false
+  },
+  {
+   "name": "redMinutes",
+   "kind": "integer",
+   "description": "Vitals: a row turns red (critical) when it runs out within this many real minutes. Keep it below the yellow minutes.",
+   "numberValue": 45,
+   "numberDefault": 30,
+   "min": 1,
+   "max": 600,
+   "changed": true
+  },
+  {
+   "name": "yellowMinutes",
+   "kind": "integer",
+   "description": "Vitals: a row turns yellow (watch) when it runs out within this many real minutes of play at the speed the game runs.",
+   "numberValue": 60,
+   "numberDefault": 60,
+   "min": 5,
+   "max": 600,
+   "changed": false
+  },
+  {
+   "name": "zLabel",
+   "kind": "string",
+   "description": "Made up: a text setting, to cover the kind.",
+   "textValue": "Plant \"A\"",
+   "textDefault": "",
+   "changed": true
+  }
+ ]
+}

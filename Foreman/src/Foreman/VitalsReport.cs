@@ -49,7 +49,7 @@ internal sealed class VitalsReport
     private readonly FarmsResponse _farms;
     private readonly HistoryResponse _history;
     private readonly Func<ProductProto, ProductMonths> _productMonths;
-    private readonly double _speed;
+    private readonly RunOutClock _clock;
     private readonly List<SettlementInfo> _settlements;
     private readonly HashSet<string> _healthGroups = new HashSet<string>();
     private readonly Dictionary<string, ProductProto> _foodProducts = new Dictionary<string, ProductProto>();
@@ -68,11 +68,11 @@ internal sealed class VitalsReport
         FarmsResponse farms,
         HistoryResponse history,
         Func<ProductProto, ProductMonths> productMonths,
-        double speed)
+        RunOutClock clock)
     {
         _history = history;
         _productMonths = productMonths;
-        _speed = speed;
+        _clock = clock;
         _entities = entities;
         _products = products.ValueOrNull;
         _protos = protos.ValueOrNull;
@@ -132,8 +132,8 @@ internal sealed class VitalsReport
             Unity = _unity,
             Thresholds = new VitalsThresholds
             {
-                YellowMinutes = RunOutRules.YellowMinutes,
-                RedMinutes = RunOutRules.RedMinutes,
+                YellowMinutes = _clock.Settings.YellowMinutes,
+                RedMinutes = _clock.Settings.RedMinutes,
                 HealthWatch = HealthWatch,
             },
         };
@@ -171,13 +171,13 @@ internal sealed class VitalsReport
         List<double>? storedMonths, VitalsLevel max = VitalsLevel.Critical)
     {
         (List<double> madeMonths, List<double> usedMonths) = Aligned(made, used);
-        return RunOutRules.Stock(measure, unit, stored, Trend.OfFlows(madeMonths, usedMonths, null), _speed, max, storedMonths);
+        return RunOutRules.Stock(measure, unit, stored, Trend.OfFlows(madeMonths, usedMonths, null), _clock, max, storedMonths);
     }
 
     /// <summary>A level's run-out to <paramref name="line"/> from its monthly values; null when the game has none.</summary>
     private VitalsRunOut LevelRunOut(string measure, string unit, double now, List<double> values, double line, string lineText,
         VitalsLevel max = VitalsLevel.Critical) =>
-        values.Count == 0 ? null : RunOutRules.Level(measure, unit, now, line, lineText, Trend.Of(values), _speed, max);
+        values.Count == 0 ? null : RunOutRules.Level(measure, unit, now, line, lineText, Trend.Of(values), _clock, max);
 
     private static string Format(double value) => Math.Round(value, 2).ToString("0.##", CultureInfo.InvariantCulture);
 
@@ -626,7 +626,7 @@ internal sealed class VitalsReport
         VitalsRunOut foodLeft = RunOutRules.Worst(_settlements
             .Where(settlement => settlement.Population > 0)
             .Select(settlement => RunOutRules.Food(several ? $"food in settlement {settlement.Id}" : "food",
-                settlement.MonthsOfFood, eaten, made, _speed)));
+                settlement.MonthsOfFood, eaten, made, _clock)));
         if (foodLeft is not null)
         {
             why.Add(foodLeft.Text);
@@ -648,7 +648,7 @@ internal sealed class VitalsReport
 
         // One food running out only costs its group's health bonus (-4%) when no other food of that group keeps up;
         // people eat its share from the rest. A watch, never a spiral by itself.
-        foreach (FoodBalance food in foods.Where(food => IsShort(food) && RunOutRules.LevelOf(food.RealMinutesLeft, VitalsLevel.Watch) != VitalsLevel.Ok))
+        foreach (FoodBalance food in foods.Where(food => IsShort(food) && _clock.LevelOf(food.RealMinutesLeft, VitalsLevel.Watch) != VitalsLevel.Ok))
         {
             bool covered = foods.Any(other => other.Category == food.Category && other.Product != food.Product
                 && !IsShort(other) && other.Average > 0.01);
@@ -856,7 +856,7 @@ internal sealed class VitalsReport
                     OnSale = food.Satisfied,
                     MonthsLeft = food.PerMonth > average + 0.01 ? Math.Round(stored / (food.PerMonth - average), 2) : null,
                 };
-                line.RealMinutesLeft = line.MonthsLeft is double left ? Math.Round(RunOutRules.RealMinutes(left, _speed), 1) : null;
+                line.RealMinutesLeft = line.MonthsLeft is double left ? Math.Round(_clock.RealMinutes(left), 1) : null;
                 line.Verdict = VerdictOf(line);
                 _foods.Add(line);
             }

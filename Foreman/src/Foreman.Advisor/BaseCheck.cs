@@ -133,7 +133,7 @@ internal sealed class BaseCheck
 
     /// <summary>Game months as "~N game months (~M real min at Sx)", the way the vitals rows give time.</summary>
     private string Left(double gameMonths) =>
-        $"~{Fmt(gameMonths)} game months ({RunOutRules.FormatMinutes(RunOutRules.RealMinutes(gameMonths, Speed))} at {RunOutRules.FormatSpeed(Speed)})";
+        $"~{Fmt(gameMonths)} game months ({RunOutRules.FormatMinutes(RunOutClock.At(Speed).RealMinutes(gameMonths))} at {RunOutRules.FormatSpeed(Speed)})";
 
     /// <summary>Uneven products whose stock falls in a steady line: listed as running out, not as uneven.</summary>
     private readonly HashSet<string> _promoted = [];

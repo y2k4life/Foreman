@@ -165,6 +165,11 @@
   "redMinutes": 30,
   "healthWatch": 5
  },
+ "settings": {
+  "yellowMinutes": 60,
+  "redMinutes": 30,
+  "alertsEnabled": true
+ },
  "speed": 1,
  "measuredSpeed": 0.97,
  "speedUsed": 0.97,

@@ -2,11 +2,12 @@
 
 import * as React from "react"
 
-import { useGameInfo, useVitals } from "@/hooks/use-coi"
+import { toast } from "sonner"
+
+import { postModSettings, useGameInfo, useModSettings, useVitals } from "@/hooks/use-coi"
 import {
   addNotices,
   demoNotices,
-  DEFAULT_PREFS,
   levelCounts,
   parseStore,
   readAll,
@@ -19,6 +20,7 @@ import {
   type AlertPrefs,
   type AlertStore,
 } from "@/lib/coi/alerts"
+import { prefsOf, saveSettingsOf, withMuted } from "@/lib/coi/mod-settings"
 
 /** Only the tab holding this lock plays sounds and sends notifications; the others show badges and toasts. */
 const SPEAKER_LOCK = "foreman-alerts"
@@ -29,8 +31,8 @@ const CHANNEL = "foreman-alerts"
 export type NotifyPermission = NotificationPermission | "unsupported"
 
 export type AlertsState = {
+  /** The save's alert settings (mod settings), the defaults until the game answers. */
   prefs: AlertPrefs
-  setPrefs: (prefs: AlertPrefs) => void
   memory: AlertMemory | undefined
   /** What the bell lists, newest first. */
   notices: AlertNotice[]
@@ -54,6 +56,8 @@ export type AlertsState = {
   /** The one click browsers need: unlocks sound and asks for notifications. */
   enable: () => Promise<void>
   counts: { watch: number; critical: number }
+  /** Alerts are off for this save in the mod's settings: nothing is delivered, in any browser. */
+  alertsOff: boolean
   /** Plays the alert sound now (the speaking tab, sound unlocked). */
   playSound: (volume?: number) => void
 }
@@ -70,9 +74,9 @@ export function useAlertsState(): AlertsState {
   return state
 }
 
-// The settings and memory live in localStorage, read through useSyncExternalStore: other tabs' changes arrive as
+// The memory and the bell's list live in localStorage (the settings are the save's), read through useSyncExternalStore: other tabs' changes arrive as
 // "storage" events, this tab's own writes notify the listeners directly.
-const SERVER_STORE: AlertStore = { prefs: DEFAULT_PREFS, notices: [] }
+const SERVER_STORE: AlertStore = { notices: [] }
 const listeners = new Set<() => void>()
 let cachedRaw: string | null | undefined
 let cachedStore: AlertStore = SERVER_STORE
@@ -153,6 +157,10 @@ function playTones(context: AudioContext, volume: number) {
  */
 export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) => void): AlertsState {
   const vitals = useVitals()
+  const modSettings = useModSettings()
+  const save = React.useMemo(() => saveSettingsOf(modSettings.data?.settings), [modSettings.data])
+  const prefs = React.useMemo(() => prefsOf(save), [save])
+  const prefsRef = React.useRef(prefs)
   const info = useGameInfo()
   const store = React.useSyncExternalStore(subscribeStore, readStore, () => SERVER_STORE)
   const noLocks = React.useSyncExternalStore(noSubscribe, () => !navigator.locks, () => false)
@@ -170,6 +178,37 @@ export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) 
   React.useEffect(() => {
     deliverRef.current = deliver
   }, [deliver])
+
+  React.useEffect(() => {
+    prefsRef.current = prefs
+  }, [prefs])
+
+  // Browsers allow sound only after the person clicks or types on the page, once per load: the first click or key
+  // anywhere on the dashboard turns it on, so the Settings button is not needed after every reload. Notifications are
+  // not asked here: that is a browser prompt, only from the button.
+  React.useEffect(() => {
+    if (typeof AudioContext === "undefined") {
+      return
+    }
+
+    const unlock = () => {
+      audio.current ??= new AudioContext()
+      void audio.current.resume().then(() => {
+        if (audio.current?.state === "running") {
+          setSoundReady(true)
+          window.removeEventListener("pointerdown", unlock)
+          window.removeEventListener("keydown", unlock)
+        }
+      })
+    }
+
+    window.addEventListener("pointerdown", unlock)
+    window.addEventListener("keydown", unlock)
+    return () => {
+      window.removeEventListener("pointerdown", unlock)
+      window.removeEventListener("keydown", unlock)
+    }
+  }, [])
 
   // One tab speaks: the lock is held until the tab closes, then the next tab gets it.
   React.useEffect(() => {
@@ -228,7 +267,7 @@ export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) 
     }
 
     const current = readStore()
-    const step = stepAlerts(current.memory, vitals.data, info.data, current.prefs, Date.now())
+    const step = stepAlerts(current.memory, vitals.data, info.data, prefsRef.current, Date.now())
     writeStore({ ...current, memory: step.memory, notices: addNotices(current.notices, step.events, Date.now()) })
     for (const event of step.events) {
       deliverRef.current(event, true)
@@ -243,22 +282,21 @@ export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) 
   const markAllRead = React.useCallback(() => update((s) => (s.notices.some((n) => !n.read) ? { ...s, notices: readAll(s.notices) } : s)), [update])
   const clearNotices = React.useCallback(() => update((s) => ({ ...s, notices: [] })), [update])
   const fillDemo = React.useCallback(() => update((s) => ({ ...s, notices: demoNotices(Date.now()) })), [update])
-  const startOver = React.useCallback(() => update((s) => ({ prefs: s.prefs, notices: [] })), [update])
-
-  const setPrefs = React.useCallback((prefs: AlertPrefs) => update((s) => ({ ...s, prefs })), [update])
+  const startOver = React.useCallback(() => update(() => ({ notices: [] })), [update])
 
   const snooze = React.useCallback(
     (area: string, minutes: number) => update((s) => (s.memory ? { ...s, memory: snoozeRow(s.memory, area, minutes) } : s)),
     [update],
   )
 
+  // Muting is a setting of the save: saved in the game at once, so every browser and the Settings page follow.
   const setMuted = React.useCallback(
-    (area: string, muted: boolean) =>
-      update((s) => {
-        const rest = s.prefs.muted.filter((a) => a !== area)
-        return { ...s, prefs: { ...s.prefs, muted: muted ? [...rest, area] : rest } }
-      }),
-    [update],
+    (area: string, muted: boolean) => {
+      postModSettings({ mutedRows: withMuted(save.mutedRows, area, muted) }).catch((e: unknown) =>
+        toast.error("Could not save the muted rows", { description: e instanceof Error ? e.message : undefined }),
+      )
+    },
+    [save.mutedRows],
   )
 
   const enable = React.useCallback(async () => {
@@ -276,10 +314,10 @@ export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) 
   const playSound = React.useCallback(
     (volume?: number) => {
       if (audio.current?.state === "running") {
-        playTones(audio.current, volume ?? store.prefs.volume)
+        playTones(audio.current, volume ?? prefs.volume)
       }
     },
-    [store.prefs.volume],
+    [prefs.volume],
   )
 
   const test = React.useCallback(() => {
@@ -292,8 +330,7 @@ export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) 
   const counts = React.useMemo(() => levelCounts(vitals.data), [vitals.data])
 
   return {
-    prefs: store.prefs,
-    setPrefs,
+    prefs,
     memory: store.memory,
     notices: store.notices,
     unread: store.notices.filter((n) => !n.read).length,
@@ -309,6 +346,7 @@ export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) 
     permission,
     enable,
     counts,
+    alertsOff: vitals.data?.settings?.alertsEnabled === false,
     playSound,
   }
 }
