@@ -229,3 +229,16 @@ test("alerts off in the mod's settings: nothing is said; turning them on again s
   assert.deepEqual(steps[4].events.map((e) => [e.area, e.kind, e.level]), [["FOOD", "worse", "watch"]], "power not again, food is new")
   assert.equal(steps[2].memory.rows.POWER.alerted, "critical", "the memory followed while off")
 })
+
+test("alerts turned on while paused: the red rows are said when the game runs", () => {
+  const off = (v: Vitals): Vitals => ({ ...v, settings: { yellowMinutes: 60, redMinutes: 30, alertsEnabled: false } })
+  const { steps } = run([
+    { v: off(vitals([row("POWER", "critical", 10)])) },
+    { v: vitals([row("POWER", "critical", 10)]), paused: true },
+    { v: vitals([row("POWER", "critical", 10)]) },
+    { v: vitals([row("POWER", "critical", 10)]) },
+  ])
+  assert.deepEqual(steps[1].events, [], "on, but paused: quiet")
+  assert.deepEqual(steps[2].events.map((e) => [e.area, e.level]), [["POWER", "critical"]], "running: said now")
+  assert.deepEqual(steps[3].events, [], "once")
+})

@@ -71,7 +71,7 @@ const alertMemorySchema = z.object({
   playSeconds: z.number(),
   lastPoll: z.number(),
   rows: z.record(z.string(), rowMemorySchema),
-  /** Alerts were off in the mod's settings at the last read: turning them on says every red row again. */
+  /** Alerts were off in the mod's settings (or turned on while quiet): the next read that may speak says every red row again. */
   off: z.boolean().optional(),
 })
 
@@ -229,7 +229,9 @@ export function stepAlerts(memory: AlertMemory | undefined, vitals: Vitals, info
   const gap = Math.min(Math.max(0, (now - memory.lastPoll) / 1000), MAX_POLL_GAP_SECONDS)
   const play = memory.playSeconds + (info.isPaused ? 0 : gap)
   const quiet = (info.isPaused && prefs.quietWhenPaused) || off
-  const backOn = memory.off === true && !off
+  // Alerts turned on again while the game is paused (quiet): the red rows are still owed, said when it runs.
+  const backOn = memory.off === true && !quiet
+  const owed = off || (memory.off === true && quiet)
   const rows: Record<string, RowMemory> = { ...memory.rows }
   const events: AlertEvent[] = []
 
@@ -320,7 +322,7 @@ export function stepAlerts(memory: AlertMemory | undefined, vitals: Vitals, info
     rows[row.area] = next
   }
 
-  return { memory: { ...memory, playSeconds: play, lastPoll: now, rows, off }, events, baseline: false }
+  return { memory: { ...memory, playSeconds: play, lastPoll: now, rows, off: owed }, events, baseline: false }
 }
 
 /** Silences a row for `minutes` of play. */

@@ -96,6 +96,19 @@ export function AlertWatcher({ children }: { children: React.ReactNode }) {
     stateRef.current = state
   }, [state])
 
+  // Alerts turned off for this save: the row pop-ups still open close too (red ones stay until closed otherwise).
+  const rowAreas = Object.keys(state.memory?.rows ?? {}).join(",")
+  React.useEffect(() => {
+    if (!state.alertsOff) {
+      return
+    }
+
+    for (const area of rowAreas.split(",").filter((a) => a.length > 0)) {
+      toast.dismiss(`alert-${area}`)
+      toast.dismiss(`alert-${area}-critical`)
+    }
+  }, [state.alertsOff, rowAreas])
+
   useTabTitle(state.counts.watch + state.counts.critical, pathname)
   useFaviconDot(state.counts.critical > 0 ? "critical" : state.counts.watch > 0 ? "watch" : null)
   useGameAlertSound(state)

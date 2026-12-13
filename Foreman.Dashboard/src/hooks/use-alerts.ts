@@ -219,8 +219,14 @@ export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) 
 
     const controller = new AbortController()
     let release: (() => void) | undefined
+    let disposed = false
     locks
       .request(SPEAKER_LOCK, { signal: controller.signal }, () => {
+        // Granted after this effect was cleaned up (a remount raced the lock): give it back at once, or no tab speaks.
+        if (disposed) {
+          return undefined
+        }
+
         setLockHeld(true)
         return new Promise<void>((resolve) => {
           release = resolve
@@ -231,6 +237,7 @@ export function useAlertsEngine(deliver: (event: AlertEvent, speaking: boolean) 
       })
 
     return () => {
+      disposed = true
       controller.abort()
       release?.()
     }
