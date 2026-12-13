@@ -9,7 +9,7 @@ and written with both the Foreman writer and Newtonsoft, which must give the sam
   one node in `network.json` has a made-up name with characters that need escaping (quote, backslash, tab, a control
   character, emoji, U+2028, accented and CJK letters).
 - `alerts.json` is made up: no alert was showing when the answers were taken.
-- `settings.json` is made up from `config.json`, with `redMinutes` changed and a text setting (`zLabel`) Foreman does
+- `settings.json` is made up from `config.json` (all 15 settings, `redMinutes` and `mutedRows` changed) plus a decimal setting (`zScale`) Foreman does
   not have, so every kind is covered.
 
 File names follow the route and its query: `power_seconds_120_series_true.json` is

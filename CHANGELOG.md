@@ -73,6 +73,7 @@ dashboard.
   `check_base` gives times left as game months and real minutes at the speed the game runs (before, "min" meant game
   months).
 - "Read-only" is now "read-only, except its own settings" in the README, the mod's readme and its description.
+- Dashboard: a wrench as the tab icon and the logo (was the framework's default icon and a radar).
 
 ### Fixed
 

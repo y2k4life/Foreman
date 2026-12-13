@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { RadarIcon } from "lucide-react"
+import { WrenchIcon } from "lucide-react"
 
 import { NavMain } from "@/components/nav-main"
 import { NavStatus } from "@/components/nav-status"
@@ -41,7 +41,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <SidebarMenuItem>
             <SidebarMenuButton asChild className="data-[slot=sidebar-menu-button]:p-1.5!">
               <Link href="/">
-                <RadarIcon className="size-5!" />
+                <WrenchIcon className="size-5!" />
                 <span className="text-base font-semibold">Foreman</span>
               </Link>
             </SidebarMenuButton>
