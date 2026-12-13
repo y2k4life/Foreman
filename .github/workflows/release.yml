@@ -38,8 +38,9 @@ jobs:
             Write-Error "Versions differ: mod $version, mcpb $bundle, advisor $advisor. Set all three to the same version."
             exit 1
           }
-          & ./.github/scripts/changelog-section.ps1 $version > $null
-          if ($LASTEXITCODE -ne 0 -or -not $?) { exit 1 }
+          # A script that ends normally sets no exit code: check its success ($?), not $LASTEXITCODE.
+          $null = & ./.github/scripts/changelog-section.ps1 $version
+          if (-not $?) { exit 1 }
           gh release view "v$version" --repo $env:GITHUB_REPOSITORY *> $null
           $exists = $LASTEXITCODE -eq 0
           if ($exists) { Write-Output "::notice::Release v$version already exists; nothing to do. Bump the version to release again." }
