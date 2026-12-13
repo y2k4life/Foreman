@@ -54,7 +54,9 @@ export function AlertMenu() {
         {notices.length === 0 ? (
           <p className="px-3 py-6 text-center text-sm text-muted-foreground">No alerts yet. They come when a Vitals row gets worse, the speed changes a level, or a row is back to normal.</p>
         ) : (
-          <ScrollArea className="max-h-96">
+          // The viewport is height: 100%, which a max-height on the root does not size: the cap goes on the viewport,
+          // no taller than 24rem nor than the room under the bell less the header and footer.
+          <ScrollArea className="overflow-hidden [&>[data-slot=scroll-area-viewport]]:max-h-[min(24rem,calc(var(--radix-popover-content-available-height)-6rem))]">
             <ul className="divide-y">
               {notices.map((notice) => (
                 <NoticeItem key={notice.id} notice={notice} onOpen={() => onOpenChange(false)} />

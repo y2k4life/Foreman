@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { usePathname, useRouter } from "next/navigation"
+import { GaugeIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Toaster } from "@/components/ui/sonner"
@@ -31,11 +32,21 @@ export function AlertWatcher({ children }: { children: React.ReactNode }) {
 
       const { prefs } = state
       const openVitals = { label: "Open Vitals", onClick: () => router.push("/vitals") }
-      // A new id each time: reusing one only updates a pop-up still open, so a second alert would not show.
-      const id = `alert-${event.area}-${Date.now()}`
+      // One pop-up per row at a time: the newest alert of a row replaces the row's pop-up still open, whatever its
+      // kind, so nothing piles up (timers pause while the tab is hidden, behind the game). Red, which stays until
+      // closed, has its own id: sonner keeps a pop-up's time left when it is updated, so a red turned into a yellow
+      // would never go. A new pop-up of one kind closes the row's pop-up of the other.
+      const rowToast = (sticky: boolean): string => {
+        toast.dismiss(sticky ? `alert-${event.area}` : `alert-${event.area}-critical`)
+        return sticky ? `alert-${event.area}-critical` : `alert-${event.area}`
+      }
+
       if (event.kind === "speed") {
         if (prefs.speedToast) {
-          toast.info(event.title, { id, description: event.text, action: openVitals })
+          // The level the speed moved the row to, in its colour (yellow bar and gauge for watch), as the bell lists it.
+          const show = event.level === "critical" ? toast.error : event.level === "watch" ? toast.warning : toast.info
+          const color = event.level === "critical" ? "text-status-critical" : event.level === "watch" ? "text-status-warning" : "text-primary"
+          show(event.title, { id: rowToast(false), description: event.text, action: openVitals, icon: <GaugeIcon className={`size-4 ${color}`} /> })
         }
 
         return
@@ -43,7 +54,10 @@ export function AlertWatcher({ children }: { children: React.ReactNode }) {
 
       if (event.kind === "recovered") {
         if (prefs.recoveredToast) {
-          toast.success(event.title, { id, description: event.text })
+          toast.success(event.title, { id: rowToast(false), description: event.text })
+        } else {
+          // Back to normal: the row's red pop-up has nothing left to say.
+          toast.dismiss(`alert-${event.area}-critical`)
         }
 
         return
@@ -51,7 +65,7 @@ export function AlertWatcher({ children }: { children: React.ReactNode }) {
 
       if (event.level === "critical") {
         if (prefs.redToast) {
-          toast.error(event.title, { id, description: event.text, duration: Infinity, closeButton: true, action: openVitals })
+          toast.error(event.title, { id: rowToast(true), description: event.text, duration: Infinity, action: openVitals })
         }
 
         if (speaking && event.loud && prefs.redSound) {
@@ -71,7 +85,7 @@ export function AlertWatcher({ children }: { children: React.ReactNode }) {
       }
 
       if (event.level === "watch" && prefs.yellowToast) {
-        toast.warning(event.title, { id, description: event.text, action: openVitals })
+        toast.warning(event.title, { id: rowToast(false), description: event.text, action: openVitals })
       }
     },
     [router],
@@ -91,6 +105,8 @@ export function AlertWatcher({ children }: { children: React.ReactNode }) {
       {children}
       <Toaster
         position="bottom-right"
+        // Every pop-up can be closed: red stays until closed, the others also go on their own.
+        closeButton
         toastOptions={{
           // The icon and a bar on the left in the Vitals colors; the text stays readable on the popover background.
           classNames: {

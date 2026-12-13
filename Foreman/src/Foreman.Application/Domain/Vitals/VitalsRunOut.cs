@@ -46,7 +46,8 @@ public sealed class VitalsRunOut
     /// (a jump for the better in the last 2 to 4 months, a fix: no level until it is confirmed), <c>shift</c> (a jump
     /// for the worse in the last 2 to 4 months: counted at once), <c>tooRecent</c> (under 8 months of history),
     /// <c>batches</c> (one month far above the rest: a delivery or a new source; waiting for more months), <c>holds</c> (not heading for the line), <c>now</c> (at
-    /// the line already) or <c>estimate</c> (the game's own months, such as months of food).
+    /// the line already), <c>estimate</c> (the game's own months, such as months of food, when nothing is made) or
+    /// <c>gap</c> (food: the stock over what is eaten beyond what is made).
     /// </summary>
     public string State { get; set; } = "";
 
