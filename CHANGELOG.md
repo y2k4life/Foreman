@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Charts: a dotted forecast of the next months if the trend keeps going, after a "now" line, on the History charts
+  (Vitals and Overview, with a Forecast switch), each food's stock on the Food page and a product's made and used on
+  the Products page. History route: `forecast=N` gives each series its next N periods. Foreman Advisor: `live_history`
+  says "at this rate" per series.
 - Dashboard alerts: when a Vitals row gets worse, red gives a pop-up that stays, a sound
   and a browser notification; every pop-up has a close button, and each row has one pop-up at a time (its newest alert
   replaces it, back to normal closes the red); yellow shows on the Vitals badge, the tab title and the tab icon. A speed change that alone moves a row says so.
@@ -39,6 +43,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   I holds, organic fertilizer, compost and ammonia still show their stock and run-out ("made into Fertilizer I, which
   holds") but no longer turn the row yellow or red, nor alert: the stock between two machines swings in batches, and the
   chemical plant falls back on its other recipe. When Fertilizer I itself runs out, its inputs count again.
+- Products: "running out" is in real minutes at the speed the game really runs, yellow under 60 and red under 30, as
+  on Vitals (was game minutes with red under 10); hover for the game months.
 - Vitals: the supplies row is short: each product with its stock and when it runs out, the soonest first ("Mechanical Parts 40, empty in ~13 min · Diesel 400, holds").
 - Dashboard: the Vitals rows show the run-out line in its colour; the Food page's "lasts" times are real minutes.
 - Foreman Advisor: the VITALS table shows each row's run-out.

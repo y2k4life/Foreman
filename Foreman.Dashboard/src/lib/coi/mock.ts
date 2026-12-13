@@ -37,6 +37,7 @@ import type {
   VitalsRunOut,
   World,
 } from "./types"
+import { forecastOf, MAX_FORECAST } from "./trend"
 
 const DATE = "58-7-12"
 
@@ -978,11 +979,17 @@ function vitals(): Vitals {
  * /api/v1/mod/foreman/history: a base that grows. Power headroom shrinks until new turbines land, Maintenance I dips
  * below use for a while after an expansion, Unity runs a deficit while an edict is on, health losses rise at the end.
  */
+function withForecast(series: HistorySeries, periods: number): HistorySeries {
+  const forecast = forecastOf(series.values, periods).map((v) => Math.round(v * 10) / 10)
+  return forecast.length > 0 ? { ...series, forecast } : series
+}
+
 function vitalsHistory(params: URLSearchParams): History {
   const range = (params.get("range") ?? "months") as HistoryRange
   const max = range === "years" ? 57 : 120 // the demo save is in year 58
   const count = Math.min(max, Math.max(1, Number(params.get("count") ?? max) || max))
   const scale = range === "days" ? 1 / 30 : range === "years" ? 12 : 1
+  const forecast = range === "days" ? 0 : Math.min(MAX_FORECAST, Math.max(0, Number(params.get("forecast") ?? 0) || 0))
   const start = max - count
   const at = (f: (t: number) => number) => Array.from({ length: count }, (_, i) => Math.round(Math.max(0, f((start + i + 1) / max)) * 10) / 10)
   const wobble = (t: number, seed: number) => Math.sin(t * 40 + seed) * 0.04 + Math.sin(t * 97 + seed * 3) * 0.02
@@ -1026,7 +1033,8 @@ function vitalsHistory(params: URLSearchParams): History {
     note: "Each series is oldest first and ends with the last full period before 'now'.",
     range,
     now: { year: 58, month: 7, day: 12 },
-    series,
+    // Like the mod: each series' next N periods from its trend (the demo fits only the periods shown).
+    series: forecast > 0 ? series.map((x) => withForecast(x, forecast)) : series,
   }
 }
 

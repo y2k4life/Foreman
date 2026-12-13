@@ -94,6 +94,16 @@ export const useWells = () => useCoi<Wells>("api/v1/mod/foreman/wells", EVERY.sl
 export const usePopulation = () => useCoi<Population>("api/v1/mod/foreman/population", EVERY.live)
 export const usePower = () => useCoi<Power>("api/v1/mod/foreman/power?seconds=120&series=true", EVERY.live)
 export const useResearch = () => useCoi<Research>("api/v1/mod/foreman/research", EVERY.slow)
+/**
+ * Game months per real minute, to turn months left into real minutes: the speed the game really runs at (measured,
+ * from /vitals), else the chosen speed, else 1.
+ */
+export function useSpeed(): number {
+  const vitals = useVitals()
+  const info = useGameInfo()
+  return vitals.data?.speedUsed || info.data?.speed || 1
+}
+
 export const useVitals = () => useCoi<Vitals>("api/v1/mod/foreman/vitals", EVERY.live, ALERT_READ)
 /** The game data (products, recipes, crops, foods); built once per game, so read rarely. */
 export const useGameData = () => useCoi<GameData>("api/v1/mod/foreman/recipes", EVERY.catalog)
@@ -103,8 +113,8 @@ export const useTerrain = () => useCoi<Terrain>("api/v1/mod/foreman/terrain?cell
 export const useLayout = () => useCoi<Layout>("api/v1/mod/foreman/layout", EVERY.slow)
 export const useMachineDetail = () => useCoi<BuildingsDetail>("api/v1/mod/foreman/buildings?detail=true", EVERY.slow)
 /** The death-spiral numbers over time from the game's own statistics (Foreman history route). */
-export const useVitalsHistory = (range: HistoryRange = "months", count = 12) =>
-  useCoi<History>(`api/v1/mod/foreman/history?range=${range}&count=${count}`, EVERY.slow)
+export const useVitalsHistory = (range: HistoryRange = "months", count = 12, forecast = 0) =>
+  useCoi<History>(`api/v1/mod/foreman/history?range=${range}&count=${count}${forecast > 0 ? `&forecast=${forecast}` : ""}`, EVERY.slow)
 export const useStats = () => useCoi<ProductStats>("api/v1/products/stats?series=stored,storageCapacity,produced,consumed,producedByImport", EVERY.live)
 
 export function useNetwork() {

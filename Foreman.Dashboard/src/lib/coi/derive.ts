@@ -163,14 +163,17 @@ export function storageTotals(storages: StorageView[]): Map<string, StorageTotal
   return totals
 }
 
-/** A shortfall whose stock lasts longer than this (10 hours) is a slow drift, not a countdown. */
-export const DRIFT_MINUTES = 600
+/** Real minutes left (game months ÷ the speed): yellow under 60, red under 30, the same rule as the Vitals rows. */
+export const YELLOW_MINUTES = 60
+export const RED_MINUTES = 30
+/** A run-out further away than this many real minutes (10 hours) holds: no countdown, as on Vitals. */
+export const HOLDS_MINUTES = 600
 
 /**
  * How a product's balance reads once last month is checked against the year (same rules as check_base):
  * - runningOut: short last month and over the year (a real trend; imports and empty stock count too)
  * - delivery: short, but one of its storages is full, so its makers wait on full output: move it, don't build more
- * - drift: short in both, but the stock lasts DRIFT_MINUTES or more
+ * - drift: short in both, but the stock lasts HOLDS_MINUTES (real) or more
  * - uneven: short in only one of the two: ship loads, harvests and mining come in batches
  */
 export type ProductTrend = "runningOut" | "delivery" | "drift" | "uneven"
@@ -191,7 +194,7 @@ export type ProductRow = {
   /** Comes in by cargo ship (over the year). */
   imported: boolean
   trend: ProductTrend | null
-  /** Minutes until empty at the year's rate; only for a real, non-imported shortfall (trend runningOut). */
+  /** Real minutes until empty at the year's rate and the speed; only for a real, non-imported shortfall (trend runningOut). */
   minutesLeft: number | null
 }
 
@@ -204,7 +207,8 @@ function comparisonYear(stats: ProductStats): { index: number; months: number } 
     : { index: PERIODS.indexOf("thisYear"), months: monthsIn("thisYear", stats.date) ?? 12 }
 }
 
-export function productRows(stats: ProductStats, names: Names, period: Period = "lastMonth", totals?: Map<string, StorageTotal>): ProductRow[] {
+/** `speed`: game months per real minute (the measured speed from /vitals), to turn the stock's months into real minutes. */
+export function productRows(stats: ProductStats, names: Names, period: Period = "lastMonth", totals?: Map<string, StorageTotal>, speed = 1): ProductRow[] {
   const index = PERIODS.indexOf(period)
   const months = monthsIn(period, stats.date) ?? 1
   const lastMonth = PERIODS.indexOf("lastMonth")
@@ -221,14 +225,15 @@ export function productRows(stats: ProductStats, names: Names, period: Period = 
       const inStorage = totals?.get(id)
       const monthShort = monthNet < -0.01
       const yearShort = yearNet < -0.01
-      const lasts = (net: number) => (net < 0 ? stored / -net : Infinity)
+      // Real minutes the stock lasts at a net per game month.
+      const lasts = (net: number) => (net < 0 ? stored / -net / speed : Infinity)
       let trend: ProductTrend | null = null
       if (monthShort && yearShort) {
         trend = stored <= 0 || imported ? "runningOut"
           : (inStorage?.full ?? 0) > 0 ? "delivery"
-          : lasts(yearNet) >= DRIFT_MINUTES ? "drift"
+          : lasts(yearNet) >= HOLDS_MINUTES ? "drift"
           : "runningOut"
-      } else if (monthShort !== yearShort && stored > 0 && !(inStorage?.full) && lasts(monthShort ? monthNet : yearNet) < DRIFT_MINUTES) {
+      } else if (monthShort !== yearShort && stored > 0 && !(inStorage?.full) && lasts(monthShort ? monthNet : yearNet) < HOLDS_MINUTES) {
         trend = "uneven"
       }
       return {
@@ -243,27 +248,30 @@ export function productRows(stats: ProductStats, names: Names, period: Period = 
         yearNet,
         imported,
         trend,
-        minutesLeft: trend === "runningOut" && !imported && stored > 0 ? stored / -yearNet : null,
+        minutesLeft: trend === "runningOut" && !imported && stored > 0 ? lasts(yearNet) : null,
       }
     })
     // Pollution is tracked as a virtual product; it is not something to stock or supply.
     .filter((r) => !r.id.startsWith("Product_Virtual_") && (r.made > 0 || r.used > 0 || r.stored > 0))
 }
 
-/** When a product's stock runs out: from the trend when there is one, else from the period totals. */
-export type TimeLeft = { minutes: number; confirmed: boolean; fromTrend: boolean }
+/** When a product's stock runs out: `minutes` in real minutes at the speed, `months` in game months. */
+export type TimeLeft = { minutes: number; months: number; confirmed: boolean; fromTrend: boolean }
 
 /**
- * Minutes until empty for a product row. With a trend (the last minutes, see trend.ts), the trend decides: its
- * forecast or its unconfirmed warning, whichever is sooner, within the drift horizon; a trend that holds means no
- * countdown even when the totals say short. Without one, the totals' countdown (`minutesLeft`).
+ * Real minutes until empty for a product row, at `speed` (the measured speed). With a trend (the last game months,
+ * see trend.ts), the trend decides: its forecast or its unconfirmed warning, whichever is sooner, unless it holds
+ * (HOLDS_MINUTES or more); a trend that holds means no countdown even when the totals say short. Without one, the
+ * totals' countdown (`minutesLeft`, already real minutes).
  */
-export function timeLeft(row: ProductRow, trend: Trend | undefined): TimeLeft | null {
+export function timeLeft(row: ProductRow, trend: Trend | undefined, speed = 1): TimeLeft | null {
   if (trend) {
     const soonest = soonestEmpty(trend, row.stored)
-    return soonest && soonest.minutes < DRIFT_MINUTES ? { ...soonest, fromTrend: true } : null
+    if (!soonest) return null
+    const minutes = soonest.minutes / speed
+    return minutes < HOLDS_MINUTES ? { minutes, months: soonest.minutes, confirmed: soonest.confirmed, fromTrend: true } : null
   }
-  return row.minutesLeft !== null ? { minutes: row.minutesLeft, confirmed: true, fromTrend: false } : null
+  return row.minutesLeft !== null ? { minutes: row.minutesLeft, months: row.minutesLeft * speed, confirmed: true, fromTrend: false } : null
 }
 
 // ---------------------------------------------------------------- cargo ship imports
