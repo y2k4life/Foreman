@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Vitals: the Workers row no longer turns red minutes into a new game. Spare workers fall fast while you build, and
+  the run-out read that as running out ("0 spare in ~18 min"). Like housing, its run-out now goes no higher than
+  yellow; workers missing or held back now still make the row red.
+
 ## [0.9.3] - 2026-12-12
 
 Alerts: Foreman tells you when something will run out, in real minutes at the speed you play, with a pop-up, a sound

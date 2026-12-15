@@ -84,6 +84,23 @@ public sealed class RunOutRulesTests
     }
 
     [Fact]
+    public void NewGameBuildOutStopsAtWatch()
+    {
+        // A new game (0.9.4): population flat at 90, workers needed 12 → 34 in 9 months while building, 56 spare now.
+        // The trend reaches 0 spare in under 30 real minutes at 1x, but it falls only because the player builds:
+        // spare workers stop at watch; missing or withheld workers now still make the row critical.
+        double[] spare = { 78, 77, 71, 68, 68, 61, 56, 56, 56 };
+        Trend? trend = Trend.Of(spare);
+        VitalsRunOut uncapped = RunOutRules.Level("spare workers", "people", 56, 0, "0 spare", trend, RunOutClock.At(1));
+        VitalsRunOut runOut = RunOutRules.Level("spare workers", "people", 56, 0, "0 spare", trend, RunOutClock.At(1), VitalsLevel.Watch);
+
+        Assert.Equal(VitalsLevel.Critical, uncapped.Level);
+        Assert.Equal(VitalsLevel.Watch, runOut.Level);
+        Assert.Equal(uncapped.RealMinutesLeft, runOut.RealMinutesLeft);
+        Assert.Contains("no more than watch", runOut.Text);
+    }
+
+    [Fact]
     public void FallingLevelReachesItsLine()
     {
         // Power headroom 900 kW falling 20 kW a month: 45 game months, 45 real minutes at 1x: watch.
