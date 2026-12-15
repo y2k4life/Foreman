@@ -575,10 +575,13 @@ internal sealed class VitalsReport
 
     /// <summary>
     /// The game counts free workers as the people with a home, less those withheld, less the workers needed; so spare
-    /// workers move with population − workers needed, and both are in the history.
+    /// workers move with population − workers needed, and both are in the history. The run-out is no more than watch:
+    /// spare workers fall mostly because the player builds (a new game falls fast), a choice and not a drain; missing
+    /// or withheld workers now are what make the row critical (<see cref="WorkersNow"/>).
     /// </summary>
     private VitalsRow Workers() => RunOutRules.Apply(WorkersNow(), LevelRunOut("spare workers", "people",
-        _population.FreeWorkersOrMissing, Minus(Series("people.population"), Series("people.workersNeeded")), 0, "0 spare"));
+        _population.FreeWorkersOrMissing, Minus(Series("people.population"), Series("people.workersNeeded")), 0, "0 spare",
+        VitalsLevel.Watch));
 
     private VitalsRow WorkersNow()
     {
