@@ -54,6 +54,8 @@ by source, and charts going back to the start of the save, to see whether someth
 When a Vitals row gets worse while the dashboard is open in your browser, you hear about it, even with the game in
 front:
 
+![Vitals with a red pop-up and the bell's list](images/vitals.png)
+
 - **Red**: a pop-up that stays until you close it, two short tones and a browser notification. The same row sounds
   again at most every 5 play minutes.
 - **Yellow**: the Vitals badge in the sidebar, the count in the tab title and a dot on the tab icon.
@@ -79,6 +81,8 @@ sound, volume, notification), which other changes make a pop-up, how often a row
 rows. Change them there at any time and press **Save**: the same in every browser and for the Foreman Advisor. A new
 game starts from the defaults; the game's own **Mods** window shows them when a new game starts. With alerts off, no
 browser gives pop-ups, sound or notifications for that save; the Vitals rows still turn yellow and red.
+
+![Settings](images/settings.png)
 
 Windows turns on Do not disturb by itself while you play a game or use an app full screen: the notification then goes
 quietly to the notification centre instead of popping up (the sound still plays). To see it over the game, open
