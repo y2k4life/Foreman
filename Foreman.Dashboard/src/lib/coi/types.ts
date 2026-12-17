@@ -722,6 +722,8 @@ export type VitalsSupply = {
   impact: string[]
   /** Why it is not worse: "power still met by the other boilers". */
   impactNote?: string
+  /** Why it is in trouble now ("Farm (Potato) out of water"): shown first, next to its level. */
+  cause?: string
   fix?: VitalsSupplyFix
   /** Where it comes from, source first: [Crude oil, Distillation (stage II)] for diesel. */
   from?: VitalsChainStep[]

@@ -20,7 +20,7 @@ public sealed class VitalsSupplyFix
 
     public string? InputName { get; set; }
 
-    /// <summary>For <see cref="VitalsFixAction.Restore"/>: why they stopped.</summary>
+    /// <summary>For <see cref="VitalsFixAction.Restore"/>: what to do to start them again ("irrigate it or wait for rain").</summary>
     public string? Reason { get; set; }
 
     /// <summary>For a group supply: the member to make more of.</summary>

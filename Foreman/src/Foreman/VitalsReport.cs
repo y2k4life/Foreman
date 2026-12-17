@@ -592,7 +592,8 @@ internal sealed partial class VitalsReport
         }
 
         Dictionary<string, double> farmYieldPerMonth = _farms.Farms
-            .Where(farm => !farm.Paused)
+            // Farms making nothing now (paused, dry, no workers, ...) give nothing, whatever they would in a normal year.
+            .Where(farm => !FixRules.IsStopped(farm.State, farm.Paused))
             .SelectMany(farm => farm.YieldPerYear)
             .GroupBy(yield => yield.Product)
             .ToDictionary(group => group.Key, group => group.Sum(yield => yield.Quantity) / 12.0);
@@ -604,7 +605,10 @@ internal sealed partial class VitalsReport
             {
                 ProductBalance balance = BalanceOf(_foodProducts.TryGetValue(food.Product, out ProductProto product) ? product : null);
                 double farmAverage = farmYieldPerMonth.TryGetValue(food.Product, out double perMonth) ? perMonth : 0;
-                double average = farmAverage > 0 ? farmAverage : balance.YearMade;
+                // Nothing comes in while every farm or machine making it is paused or stopped: not last year's output.
+                double average = farmAverage > 0 ? farmAverage
+                    : product is not null && FixRules.AllStopped(MakersFor(product)) ? 0
+                    : balance.YearMade;
                 // The market's food sits in a global buffer, which the game already counts in the product's stored
                 // total; adding it again counted it twice. The larger of the two covers either case.
                 double stored = Math.Max(balance.Stored, food.Stored);

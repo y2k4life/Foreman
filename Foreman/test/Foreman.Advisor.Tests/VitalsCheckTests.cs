@@ -47,6 +47,7 @@ public class VitalsCheckTests
             UsedPerMonth = 18,
             Stored = 40,
             RealMinutesLeft = 13.2,
+            Cause = "Assembly III (1 of 2) starved on Steel",
             Impact = new List<string> { "Maintenance depot slows down", "Buildings break down" },
             From = new List<VitalsChainStep> { new VitalsChainStep { Name = "Steel" }, new VitalsChainStep { Name = "Assembly III" } },
             Fix = new VitalsSupplyFix { Action = VitalsFixAction.FeedInput, BuildingName = "Assembly III", Count = 1, Of = 2, InputName = "Steel" },
@@ -54,17 +55,17 @@ public class VitalsCheckTests
 
         string text = VitalsCheck.SupplyText(supply);
 
-        Assert.Contains("Mechanical parts (for Maintenance depots) CRITICAL: made 14/month, used 18/month, stock 40, empty in ~13.2 min", text);
+        Assert.Contains("Mechanical parts (for Maintenance depots) CRITICAL because Assembly III (1 of 2) starved on Steel: made 14/month, used 18/month, stock 40, empty in ~13.2 min", text);
         Assert.Contains("comes from Steel > Assembly III", text);
         Assert.Contains("if it runs out: Maintenance depot slows down > Buildings break down", text);
-        Assert.Contains("FIX: Assembly III (1 of 2) is starved on Steel: get more Steel to it", text);
+        Assert.Contains("FIX: get more Steel to Assembly III (1 of 2)", text);
     }
 
     [Fact]
-    public void GroupFixNamesTheFood()
+    public void StoppedFarmFixSaysWhatToDo()
     {
-        var fix = new VitalsSupplyFix { Action = VitalsFixAction.Restore, BuildingName = "Farm (Corn)", Count = 1, Of = 2, Reason = "out of water", ProductName = "Corn" };
+        var fix = new VitalsSupplyFix { Action = VitalsFixAction.Restore, BuildingName = "Farm (Corn)", Count = 1, Of = 2, Reason = "irrigate it or wait for rain", ProductName = "Corn" };
 
-        Assert.Equal("make more Corn. Farm (Corn) (1 of 2) stopped: out of water", VitalsCheck.FixText(fix));
+        Assert.Equal("Farm (Corn) (1 of 2): irrigate it or wait for rain", VitalsCheck.FixText(fix));
     }
 }

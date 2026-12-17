@@ -15,7 +15,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   made, the buildings that provide it and how they are doing, what those buildings run on, where that comes from, what
   stops if it runs out, and one fix worked out from the state of the buildings that make it ("Assembly III is starved
   on Steel", "build 1 more Distillation"). Food goes by food group, as the game feeds people: a food running short
-  only matters when its whole group does, and the fix names the food to make more of. The Foreman Advisor's VITALS
+  only matters when its whole group does, and the fix names the food to make more of. Each supply in trouble says why
+  first, under its name and in its colour ("Farm (Potato) out of water", "Assembly III starved on Steel", "Eaten
+  faster than it is made"), and a farm or machine that is paused or stopped counts as making nothing. The Foreman Advisor's VITALS
   table lists the same supplies and fixes.
 
 ### Changed

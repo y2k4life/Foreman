@@ -425,6 +425,12 @@ internal sealed partial class VitalsReport
         // Treats give no health: worth fixing, not a spiral.
         VitalsLevel max = health ? VitalsLevel.Critical : VitalsLevel.Watch;
         VitalsLevel level = stored <= 0 && eaten > 0 ? max : _clock.LevelOf(minutes, max);
+        // Every food of the group has stopped coming in (its farms paused): worth a look however long the stock lasts.
+        bool stopped = members.All(food => _foodProducts.TryGetValue(food.Product, out ProductProto p) && FixRules.AllStopped(MakersFor(p)));
+        if (stopped && eaten > 0)
+        {
+            level = Worse(level, VitalsLevel.Watch);
+        }
 
         string others = string.Join(" and ", groupIds.Where(id => id != category).Select(GroupName));
         var impact = new List<string> { $"No {name} on sale" };
@@ -449,6 +455,7 @@ internal sealed partial class VitalsReport
             Stored = stored,
             RealMinutesLeft = minutes,
             Impact = impact,
+            From = GroupChain(members.OrderByDescending(food => food.Eaten - food.Average).First()),
             Members = members.Select(food => new VitalsSupplyMember
             {
                 Product = food.Product,
@@ -464,7 +471,9 @@ internal sealed partial class VitalsReport
             // The food to make more of: the one furthest behind what is eaten of it.
             FoodBalance target = members.OrderByDescending(food => food.Eaten - food.Average).First();
             ProductProto product = _foodProducts.TryGetValue(target.Product, out ProductProto p) ? p : null;
-            VitalsSupplyFix fix = product is null ? null : FixFor(product, eaten - made);
+            List<MakerState> makers = product is null ? new List<MakerState>() : MakersFor(product);
+            supply.Cause = FixRules.CauseOf(makers, "eaten", made, eaten, stored);
+            VitalsSupplyFix fix = product is null ? null : FixRules.Choose(makers, eaten - made, BuildWith(product));
             if (fix is not null)
             {
                 fix.Product = target.Product;
@@ -474,6 +483,14 @@ internal sealed partial class VitalsReport
         }
 
         return supply;
+    }
+
+    /// <summary>Where a group comes from: the chain of its food furthest behind, then that food ("Farm > Potato").</summary>
+    private List<VitalsChainStep> GroupChain(FoodBalance food)
+    {
+        var chain = _foodProducts.TryGetValue(food.Product, out ProductProto product) ? ChainOf(product) ?? new List<VitalsChainStep>() : new List<VitalsChainStep>();
+        chain.Add(new VitalsChainStep { Id = food.Product, Name = food.Name, Kind = VitalsChainKind.Product });
+        return chain;
     }
 
     #endregion
@@ -517,7 +534,9 @@ internal sealed partial class VitalsReport
 
         if (supply.Level != VitalsLevel.Ok)
         {
-            supply.Fix = FixFor(product, balance.LastMonthUsed - balance.LastMonthMade);
+            List<MakerState> makers = MakersFor(product);
+            supply.Cause = FixRules.CauseOf(makers, "used", balance.LastMonthMade, balance.LastMonthUsed, balance.Stored);
+            supply.Fix = FixRules.Choose(makers, balance.LastMonthUsed - balance.LastMonthMade, BuildWith(product));
         }
 
         supply.From = ChainOf(product);
@@ -525,7 +544,8 @@ internal sealed partial class VitalsReport
     }
 
     /// <summary>The fix from the buildings that make it: machines with a recipe for it, and farms growing it.</summary>
-    private VitalsSupplyFix FixFor(ProductProto product, double shortPerMonth)
+    /// <summary>Every building that makes it, with its state: machines with a recipe for it, farms growing it.</summary>
+    private List<MakerState> MakersFor(ProductProto product)
     {
         var makers = new List<MakerState>();
         foreach ((Machine machine, MachineRecipeBinding binding) in MakersOf(product))
@@ -542,7 +562,7 @@ internal sealed partial class VitalsReport
             makers.Add(new MakerState(farm.Building, $"{farm.Name} ({product.Strings.Name.TranslatedString})", farm.State, farm.Paused, perMonth));
         }
 
-        return FixRules.Choose(makers, shortPerMonth, BuildWith(product));
+        return makers;
     }
 
     /// <summary>A machine that could make it, for when nothing does yet.</summary>

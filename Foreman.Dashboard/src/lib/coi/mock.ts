@@ -1088,6 +1088,7 @@ function demoVitals(): Vitals {
     product: "Product_Diesel", name: "Diesel", level: dieselRun.level, usedBy: "Diesel generator and vehicles",
     madePerMonth: 24, usedPerMonth: 38, stored: 1412, fedStraight: false, realMinutesLeft: dieselRun.realMinutesLeft,
     impact: [],
+    cause: "Used faster than it is made",
     fix: { action: "addBuildings", building: "DistillationTowerT2", buildingName: "Distillation (stage II)", count: 1, of: 1 },
     from: [
       { id: "Product_CrudeOil", name: "Crude oil", kind: "product" },
@@ -1104,6 +1105,7 @@ function demoVitals(): Vitals {
     madePerMonth: Math.round((18 - 208 / maintenanceMonths) * 10) / 10, usedPerMonth: 18, stored: 208, fedStraight: false,
     realMinutesLeft: partsRun.realMinutesLeft,
     impact: ["Maintenance depots slow down", "Maintenance I stock falls faster", "Machines and vehicles break down"],
+    cause: "Assembly III starved on Steel",
     fix: { action: "feedInput", building: "AssemblyElectrifiedT2", buildingName: "Assembly III", count: 1, of: 1, input: "Product_Steel", inputName: "Steel" },
     from: [
       { id: "Product_Steel", name: "Steel", kind: "product" },
@@ -1123,16 +1125,18 @@ function demoVitals(): Vitals {
   // The food market's supplies are the food groups, not the foods: people spread over the groups on sale, and within
   // a group over the foods in stock (Settlement.feedPopsFromCategories). A food running out only moves its eaters to
   // the others in its group; a group running out loses its 4% health and sends its people to the other groups.
-  const GROUPS: { id: string; name: string; impact: string[]; fix?: VitalsSupplyFix }[] = [
+  const GROUPS: { id: string; name: string; impact: string[]; cause?: string; fix?: VitalsSupplyFix }[] = [
     {
       id: "FoodCategory_Protein", name: "Protein",
       impact: ["No Protein on sale", "−4% health a month", "Its people eat Carbs and Vitamins instead"],
+      cause: "Food processor starved on Soybean",
       fix: { action: "feedInput", building: "FoodProcessor", buildingName: "Food processor", count: 1, of: 1, input: "Product_Soybean", inputName: "Soybean", product: "Product_Tofu", productName: "Tofu" },
     },
     {
       id: "FoodCategory_Carbs", name: "Carbs",
       impact: ["No Carbs on sale", "−4% health a month", "Its people eat Protein and Vitamins instead"],
-      fix: { action: "restore", building: "FarmT1", buildingName: "Farm (Corn)", count: 1, of: 2, reason: "fertility too low, feed it Fertilizer", product: "Product_Corn", productName: "Corn" },
+      cause: "Farm (Corn) (1 of 2) fertility too low",
+      fix: { action: "restore", building: "FarmT1", buildingName: "Farm (Corn)", count: 1, of: 2, reason: "feed it fertilizer", product: "Product_Corn", productName: "Corn" },
     },
     { id: "FoodCategory_Vitamins", name: "Vitamins", impact: ["No Vitamins on sale", "−4% health a month"] },
   ]
@@ -1147,7 +1151,7 @@ function demoVitals(): Vitals {
     return {
       product: g.id, name: g.name, level, usedBy: members.length === 1 ? `health, ${members[0].name} only` : "health",
       madePerMonth: Math.round(made * 100) / 100, usedPerMonth: Math.round(eaten * 100) / 100, stored, fedStraight: false, realMinutesLeft,
-      impact: g.impact, fix: level === "ok" ? undefined : g.fix,
+      impact: g.impact, cause: level === "ok" ? undefined : g.cause, fix: level === "ok" ? undefined : g.fix,
       members: members.map((x) => ({ product: x.product, name: x.name, madePerMonth: x.average, usedPerMonth: x.eaten, stored: x.stored })),
     }
   })

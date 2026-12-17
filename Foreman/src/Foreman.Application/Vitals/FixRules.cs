@@ -45,17 +45,18 @@ public sealed class MakerState
 /// </summary>
 public static class FixRules
 {
-    private static readonly Dictionary<string, string> s_stopped = new Dictionary<string, string>
+    /// <summary>Stopped states: what is wrong (the cause) and what to do about it (the fix).</summary>
+    private static readonly Dictionary<string, (string Cause, string ToDo)> s_stopped = new Dictionary<string, (string, string)>
     {
-        ["Broken"] = "broken: not enough maintenance",
-        ["NotEnoughWorkers"] = "not enough workers",
-        ["NotEnoughPower"] = "not enough power",
-        ["NotEnoughComputing"] = "not enough computing",
-        ["NoRecipes"] = "no recipe set",
-        ["NoCropSelected"] = "no crop set",
-        ["NotEnoughWater"] = "out of water",
-        ["LowFertility"] = "fertility too low, feed it fertilizer",
-        ["OutputFull"] = "its output is full: take it away",
+        ["Broken"] = ("broken", "get maintenance to it"),
+        ["NotEnoughWorkers"] = ("short of workers", "free up workers or build housing"),
+        ["NotEnoughPower"] = ("without power", "fix the power first: see Power"),
+        ["NotEnoughComputing"] = ("without computing", "build more computing"),
+        ["NoRecipes"] = ("has no recipe set", "set its recipe"),
+        ["NoCropSelected"] = ("has no crop set", "set a crop"),
+        ["NotEnoughWater"] = ("out of water", "irrigate it or wait for rain"),
+        ["LowFertility"] = ("fertility too low", "feed it fertilizer"),
+        ["OutputFull"] = ("output full", "take its output away"),
     };
 
     /// <summary>States in which a building makes what it should.</summary>
@@ -89,7 +90,7 @@ public static class FixRules
         if (stopped is not null)
         {
             VitalsSupplyFix fix = Fix(VitalsFixAction.Restore, stopped.First(), stopped.Count(), all);
-            fix.Reason = s_stopped[stopped.Key];
+            fix.Reason = s_stopped[stopped.Key].ToDo;
             return fix;
         }
 
@@ -112,6 +113,59 @@ public static class FixRules
 
     /// <summary>A state the fix rules count as making what it should.</summary>
     public static bool IsWorking(string state) => s_working.Contains(state);
+
+    /// <summary>
+    /// Every building that makes it is paused or stopped: nothing comes in now, whatever was made before. False when
+    /// nothing makes it (bought, or not built yet): that is not a stop.
+    /// </summary>
+    public static bool AllStopped(IReadOnlyList<MakerState> makers) =>
+        makers.Count > 0 && makers.All(maker => IsStopped(maker.State, maker.Paused));
+
+    /// <summary>Paused, or in a state where it makes nothing (broken, no workers, out of water, ...); not starved.</summary>
+    public static bool IsStopped(string state, bool paused) => paused || s_stopped.ContainsKey(state);
+
+    /// <summary>
+    /// Why a supply is in trouble, in the order a player would look: its makers paused, stopped (with why), starved
+    /// on an input; then used faster than made; then out of stock. Null when none of these holds.
+    /// </summary>
+    /// <param name="used">The verb for what uses it: "eaten" for food, "used" for the rest.</param>
+    public static string? CauseOf(IReadOnlyList<MakerState> makers, string used, double madePerMonth, double usedPerMonth, double stored)
+    {
+        int all = makers.Count;
+        List<MakerState> paused = makers.Where(m => m.Paused).ToList();
+        if (paused.Count > 0)
+        {
+            return $"{paused[0].Name}{Of(paused.Count, all)} paused";
+        }
+
+        IGrouping<string, MakerState>? stopped = makers
+            .Where(m => s_stopped.ContainsKey(m.State))
+            .GroupBy(m => m.State)
+            .OrderByDescending(g => g.Count())
+            .FirstOrDefault();
+        if (stopped is not null)
+        {
+            return $"{stopped.First().Name}{Of(stopped.Count(), all)} {s_stopped[stopped.Key].Cause}";
+        }
+
+        List<MakerState> starved = makers.Where(m => m.State == "NotEnoughInput").ToList();
+        if (starved.Count > 0)
+        {
+            MakerState one = starved.FirstOrDefault(m => m.StarvedOn is not null) ?? starved[0];
+            return $"{one.Name}{Of(starved.Count, all)} starved on {one.StarvedOnName ?? "an input"}";
+        }
+
+        if (usedPerMonth > madePerMonth + 0.01)
+        {
+            return all == 0 && madePerMonth <= 0 ? $"{Capital(used)}, and nothing makes it" : $"{Capital(used)} faster than it is made";
+        }
+
+        return stored <= 0 ? "Out of stock" : null;
+    }
+
+    private static string Of(int count, int all) => all > 1 ? $" ({count} of {all})" : "";
+
+    private static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
 
     private static VitalsSupplyFix Fix(VitalsFixAction action, MakerState maker, int count, int of) => new VitalsSupplyFix
     {

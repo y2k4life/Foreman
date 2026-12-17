@@ -88,7 +88,7 @@ internal sealed class VitalsCheck
         string runsOut = s.Stored <= 0 ? "EMPTY" : s.RealMinutesLeft is double minutes ? $"empty in ~{Fmt(minutes)} min" : "holds";
         var parts = new List<string>
         {
-            $"{s.Name} (for {s.UsedBy}) {s.Level.ToString().ToUpperInvariant()}: made {Fmt(s.MadePerMonth)}/month, used {Fmt(s.UsedPerMonth)}/month, stock {Fmt(s.Stored)}, {runsOut}",
+            $"{s.Name} (for {s.UsedBy}) {s.Level.ToString().ToUpperInvariant()}{(s.Cause is null ? "" : $" because {s.Cause}")}: made {Fmt(s.MadePerMonth)}/month, used {Fmt(s.UsedPerMonth)}/month, stock {Fmt(s.Stored)}, {runsOut}",
         };
         if (s.Members is { Count: > 1 } members)
         {
@@ -117,12 +117,12 @@ internal sealed class VitalsCheck
     internal static string FixText(VitalsSupplyFix fix)
     {
         string of = fix.Of is int all && all > 1 ? $" ({fix.Count} of {all})" : "";
-        string make = fix.ProductName is null ? "" : $"make more {fix.ProductName}. ";
+        string make = fix.ProductName is null || fix.Action is not (VitalsFixAction.AddBuildings or VitalsFixAction.Build) ? "" : $"make more {fix.ProductName}. ";
         return make + fix.Action switch
         {
-            VitalsFixAction.FeedInput => $"{fix.BuildingName}{of} is starved on {fix.InputName ?? "an input"}: get more {fix.InputName ?? "of it"} to it",
+            VitalsFixAction.FeedInput => $"get more {fix.InputName ?? "of its input"} to {fix.BuildingName}{of}",
             VitalsFixAction.Unpause => $"unpause {fix.Count} {fix.BuildingName}{of}",
-            VitalsFixAction.Restore => $"{fix.BuildingName}{of} stopped: {fix.Reason ?? "cannot work"}",
+            VitalsFixAction.Restore => $"{fix.BuildingName}{of}: {fix.Reason ?? "start it again"}",
             VitalsFixAction.AddBuildings => $"build {fix.Count} more {fix.BuildingName}: {(fix.Of == 1 ? "the one there works" : "the ones there work")} flat out",
             _ => $"build a {fix.BuildingName}: nothing makes it yet",
         };

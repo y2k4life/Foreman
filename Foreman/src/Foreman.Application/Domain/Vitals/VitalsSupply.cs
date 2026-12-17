@@ -35,6 +35,9 @@ public sealed class VitalsSupply
     /// <summary>Why it is not worse, or who else runs on it.</summary>
     public string? ImpactNote { get; set; }
 
+    /// <summary>Why it is in trouble now, first thing next to its level: "Farm (Potato) out of water".</summary>
+    public string? Cause { get; set; }
+
     public VitalsSupplyFix? Fix { get; set; }
 
     /// <summary>Where it comes from, source first: Crude oil, Distillation (stage II).</summary>

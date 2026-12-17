@@ -77,6 +77,7 @@ export function SupplyBlock({
 }) {
   const short = s.usedPerMonth - s.madePerMonth
   const Icon = s.stored <= 0 ? ICON[s.level] : HourglassIcon
+  const CauseIcon = ICON[s.level]
   return (
     <div className={cn("flex flex-col gap-2 rounded-lg border-l-4 bg-muted/30 px-3 py-2.5", s.level === "critical" ? "border-l-status-critical" : "border-l-status-warning")}>
       {/* What, and when: the two things a glance must get. */}
@@ -87,6 +88,14 @@ export function SupplyBlock({
           {runsOut(s)}
         </StatusBadge>
       </div>
+
+      {/* Why, right under what: the cause is read with the colour, before the numbers. */}
+      {s.cause && (
+        <p className={cn("flex items-center gap-1.5 text-sm font-medium", TEXT[s.level])}>
+          <CauseIcon className="size-4 shrink-0" aria-hidden />
+          {s.cause}
+        </p>
+      )}
 
       {/* The numbers, labelled, side by side: the gap is visible without reading a sentence. */}
       <dl className="grid grid-cols-4 gap-2 text-sm">
@@ -230,7 +239,7 @@ function FixLine({ fix, onOpenInput }: { fix: VitalsSupplyFix; onOpenInput: (id:
     case "feedInput":
       body = (
         <>
-          {fix.buildingName} is starved on{" "}
+          Get more{" "}
           {fix.input ? (
             <button
               type="button"
@@ -241,9 +250,10 @@ function FixLine({ fix, onOpenInput }: { fix: VitalsSupplyFix; onOpenInput: (id:
               {fix.inputName}
             </button>
           ) : (
-            "an input"
+            "its input"
           )}
-          {of}: get more {fix.inputName ?? "of it"} to it
+          {" "}to {fix.buildingName}
+          {of}
         </>
       )
       break
@@ -251,7 +261,7 @@ function FixLine({ fix, onOpenInput }: { fix: VitalsSupplyFix; onOpenInput: (id:
       body = `Unpause ${fix.count} ${fix.buildingName}${of}`
       break
     case "restore":
-      body = `${fix.buildingName}${of} stopped: ${fix.reason ?? "cannot work"}`
+      body = `${fix.buildingName}${of}: ${fix.reason ?? "start it again"}`
       break
     case "addBuildings":
       body = `Build ${fix.count} more ${fix.buildingName}: ${fix.of === 1 ? "the one there works" : "the ones there work"} flat out`
@@ -265,7 +275,8 @@ function FixLine({ fix, onOpenInput }: { fix: VitalsSupplyFix; onOpenInput: (id:
       <WrenchIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
       <span>
         <span className="font-medium">Fix: </span>
-        {fix.product && (
+        {/* Which food to make more of, when the fix is more buildings; a stopped one names its building already. */}
+        {fix.product && (fix.action === "addBuildings" || fix.action === "build") && (
           <>
             make more{" "}
             <button

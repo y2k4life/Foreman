@@ -144,6 +144,7 @@
         "Diesel generator stops"
        ],
        "impactNote": "The other generators still meet demand without it. Trucks and excavators run on it too: see Fuel",
+       "cause": "Used faster than it is made",
        "fix": {
         "action": "addBuildings",
         "building": "DistillationTowerT2",
@@ -244,6 +245,7 @@
         "Maintenance I stock falls faster",
         "Machines and vehicles break down"
        ],
+       "cause": "Assembly III (1 of 2) starved on Steel",
        "fix": {
         "action": "feedInput",
         "building": "AssemblyElectrifiedT2",
@@ -309,6 +311,7 @@
         "Nothing is delivered or mined"
        ],
        "impactNote": "The diesel generators run on it too: see Power",
+       "cause": "Used faster than it is made",
        "fix": {
         "action": "addBuildings",
         "building": "DistillationTowerT2",
@@ -360,13 +363,14 @@
         "−4% health a month",
         "Its people eat Carbs and Vitamins instead"
        ],
+       "cause": "Food processor short of workers",
        "fix": {
         "action": "restore",
         "building": "FoodProcessor",
         "buildingName": "Food processor",
         "count": 1,
         "of": 1,
-        "reason": "not enough workers",
+        "reason": "free up workers or build housing",
         "product": "Product_Tofu",
         "productName": "Tofu"
        },

@@ -47,7 +47,7 @@ public sealed class FixRulesTests
 
         Assert.Equal(VitalsFixAction.Restore, fix.Action);
         Assert.Equal(2, fix.Count);
-        Assert.Equal("not enough workers", fix.Reason);
+        Assert.Equal("free up workers or build housing", fix.Reason);
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class FixRulesTests
         VitalsSupplyFix fix = FixRules.Choose(farms, 2, null)!;
 
         Assert.Equal(VitalsFixAction.Restore, fix.Action);
-        Assert.Equal("fertility too low, feed it fertilizer", fix.Reason);
+        Assert.Equal("feed it fertilizer", fix.Reason);
         Assert.Equal(1, fix.Count);
         Assert.Equal(2, fix.Of);
     }
@@ -95,5 +95,77 @@ public sealed class FixRulesTests
 
         Assert.Equal(VitalsFixAction.AddBuildings, fix.Action);
         Assert.Equal(1, fix.Count);
+    }
+
+    [Fact]
+    public void PausedSoleFarmIsAllStopped()
+    {
+        Assert.True(FixRules.AllStopped(new List<MakerState> { new MakerState("FarmT1", "Farm", "Paused", true, 9) }));
+    }
+
+    [Fact]
+    public void OneWorkingMakerIsNotAllStopped()
+    {
+        var farms = new List<MakerState> { new MakerState("FarmT1", "Farm", "Paused", true, 9), new MakerState("FarmT1", "Farm", "Growing", false, 9) };
+
+        Assert.False(FixRules.AllStopped(farms));
+    }
+
+    [Fact]
+    public void NoMakersIsNotAStop()
+    {
+        Assert.False(FixRules.AllStopped(new List<MakerState>()));
+    }
+
+    [Fact]
+    public void StarvedMakerStillCountsAsRunning()
+    {
+        // Starved on an input: the fix is to feed it, and it makes again as soon as the input comes.
+        Assert.False(FixRules.AllStopped(new List<MakerState> { Assembly("NotEnoughInput", starvedOn: "Product_Steel") }));
+    }
+
+    [Fact]
+    public void CauseNamesThePausedFarm()
+    {
+        var farms = new List<MakerState> { new MakerState("FarmT1", "Farm (Potato)", "Paused", true, 9) };
+
+        Assert.Equal("Farm (Potato) paused", FixRules.CauseOf(farms, "eaten", 0, 8, 400));
+    }
+
+    [Fact]
+    public void CauseSaysWhyItStoppedAndTheFixWhatToDo()
+    {
+        var farms = new List<MakerState> { new MakerState("FarmT1", "Farm (Potato)", "NotEnoughWater", false, 9) };
+
+        Assert.Equal("Farm (Potato) out of water", FixRules.CauseOf(farms, "eaten", 0, 8, 400));
+        Assert.Equal("irrigate it or wait for rain", FixRules.Choose(farms, 8, null)!.Reason);
+    }
+
+    [Fact]
+    public void CauseCountsTheStoppedOnes()
+    {
+        var farms = new List<MakerState> { new MakerState("FarmT1", "Farm (Corn)", "LowFertility", false, 9), new MakerState("FarmT1", "Farm (Corn)", "Growing", false, 9) };
+
+        Assert.Equal("Farm (Corn) (1 of 2) fertility too low", FixRules.CauseOf(farms, "eaten", 9, 12, 100));
+    }
+
+    [Fact]
+    public void CauseNamesTheStarvedInput()
+    {
+        Assert.Equal("Assembly III starved on Steel", FixRules.CauseOf(new List<MakerState> { Assembly("NotEnoughInput", starvedOn: "Product_Steel") }, "used", 4, 6, 50));
+    }
+
+    [Fact]
+    public void AllWorkingButShortIsUsedFasterThanMade()
+    {
+        Assert.Equal("Eaten faster than it is made", FixRules.CauseOf(new List<MakerState> { Assembly("Working") }, "eaten", 5, 8, 400));
+    }
+
+    [Fact]
+    public void NothingMakesItSaysSo()
+    {
+        Assert.Equal("Used, and nothing makes it", FixRules.CauseOf(new List<MakerState>(), "used", 0, 3, 50));
+        Assert.Equal("Out of stock", FixRules.CauseOf(new List<MakerState>(), "used", 0, 0, 0));
+        Assert.Null(FixRules.CauseOf(new List<MakerState> { Assembly("Working") }, "used", 6, 5, 50));
     }
 }
