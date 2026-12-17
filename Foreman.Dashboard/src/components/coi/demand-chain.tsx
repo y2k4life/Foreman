@@ -81,6 +81,8 @@ export function DemandChain({ demand, compact = false }: { demand: VitalsDemand;
   const showId = (id: string, name: string) => setOpenId({ id, name })
   const providers = [...demand.providers].sort((a, b) => RANK[a.level] - RANK[b.level] || b.output - a.output)
   const problems = providers.flatMap((p) => p.supplies.filter((s) => s.level !== "ok").map((s) => ({ provider: p, supply: s })))
+  // Buildings standing still (generators switched off) with nothing running out behind them.
+  const stopped = providers.filter((p) => p.working < p.count && p.level !== "ok" && !p.supplies.some((s) => s.level !== "ok"))
 
   return (
     <>
@@ -96,7 +98,16 @@ export function DemandChain({ demand, compact = false }: { demand: VitalsDemand;
                 <span className={cn("ml-auto shrink-0 text-xs font-medium tabular-nums", TEXT[supply.level])}>{runsOut(supply)}</span>
               </li>
             ))}
-            {problems.length === 0 && (
+            {stopped.map((p) => (
+              <li key={p.building} className="flex items-center gap-2">
+                <span className="truncate text-sm font-medium">{p.name}</span>
+                <span className="truncate text-xs text-muted-foreground">{p.note}</span>
+                <span className={cn("ml-auto shrink-0 text-xs font-medium tabular-nums", TEXT[p.level])}>
+                  {p.working} of {p.count} working
+                </span>
+              </li>
+            ))}
+            {problems.length === 0 && stopped.length === 0 && (
               <li className="text-xs text-muted-foreground">
                 All {providers.length} {providers.length === 1 ? "provider" : "providers"} working
               </li>
@@ -129,8 +140,6 @@ function ProviderItem({
 }) {
   const supplies = worst(p)
   const trouble = supplies.filter((s) => s.level !== "ok")
-  const holding = supplies.filter((s) => s.level === "ok")
-  const first = trouble[0]
   return (
     <li className="flex flex-col gap-2">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 @xl/main:grid-cols-[minmax(0,14rem)_9rem_minmax(0,1fr)]">
@@ -150,13 +159,10 @@ function ProviderItem({
             <span className="font-medium">{amount(unit, p.output)}</span>
           )}
         </span>
+        {/* The building's own state only: its supplies get their own labelled line, so the two are not read as one. */}
         <span className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs @xl/main:col-span-1">
-          {first ? (
-            <span className={cn("font-medium", TEXT[first.level])}>
-              {first.name} {runsOut(first)}
-            </span>
-          ) : p.working < p.count ? (
-            <span className="text-status-warning">
+          {p.working < p.count ? (
+            <span className={cn("font-medium", p.level === "ok" ? "text-status-warning" : TEXT[p.level])}>
               {p.working} of {p.count} working
             </span>
           ) : (
@@ -166,13 +172,26 @@ function ProviderItem({
             </span>
           )}
           {p.note && <span className="text-muted-foreground">{p.note}</span>}
-          {holding.map((s) => (
-            <span key={s.product} className="flex items-center gap-1 text-muted-foreground">
-              <ProductLink supply={s} onOpen={onOpen} quiet /> holding
-            </span>
-          ))}
         </span>
       </div>
+      {supplies.length > 0 && (
+        <div className="ml-6 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+          <span className="text-muted-foreground">Runs on</span>
+          {supplies.map((s) => (
+            <span key={s.product} className="flex items-center gap-1">
+              <ProductLink supply={s} onOpen={onOpen} quiet />
+              {s.level === "ok" ? (
+                <span className="flex items-center gap-1 text-muted-foreground">
+                  <CircleCheckIcon className="size-3 text-status-good" aria-hidden />
+                  holding
+                </span>
+              ) : (
+                <span className={cn("font-medium", TEXT[s.level])}>{runsOut(s)}</span>
+              )}
+            </span>
+          ))}
+        </div>
+      )}
       {/* Nested under its provider: the supply belongs to it (common region), not to a list of its own. */}
       {trouble.map((s) => (
         <div key={s.product} className="ml-6">

@@ -10,6 +10,8 @@ using Mafi.Base;
 using Mafi.Base.Prototypes.Machines.PowerGenerators;
 using Mafi.Core.Buildings.FuelStations;
 using Mafi.Core.Entities.Dynamic;
+using Mafi.Core.Entities.Static;
+using Mafi.Core.Factory.ElectricPower;
 using Mafi.Core.Factory.Machines;
 using Mafi.Core.Factory.Recipes;
 using Mafi.Core.Maintenance;
@@ -74,12 +76,29 @@ internal sealed partial class VitalsReport
     private VitalsDemand PowerDemand()
     {
         GridNow grid = _power.Grid;
-        if (grid is null || _power.Producers.Count == 0)
+        if (grid is null)
         {
             return null;
         }
 
-        double available = _power.Producers.Sum(producer => producer.CapacityKw);
+        // The generators themselves: the game leaves switched-off ones out of its count per type (and their capacity
+        // reads 0), so with every generator off its list is empty while the buildings are still there to switch on.
+        Dictionary<string, List<IElectricityGeneratingEntity>> built = _entities.GetAllEntitiesOfType<IElectricityGeneratingEntity>()
+            .Where(generator => generator is not IStaticEntity s || s.IsConstructed)
+            .GroupBy(generator => generator.Prototype.Id.Value)
+            .ToDictionary(group => group.Key, group => group.ToList());
+        List<ProducerInfo> producers = _power.Producers.Where(p => p.Count > 0 || p.CapacityKw > 0).ToList();
+        foreach (KeyValuePair<string, List<IElectricityGeneratingEntity>> kind in built.Where(k => producers.All(p => p.Building != k.Key)))
+        {
+            producers.Add(new ProducerInfo { Building = kind.Key, Name = kind.Value[0].Prototype.Strings.Name.TranslatedString });
+        }
+
+        if (producers.Count == 0)
+        {
+            return null;
+        }
+
+        double available = producers.Sum(producer => producer.CapacityKw);
         double peak = Math.Max(grid.DemandKw, _power.Recent?.DemandMaxKw ?? 0);
         var demand = new VitalsDemand { Area = "POWER", Unit = "kW", Used = grid.DemandKw, Available = available };
 
@@ -91,7 +110,8 @@ internal sealed partial class VitalsReport
             .ToList();
         HashSet<ProductProto> vehicleFuels = VehicleFuels();
 
-        foreach (ProducerInfo producer in _power.Producers.Where(p => p.Count > 0 || p.CapacityKw > 0))
+        bool unmet = grid.DemandKw > available || grid.DemandKw > grid.ConsumedKw + 1;
+        foreach (ProducerInfo producer in producers)
         {
             var provider = new VitalsProvider
             {
@@ -102,6 +122,15 @@ internal sealed partial class VitalsReport
                 Output = producer.ProducedKw,
                 Max = producer.CapacityKw,
             };
+            if (built.TryGetValue(producer.Building, out List<IElectricityGeneratingEntity> units))
+            {
+                provider.Count = Math.Max(units.Count, producer.Count);
+                provider.Working = units.Count(unit => unit.IsEnabled);
+                int paused = units.Count(unit => unit.IsPaused);
+                int stopped = units.Count - provider.Working - paused;
+                provider.Note = JoinNotes(paused > 0 ? $"{paused} switched off: switch {(paused == 1 ? "it" : "them")} on" : null,
+                    stopped > 0 ? $"{stopped} not running (workers or upkeep)" : null);
+            }
 
             // Without this kind of generator, would the rest still meet the peak? Then its fuel is worth fixing, not a spiral.
             double without = available - producer.CapacityKw;
@@ -115,7 +144,6 @@ internal sealed partial class VitalsReport
             List<ElectricityGeneratorFromProduct> mine = burners.Where(g => g.Prototype.Id.Value == producer.Building).ToList();
             if (mine.Count > 0)
             {
-                provider.Working = mine.Count(g => !g.IsPaused);
                 foreach (ProductProto fuel in mine.Select(g => g.Prototype.InputProduct.Product).Distinct())
                 {
                     bool shared = vehicleFuels.Contains(fuel);
@@ -126,7 +154,7 @@ internal sealed partial class VitalsReport
             else if (IsSteamGenerator(producer.Building) && boilers.Count > 0)
             {
                 // Generators on turbine shafts: what the boilers burn, water left out (it does not run out).
-                provider.Note = $"steam from {boilers.Count} boiler{(boilers.Count == 1 ? "" : "s")}";
+                provider.Note = JoinNotes(provider.Note, $"steam from {boilers.Count} boiler{(boilers.Count == 1 ? "" : "s")}");
                 IEnumerable<ProductProto> fuels = boilers
                     .SelectMany(machine => machine.RecipesAssigned.AsEnumerable())
                     .Where(recipe => recipe.AllOutputs.AsEnumerable().Any(o => o.Product.Id == Ids.Products.SteamHi || o.Product.Id == Ids.Products.SteamSp))
@@ -142,6 +170,12 @@ internal sealed partial class VitalsReport
             }
 
             provider.Level = provider.Supplies.Select(s => s.Level).DefaultIfEmpty(VitalsLevel.Ok).Max();
+            if (provider.Working < provider.Count)
+            {
+                // Generators standing still: red while demand is not met, otherwise worth a look.
+                provider.Level = Worse(provider.Level, unmet ? VitalsLevel.Critical : VitalsLevel.Watch);
+            }
+
             demand.Providers.Add(provider);
         }
 
@@ -196,7 +230,8 @@ internal sealed partial class VitalsReport
                     Building = group.Key,
                     Name = name,
                     Count = units.Count,
-                    Working = units.Count(d => !d.IsPaused && d.CurrentState == Machine.State.Working),
+                    // A depot waiting because the stock is full is doing its job, not stopped.
+                    Working = units.Count(d => !d.IsPaused && (d.CurrentState == Machine.State.Working || d.CurrentState == Machine.State.OutputFull)),
                     Output = Math.Round(_maintenance.Depots.Where(d => units.Any(u => u.Id.Value == d.Id)).Sum(d => d.PerMonthNow), 2),
                     Max = Math.Round(units.Sum(d => Bindings(d).Where(b => b.Recipe.AllOutputs.AsEnumerable().Any(o => o.Product.Id.Value == kind.Product))
                         .Select(b => PerMonthAtFull(b, o => o.Id.Value == kind.Product)).DefaultIfEmpty(0).Max()), 2),
@@ -210,6 +245,12 @@ internal sealed partial class VitalsReport
                 }
 
                 provider.Level = provider.Supplies.Select(s => s.Level).DefaultIfEmpty(VitalsLevel.Ok).Max();
+                int idle = units.Count(d => !d.IsPaused && d.CurrentState == Machine.State.OutputFull);
+                if (idle > 0)
+                {
+                    provider.Note = idle == units.Count ? $"idle: {kind.Name} stock full" : $"{idle} idle: {kind.Name} stock full";
+                }
+
                 demand.Providers.Add(provider);
                 demand.Available += provider.Max;
             }
@@ -592,7 +633,7 @@ internal sealed partial class VitalsReport
         supply.Stored <= 0 ? (supply.FedStraight ? "fed straight through" : "EMPTY")
         : supply.RealMinutesLeft is double minutes ? $"empty in {RunOutRules.FormatMinutes(minutes)}" : "holds";
 
-    private static string JoinNotes(string a, string b) => a is null ? b : $"{a}. {b}";
+    private static string JoinNotes(string a, string b) => a is null ? b : b is null ? a : $"{a}. {b}";
 
     #endregion
 }
