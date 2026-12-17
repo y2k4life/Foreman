@@ -1163,7 +1163,37 @@ function vitalsHistory(params: URLSearchParams): History {
   }
 }
 
-/** /api/v1/mod/foreman/recipes: only the foods, crops and the tofu recipe, which the Food page reads. */
+const MACHINE_MAKES: Record<string, string> = {
+  AirSeparation: "Oxygen",
+  LabEquipment1Assembly: "LabEquipment",
+  VehicleParts1Assembly: "VehicleParts",
+  CpAssemblySteel: "ConstructionParts",
+  Cp2Assembly: "ConstructionParts2",
+  Cp3Assembly: "ConstructionParts3",
+  ElectronicsAssembly: "Electronics",
+  MechPartsSteelAssembly: "MechanicalParts",
+  SteamGenerationCoal: "SteamHi",
+  SteamGenerationHeavyOil: "SteamHi",
+  SteamGenerationLightOil: "SteamHi",
+  SteelCastingCooled: "Steel",
+  CopperCasting: "Copper",
+  CopperElectrolysisWithWater: "Copper",
+  CrudeOilRefiningT1: "HeavyOil",
+  CrudeOilRefiningT2: "Diesel",
+  LandWaterPumping: "Water",
+  MaintenanceT0Recipe: "Maintenance1",
+  AcidMixMixing: "Acid",
+  SulfurNeutralization: "WasteWater",
+  OilGroundPumping: "CrudeOil",
+  SteelSmelting: "MoltenSteel",
+  CopperSmeltingT1: "MoltenCopper",
+  IronSmeltingT1Coal: "MoltenIron",
+  SourWaterStripping: "Sulfur",
+  RubberProductionDiesel: "Rubber",
+  OceanWasteWaterPumping: "Virtual_PollutedWater",
+}
+
+/** /api/v1/mod/foreman/recipes: the foods, crops and tofu recipe the Food page reads, and the demo machines' products. */
 function gameData(): GameData {
   const food = (product: string, category: string, per100PopsPerMonth: number, unityProvided: number) =>
     ({ product, category, categoryHasHealthBenefit: category !== "FoodCategory_Treats", per100PopsPerMonth, unityProvided })
@@ -1179,6 +1209,14 @@ function gameData(): GameData {
         inputs: [{ product: "Product_Soybean", quantity: 6 }, { product: "Product_Water", quantity: 4 }],
         outputs: [{ product: "Product_Tofu", quantity: 8 }, { product: "Product_AnimalFeed", quantity: 3 }],
       },
+      // The demo machines' main products, for the Machines page's Makes column.
+      ...Object.entries(MACHINE_MAKES).map(([recipeId, product]) => ({
+        key: `Machine:${recipeId}`,
+        recipeId,
+        building: "Machine",
+        inputs: [],
+        outputs: [{ product: `Product_${product}`, quantity: 1 }],
+      })),
     ],
     farming: {
       farmCrops: [

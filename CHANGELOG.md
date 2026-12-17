@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Dashboard Machines: a Makes column shows what each machine group is making.
+
 ### Fixed
 
 - Vitals: the Workers row no longer turns red minutes into a new game. Spare workers fall fast while you build, and
