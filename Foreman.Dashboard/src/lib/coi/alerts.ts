@@ -124,7 +124,7 @@ export function addNotices(notices: AlertNotice[], events: AlertEvent[], now: nu
  * every kind and level and some long texts, to see the list scroll and wrap.
  */
 export function demoNotices(now: number): AlertNotice[] {
-  const areas = ["POWER", "MAINTENANCE", "SUPPLIES", "WORKERS", "FOOD", "HEALTH", "UNITY", "HOUSING", "NEEDS", "WASTE"]
+  const areas = ["POWER", "MAINTENANCE", "FUEL", "WORKERS", "FOOD", "HEALTH", "UNITY", "HOUSING", "NEEDS", "WASTE"]
   const kinds: { kind: AlertNotice["kind"]; level: AlertNotice["level"] }[] = [
     { kind: "worse", level: "critical" },
     { kind: "worse", level: "watch" },

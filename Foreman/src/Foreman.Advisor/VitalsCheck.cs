@@ -64,6 +64,13 @@ internal sealed class VitalsCheck
             {
                 text.AppendLine($"  {"",-12} {"",-8} -> {runOut.Text}");
             }
+
+            // The supplies this row runs on that are running out, each with what stops and the one fix.
+            foreach (VitalsSupply supply in _vitals.Demands.Where(d => d.Area == row.Area).SelectMany(d => d.Providers)
+                .SelectMany(p => p.Supplies).Where(s => s.Level != VitalsLevel.Ok))
+            {
+                text.AppendLine($"  {"",-12} {"",-8} -> {SupplyText(supply)}");
+            }
         }
 
         text.AppendLine($"  VERDICT: {_vitals.Verdict}");
@@ -73,6 +80,52 @@ internal sealed class VitalsCheck
         }
 
         return text.ToString();
+    }
+
+    /// <summary>"Diesel (for Diesel generator and vehicles) WATCH: made 41, used 43.33, stock 3720, empty in ~52 min; ..."</summary>
+    internal static string SupplyText(VitalsSupply s)
+    {
+        string runsOut = s.Stored <= 0 ? "EMPTY" : s.RealMinutesLeft is double minutes ? $"empty in ~{Fmt(minutes)} min" : "holds";
+        var parts = new List<string>
+        {
+            $"{s.Name} (for {s.UsedBy}) {s.Level.ToString().ToUpperInvariant()}: made {Fmt(s.MadePerMonth)}/month, used {Fmt(s.UsedPerMonth)}/month, stock {Fmt(s.Stored)}, {runsOut}",
+        };
+        if (s.Members is { Count: > 1 } members)
+        {
+            parts.Add("foods: " + string.Join(", ", members.Select(m => $"{m.Name} made {Fmt(m.MadePerMonth)} eaten {Fmt(m.UsedPerMonth)}")));
+        }
+
+        if (s.From is { Count: > 0 } from)
+        {
+            parts.Add("comes from " + string.Join(" > ", from.Select(step => step.Name)));
+        }
+
+        if (s.Impact.Count > 0)
+        {
+            parts.Add("if it runs out: " + string.Join(" > ", s.Impact) + (s.ImpactNote is null ? "" : $" ({s.ImpactNote})"));
+        }
+
+        if (s.Fix is { } fix)
+        {
+            parts.Add("FIX: " + FixText(fix));
+        }
+
+        return string.Join("; ", parts);
+    }
+
+    /// <summary>The fix in words, as the dashboard puts it.</summary>
+    internal static string FixText(VitalsSupplyFix fix)
+    {
+        string of = fix.Of is int all && all > 1 ? $" ({fix.Count} of {all})" : "";
+        string make = fix.ProductName is null ? "" : $"make more {fix.ProductName}. ";
+        return make + fix.Action switch
+        {
+            VitalsFixAction.FeedInput => $"{fix.BuildingName}{of} is starved on {fix.InputName ?? "an input"}: get more {fix.InputName ?? "of it"} to it",
+            VitalsFixAction.Unpause => $"unpause {fix.Count} {fix.BuildingName}{of}",
+            VitalsFixAction.Restore => $"{fix.BuildingName}{of} stopped: {fix.Reason ?? "cannot work"}",
+            VitalsFixAction.AddBuildings => $"build {fix.Count} more {fix.BuildingName}: {(fix.Of == 1 ? "the one there works" : "the ones there work")} flat out",
+            _ => $"build a {fix.BuildingName}: nothing makes it yet",
+        };
     }
 
     /// <summary>

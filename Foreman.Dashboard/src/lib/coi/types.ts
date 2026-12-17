@@ -684,11 +684,114 @@ export type VitalsFood = {
   verdict: string
 }
 
+/**
+ * What would fix a supply that runs short, worked out from the machines that make it:
+ * feedInput (they are starved on `input`), unpause, restore (no power, workers or maintenance: `reason`),
+ * addBuildings (they work flat out: `count` more close the gap), build (nothing makes it).
+ */
+export type VitalsSupplyFix = {
+  action: "feedInput" | "unpause" | "restore" | "addBuildings" | "build"
+  building: string
+  buildingName: string
+  /** The machines it is about: starved, paused or stopped ones, or how many to add. */
+  count: number
+  /** All the machines making it. */
+  of?: number
+  input?: string
+  inputName?: string
+  reason?: string
+  /** For a group supply: the member to make more of ("Make more Tofu: ..."). */
+  product?: string
+  productName?: string
+}
+
+/** One product a provider runs on (diesel for a generator, Mechanical Parts for a depot), per game month (= per minute at 1x). */
+export type VitalsSupply = {
+  product: string
+  name: string
+  level: VitalsLevel
+  /** What uses it: "Maintenance depot", "Trucks and excavators", "Boilers". */
+  usedBy: string
+  madePerMonth: number
+  usedPerMonth: number
+  stored: number
+  /** No stock: fed straight from its maker by pipe or belt. */
+  fedStraight: boolean
+  realMinutesLeft?: number | null
+  /** What stops, in order, if it runs out: ["Maintenance depot stops", "Maintenance I runs out", "Buildings break down"]. */
+  impact: string[]
+  /** Why it is not worse: "power still met by the other boilers". */
+  impactNote?: string
+  fix?: VitalsSupplyFix
+  /** Where it comes from, source first: [Crude oil, Distillation (stage II)] for diesel. */
+  from?: VitalsChainStep[]
+  /**
+   * Set when the supply is a group of products that stand in for each other (a food group): its products. People
+   * spread over the ones in stock, so one running out only matters when the whole group does.
+   */
+  members?: VitalsSupplyMember[]
+}
+
+/** One product in a group supply: Potato in Carbs. */
+export type VitalsSupplyMember = {
+  product: string
+  name: string
+  madePerMonth: number
+  usedPerMonth: number
+  stored: number
+}
+
+/** One step up a supply's chain: a product (opens its flyout) or a building. */
+export type VitalsChainStep = { id: string; name: string; kind: "product" | "building" }
+
+/** One kind of building that meets a demand: Diesel generator ×2, making 0.8 of 0.8 MW, burning diesel. */
+export type VitalsProvider = {
+  building: string
+  name: string
+  count: number
+  working: number
+  /** What it gives now and at most, in the demand's unit (kW for power). */
+  output: number
+  max: number
+  level: VitalsLevel
+  /** How it makes it, when that is not plain: "via 2 high-pressure turbines", "daytime only". */
+  note?: string
+  /** What it burns; none for solar. */
+  supplies: VitalsSupply[]
+}
+
+/** A vital as demand ← providers ← supplies ← chain. Power first. */
+export type VitalsDemand = {
+  area: string
+  /** kW for power; per game month (= per minute at 1x) for what is made and kept, like maintenance. */
+  unit: "kW" | "perMonth"
+  /** Used (or needed) now, and what the providers can give together at most. */
+  used: number
+  available: number
+  /** What the providers give now, when that can differ from the use (a stock takes up the gap). */
+  made?: number
+  /** The stock that takes up the gap: Maintenance I 4004 of 4200, empty in ~44 min. */
+  stock?: {
+    product: string
+    name: string
+    now: number
+    /** Missing when the stock has no one place with a size (food spread over markets and storages). */
+    capacity?: number
+    /** How the game puts it, shown instead of a meter when there is no capacity: "16 months of food". */
+    text?: string
+    level: VitalsLevel
+    realMinutesLeft?: number | null
+  }
+  providers: VitalsProvider[]
+}
+
 export type Vitals = {
   note: string
   rows: VitalsRow[]
   verdict: string
   foods: VitalsFood[]
+  /** Rows shown as demand ← providers ← supplies; missing from mods that do not send it yet. */
+  demands?: VitalsDemand[]
   health?: Health
   unity?: Unity
   /** Run-out within these real minutes: watch (yellow) and critical (red). */

@@ -19,6 +19,9 @@ public sealed class VitalsResponse
 
     public List<FoodBalance> Foods { get; set; } = new List<FoodBalance>();
 
+    /// <summary>Power, maintenance (one per tier), fuel and food as demand ← providers ← supplies ← chain.</summary>
+    public List<VitalsDemand> Demands { get; set; } = new List<VitalsDemand>();
+
     public HealthInfo? Health { get; set; }
 
     public UnityResponse? Unity { get; set; }

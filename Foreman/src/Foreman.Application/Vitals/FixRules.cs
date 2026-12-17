@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Foreman.Application.Domain.Vitals;
+
+namespace Foreman.Application.Vitals;
+
+/// <summary>One building that makes a supply, as the fix rules see it.</summary>
+public sealed class MakerState
+{
+    public MakerState(string building, string name, string state, bool paused, double perMonthAtFull, string? starvedOn = null,
+        string? starvedOnName = null)
+    {
+        Building = building;
+        Name = name;
+        State = state;
+        Paused = paused;
+        PerMonthAtFull = perMonthAtFull;
+        StarvedOn = starvedOn;
+        StarvedOnName = starvedOnName;
+    }
+
+    public string Building { get; }
+
+    public string Name { get; }
+
+    /// <summary>The game's state name: Working, NotEnoughInput, NotEnoughWorkers, Broken, LowFertility, Growing, ...</summary>
+    public string State { get; }
+
+    public bool Paused { get; }
+
+    /// <summary>What one of it makes a game month when it works without a break.</summary>
+    public double PerMonthAtFull { get; }
+
+    /// <summary>For a starved one: the input it is short of.</summary>
+    public string? StarvedOn { get; }
+
+    public string? StarvedOnName { get; }
+}
+
+/// <summary>
+/// The one fix for a supply running out, from the state of the buildings that make it, in the order a player would
+/// check: nothing makes it (build one), some are paused (unpause), some stopped (restore, with why), some are starved
+/// (feed the input), and when all of them work, how many more close the gap.
+/// </summary>
+public static class FixRules
+{
+    private static readonly Dictionary<string, string> s_stopped = new Dictionary<string, string>
+    {
+        ["Broken"] = "broken: not enough maintenance",
+        ["NotEnoughWorkers"] = "not enough workers",
+        ["NotEnoughPower"] = "not enough power",
+        ["NotEnoughComputing"] = "not enough computing",
+        ["NoRecipes"] = "no recipe set",
+        ["NoCropSelected"] = "no crop set",
+        ["NotEnoughWater"] = "out of water",
+        ["LowFertility"] = "fertility too low, feed it fertilizer",
+        ["OutputFull"] = "its output is full: take it away",
+    };
+
+    /// <summary>States in which a building makes what it should.</summary>
+    private static readonly HashSet<string> s_working = new HashSet<string> { "Working", "Growing" };
+
+    /// <param name="makers">The buildings that make it, paused ones too.</param>
+    /// <param name="shortPerMonth">Used − made per game month; at least one more is built when it is not positive.</param>
+    /// <param name="buildWith">For nothing making it: a building that could (id, name); null leaves no fix.</param>
+    public static VitalsSupplyFix? Choose(IReadOnlyList<MakerState> makers, double shortPerMonth, (string Id, string Name)? buildWith)
+    {
+        if (makers.Count == 0)
+        {
+            return buildWith is (string id, string name)
+                ? new VitalsSupplyFix { Action = VitalsFixAction.Build, Building = id, BuildingName = name, Count = 1 }
+                : null;
+        }
+
+        int all = makers.Count;
+
+        List<MakerState> paused = makers.Where(m => m.Paused).ToList();
+        if (paused.Count > 0)
+        {
+            return Fix(VitalsFixAction.Unpause, paused[0], paused.Count, all);
+        }
+
+        IGrouping<string, MakerState>? stopped = makers
+            .Where(m => s_stopped.ContainsKey(m.State))
+            .GroupBy(m => m.State)
+            .OrderByDescending(g => g.Count())
+            .FirstOrDefault();
+        if (stopped is not null)
+        {
+            VitalsSupplyFix fix = Fix(VitalsFixAction.Restore, stopped.First(), stopped.Count(), all);
+            fix.Reason = s_stopped[stopped.Key];
+            return fix;
+        }
+
+        List<MakerState> starved = makers.Where(m => m.State == "NotEnoughInput").ToList();
+        if (starved.Count > 0)
+        {
+            MakerState one = starved.FirstOrDefault(m => m.StarvedOn is not null) ?? starved[0];
+            VitalsSupplyFix fix = Fix(VitalsFixAction.FeedInput, one, starved.Count, all);
+            fix.Input = one.StarvedOn;
+            fix.InputName = one.StarvedOnName;
+            return fix;
+        }
+
+        // All of them work: how many more of the kind there is most of close the gap.
+        MakerState main = makers.GroupBy(m => m.Building).OrderByDescending(g => g.Count()).First().First();
+        double each = makers.Where(m => m.Building == main.Building).Select(m => m.PerMonthAtFull).DefaultIfEmpty(0).Max();
+        int more = each > 0 && shortPerMonth > 0 ? (int)Math.Ceiling(shortPerMonth / each - 1e-9) : 1;
+        return Fix(VitalsFixAction.AddBuildings, main, Math.Max(1, more), makers.Count(m => m.Building == main.Building));
+    }
+
+    /// <summary>A state the fix rules count as making what it should.</summary>
+    public static bool IsWorking(string state) => s_working.Contains(state);
+
+    private static VitalsSupplyFix Fix(VitalsFixAction action, MakerState maker, int count, int of) => new VitalsSupplyFix
+    {
+        Action = action,
+        Building = maker.Building,
+        BuildingName = maker.Name,
+        Count = count,
+        Of = of,
+    };
+}

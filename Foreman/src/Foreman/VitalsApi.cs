@@ -16,8 +16,9 @@ using Mafi.Core.WebApi;
 namespace Foreman;
 
 /// <summary>
-/// Read-only route with the things that start a death spiral: power, maintenance, the supplies that power, vehicles,
-/// maintenance and farms run on, workers, food, health, Unity, housing, settlement needs and waste. Each row gets a
+/// Read-only route with the things that start a death spiral: power, maintenance, fuel, workers, food, health, Unity,
+/// housing, settlement needs and waste; power, maintenance, fuel and food also as chains (demand, providers, supplies,
+/// where they come from, the fix: <c>VitalsChains.cs</c>). Each row gets a
 /// level (critical, watch, ok) from what is happening now and from when it runs out at its trend, in real minutes at
 /// the speed the game runs (<see cref="RunOutRules"/>). The Foreman.Advisor MCP tools (check_base, check_settlement)
 /// and the dashboard both read this route, so the rules live only in <see cref="VitalsReport"/> and RunOutRules.
@@ -75,11 +76,12 @@ internal sealed class VitalsApi
     }
 
     [WebRoute("/api/v1/mod/foreman/vitals", WebRouteStage.Sim, "GET",
-        "Foreman: death-spiral check. Fixed rows (power, maintenance, supplies, workers, food, health, unity, " +
+        "Foreman: death-spiral check. Fixed rows (power, maintenance, fuel, workers, food, health, unity, " +
         "housing, needs, waste), each with level critical / watch / ok from what is happening now and from when it runs " +
         "out at its trend, in real minutes at the speed the game runs (watch under 60, critical under 30 by default: " +
         "the mod settings yellowMinutes and redMinutes, returned in settings); a status, why and the run-out; a verdict; every food's demand against average production; health by cause and Unity by " +
-        "source.")]
+        "source; demands: power, maintenance (per tier), fuel and food as demand, providers, supplies (made, used, stock, " +
+        "run-out, what stops, where it comes from) and the fix worked out from the state of the buildings that make them.")]
     private WebRouteResponse Vitals(WebRouteRequest request)
     {
         RouteTimer timer = RouteTimer.Start();

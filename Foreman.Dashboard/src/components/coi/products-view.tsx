@@ -311,7 +311,10 @@ const HISTORY_CONFIG = {
   consumedForecast: { label: "Consumed (forecast)", color: "var(--chart-2)" },
 } satisfies ChartConfig
 
-function ProductSheet({ product, onClose }: { product: ProductRow | null; onClose: () => void }) {
+/** The product flyout: stock, made and used, trend, history and sources. Any page can open it with these five numbers. */
+export type ProductSheetProduct = Pick<ProductRow, "id" | "name" | "stored" | "made" | "used">
+
+export function ProductSheet({ product, onClose }: { product: ProductSheetProduct | null; onClose: () => void }) {
   return (
     <Sheet open={!!product} onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="w-full gap-0 sm:max-w-xl">

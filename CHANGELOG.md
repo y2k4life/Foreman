@@ -11,6 +11,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Dashboard Machines: a Makes column shows what each machine group is making.
+- Vitals: Power, Maintenance, Fuel and Food each show their whole chain in one place: what is needed against what is
+  made, the buildings that provide it and how they are doing, what those buildings run on, where that comes from, what
+  stops if it runs out, and one fix worked out from the state of the buildings that make it ("Assembly III is starved
+  on Steel", "build 1 more Distillation"). Food goes by food group, as the game feeds people: a food running short
+  only matters when its whole group does, and the fix names the food to make more of. The Foreman Advisor's VITALS
+  table lists the same supplies and fixes.
+
+### Changed
+
+- Vitals: the Supplies row is gone; each supply now sits under the vital it feeds. A new Fuel row covers what the
+  vehicles burn. The diesel generator's diesel now counts for power (it was only counted for vehicles), and a fuel the
+  other generators can cover stops at yellow.
 
 ### Fixed
 

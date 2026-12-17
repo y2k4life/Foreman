@@ -1,8 +1,9 @@
+using Foreman.Application.Domain.Vitals;
 using Foreman.Application.Vitals;
 
 namespace Foreman.Advisor.Tests;
 
-/// <summary>The VITALS table names the mod settings of a save that differ from their default.</summary>
+/// <summary>The VITALS table: the mod settings of a save that differ from their default, and each supply in trouble with its fix.</summary>
 public class VitalsCheckTests
 {
     [Fact]
@@ -32,5 +33,38 @@ public class VitalsCheckTests
         Assert.Contains("yellow at 90 real minutes", text);
         Assert.Contains("red at 40 real minutes", text);
         Assert.Contains("red is used at 40 and yellow at 90", text);
+    }
+
+    [Fact]
+    public void SupplyInTroubleGivesNumbersImpactAndFix()
+    {
+        var supply = new VitalsSupply
+        {
+            Name = "Mechanical parts",
+            UsedBy = "Maintenance depots",
+            Level = VitalsLevel.Critical,
+            MadePerMonth = 14,
+            UsedPerMonth = 18,
+            Stored = 40,
+            RealMinutesLeft = 13.2,
+            Impact = new List<string> { "Maintenance depot slows down", "Buildings break down" },
+            From = new List<VitalsChainStep> { new VitalsChainStep { Name = "Steel" }, new VitalsChainStep { Name = "Assembly III" } },
+            Fix = new VitalsSupplyFix { Action = VitalsFixAction.FeedInput, BuildingName = "Assembly III", Count = 1, Of = 2, InputName = "Steel" },
+        };
+
+        string text = VitalsCheck.SupplyText(supply);
+
+        Assert.Contains("Mechanical parts (for Maintenance depots) CRITICAL: made 14/month, used 18/month, stock 40, empty in ~13.2 min", text);
+        Assert.Contains("comes from Steel > Assembly III", text);
+        Assert.Contains("if it runs out: Maintenance depot slows down > Buildings break down", text);
+        Assert.Contains("FIX: Assembly III (1 of 2) is starved on Steel: get more Steel to it", text);
+    }
+
+    [Fact]
+    public void GroupFixNamesTheFood()
+    {
+        var fix = new VitalsSupplyFix { Action = VitalsFixAction.Restore, BuildingName = "Farm (Corn)", Count = 1, Of = 2, Reason = "out of water", ProductName = "Corn" };
+
+        Assert.Equal("make more Corn. Farm (Corn) (1 of 2) stopped: out of water", VitalsCheck.FixText(fix));
     }
 }
