@@ -527,10 +527,13 @@ internal sealed partial class VitalsReport
 
     /// <summary>
     /// Homeless now is critical (they cost health every month); free housing (housing − people) heading for 0 is worth
-    /// fixing, not a spiral yet, so its run-out is no worse than watch.
+    /// fixing, not a spiral yet, so its run-out is no worse than watch. With people homeless free housing is already
+    /// below 0, so the run-out is left out: the homeless line says it all.
     /// </summary>
-    private VitalsRow Housing() => RunOutRules.Apply(HousingNow(), LevelRunOut("free housing", "people", _population.FreeHousing,
-        Minus(Series("people.housing"), Series("people.population")), 0, "0 free", VitalsLevel.Watch));
+    private VitalsRow Housing() => _population.Homeless > 0
+        ? HousingNow()
+        : RunOutRules.Apply(HousingNow(), LevelRunOut("free housing", "people", _population.FreeHousing,
+            Minus(Series("people.housing"), Series("people.population")), 0, "0 free", VitalsLevel.Watch));
 
     private VitalsRow HousingNow()
     {

@@ -372,6 +372,10 @@ internal sealed partial class VitalsReport
                 demand.Available += provider.Max;
             }
 
+            // The depots make nothing because the stock is full: not a shortage.
+            List<MaintenanceDepot> running = mine.Select(x => x.Depot).Distinct().Where(d => !d.IsPaused).ToList();
+            demand.Waiting = running.Count > 0 && running.All(d => d.CurrentState == Machine.State.OutputFull);
+
             yield return demand;
         }
     }
@@ -450,6 +454,7 @@ internal sealed partial class VitalsReport
                 Unit = "perMonth",
                 Used = supply.UsedPerMonth,
                 Made = supply.MadePerMonth,
+                Waiting = FixRules.AllWaitingForRoom(MakersFor(fuel)),
                 Stock = new VitalsStock
                 {
                     Product = fuel.Id.Value,

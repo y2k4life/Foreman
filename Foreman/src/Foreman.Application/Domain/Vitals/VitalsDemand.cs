@@ -26,5 +26,11 @@ public sealed class VitalsDemand
     /// <summary>The stock between made and used: Maintenance I 4004 of 4200.</summary>
     public VitalsStock? Stock { get; set; }
 
+    /// <summary>
+    /// Every running maker is idle because there is no room for what it makes (the stock is full): made is low because
+    /// nothing is taken away, not because it falls short.
+    /// </summary>
+    public bool Waiting { get; set; }
+
     public List<VitalsProvider> Providers { get; set; } = new List<VitalsProvider>();
 }

@@ -267,6 +267,37 @@ public sealed class FixRulesTests
     }
 
     [Fact]
+    public void DistillerFullOfDieselWaitsForRoom()
+    {
+        var distillers = new List<MakerState> { new MakerState("BasicDieselDistiller", "Basic distiller", MakerState.MainOutputFull, false, 30) };
+
+        Assert.True(FixRules.AllWaitingForRoom(distillers));
+    }
+
+    [Fact]
+    public void OneWorkingMakerIsNotWaiting()
+    {
+        var distillers = new List<MakerState>
+        {
+            new MakerState("BasicDieselDistiller", "Basic distiller", MakerState.MainOutputFull, false, 30),
+            new MakerState("BasicDieselDistiller", "Basic distiller", "Working", false, 30),
+        };
+
+        Assert.False(FixRules.AllWaitingForRoom(distillers));
+    }
+
+    [Fact]
+    public void FullOfByProductOrPausedIsNotWaiting()
+    {
+        var byProduct = new List<MakerState> { new MakerState("BasicDieselDistiller", "Basic distiller", "OutputFull", false, 30, fullOutputName: "Sour water") };
+        var paused = new List<MakerState> { new MakerState("BasicDieselDistiller", "Basic distiller", MakerState.MainOutputFull, true, 30) };
+
+        Assert.False(FixRules.AllWaitingForRoom(byProduct));
+        Assert.False(FixRules.AllWaitingForRoom(paused));
+        Assert.False(FixRules.AllWaitingForRoom(new List<MakerState>()));
+    }
+
+    [Fact]
     public void WorkingExcavatorsShortGetMore()
     {
         var excavators = new List<MakerState> { new MakerState("ExcavatorT1", "Excavator", "Working", false, 25), new MakerState("ExcavatorT1", "Excavator", "Working", false, 25) };
