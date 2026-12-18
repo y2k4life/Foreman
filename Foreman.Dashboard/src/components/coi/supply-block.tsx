@@ -8,7 +8,7 @@ import { fmt, fmtMinutes, productRows } from "@/lib/coi/derive"
 import type { VitalsLevel, VitalsProvider, VitalsSupply, VitalsSupplyFix, VitalsSupplyMember } from "@/lib/coi/types"
 import { cn } from "@/lib/utils"
 
-import type { ProductSheetProduct } from "./products-view"
+import type { ProductSheetProduct } from "./product-sheet"
 import { ProtoIcon } from "./proto-icon"
 import { StatusBadge } from "./status"
 

@@ -8,7 +8,7 @@ import type { VitalsDemand, VitalsProvider, VitalsSupply } from "@/lib/coi/types
 import { cn } from "@/lib/utils"
 
 import { FillMeter } from "./fill-meter"
-import { ProductSheet } from "./products-view"
+import { ProductSheet } from "./product-sheet"
 import { ProtoIcon } from "./proto-icon"
 import { ProductLink, ProviderBlock, RANK, SupplyBlock, TEXT, runsOut, useSheetProduct } from "./supply-block"
 
