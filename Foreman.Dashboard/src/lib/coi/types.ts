@@ -786,6 +786,8 @@ export type VitalsDemand = {
   available: number
   /** What the providers give now, when that can differ from the use (a stock takes up the gap). */
   made?: number
+  /** Every running maker is idle because the stock is full: made is low because nothing is taken away, not short. */
+  waiting?: boolean
   /** The stock that takes up the gap: Maintenance I 4004 of 4200, empty in ~44 min. */
   stock?: {
     product: string

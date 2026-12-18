@@ -44,7 +44,11 @@ function DemandLine({ demand: d }: { demand: VitalsDemand }) {
         <span>
           Makes <span className="font-medium tabular-nums">{amount(d.unit, d.made)}</span>
         </span>
-        {short > 0.5 && <span className={cn("text-xs font-medium tabular-nums", TEXT[s.level])}>{amount(d.unit, short)} short</span>}
+        {d.waiting ? (
+          <span className="text-xs text-muted-foreground">storage full, it waits</span>
+        ) : (
+          short > 0.5 && <span className={cn("text-xs font-medium tabular-nums", TEXT[s.level])}>{amount(d.unit, short)} short</span>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         <span className="flex items-center gap-1.5 text-muted-foreground">

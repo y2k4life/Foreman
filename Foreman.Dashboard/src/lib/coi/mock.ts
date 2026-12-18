@@ -1220,6 +1220,17 @@ function demoVitals(): Vitals {
           },
         ],
       },
+      // Maintenance II stock is full, so its depot waits for room: makes 0, but that is not short.
+      {
+        area: "MAINTENANCE", unit: "perMonth", used: 100, available: 220, made: 0, waiting: true,
+        stock: { product: "Product_MaintenanceT2", name: "Maintenance II", now: 1300, capacity: 1300, level: "ok", realMinutesLeft: null },
+        providers: [
+          {
+            building: "MaintenanceDepotT2", name: "Maintenance depot II", count: 1, working: 1, output: 0, max: 220, level: "ok", note: "idle: Maintenance II stock full",
+            supplies: [],
+          },
+        ],
+      },
       // The settlement eats from its food market; the foods are its supplies, the farms and processors their chain.
       {
         area: "FOOD", unit: "perMonth", used: 40.32, available: 0, made: Math.round(foods.reduce((t, x) => t + x.average, 0) * 100) / 100,

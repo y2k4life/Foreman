@@ -120,6 +120,7 @@
    "unit": "kW",
    "used": 12270,
    "available": 32000,
+   "waiting": false,
    "providers": [
     {
      "building": "DieselGenerator",
@@ -256,6 +257,7 @@
     "level": "watch",
     "realMinutesLeft": 44.5
    },
+   "waiting": false,
    "providers": [
     {
      "building": "MaintenanceDepotT1",
@@ -321,6 +323,7 @@
     "level": "watch",
     "realMinutesLeft": 52.2
    },
+   "waiting": false,
    "providers": [
     {
      "building": "",
@@ -378,6 +381,7 @@
     "text": "16 months of food",
     "level": "ok"
    },
+   "waiting": false,
    "providers": [
     {
      "building": "",

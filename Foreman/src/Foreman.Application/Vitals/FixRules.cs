@@ -147,6 +147,16 @@ public static class FixRules
     public static bool AllStopped(IReadOnlyList<MakerState> makers) =>
         makers.Count > 0 && makers.All(maker => IsStopped(maker.State, maker.Paused));
 
+    /// <summary>
+    /// Every maker that is not paused waits for room for the very product being traced (its stock is full): low
+    /// output is not a shortage then. False when none of them runs.
+    /// </summary>
+    public static bool AllWaitingForRoom(IReadOnlyList<MakerState> makers)
+    {
+        List<MakerState> running = makers.Where(maker => !maker.Paused).ToList();
+        return running.Count > 0 && running.All(maker => maker.State == MakerState.MainOutputFull);
+    }
+
     /// <summary>Paused, or in a state where it makes nothing (broken, no workers, out of water, ...); not starved.</summary>
     public static bool IsStopped(string state, bool paused) => paused || s_stopped.ContainsKey(state);
 
