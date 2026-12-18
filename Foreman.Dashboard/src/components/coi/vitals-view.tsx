@@ -20,6 +20,7 @@ import { HistoryCard } from "./history-charts"
 import { LiveState } from "./live-state"
 import { ProtoIcon } from "./proto-icon"
 import { StatusBadge, type Tone } from "./status"
+import { DemandChain } from "./demand-chain"
 
 // Levels use the reserved status colors and always pair them with an icon and a label.
 const LEVELS: Record<VitalsLevel, { label: string; tone: Tone; icon: LucideIcon }> = {
@@ -94,7 +95,7 @@ export function VitalsCard({ compact = false }: { compact?: boolean }) {
     <Card>
       <CardHeader>
         <CardTitle>Vitals</CardTitle>
-        <CardDescription>{data?.verdict ?? "What starts a death spiral: power, maintenance, supplies, workers, food, health, Unity"}</CardDescription>
+        <CardDescription>{data?.verdict ?? "What starts a death spiral: power, maintenance, fuel, workers, food, health, Unity"}</CardDescription>
         {compact && (
           <CardAction>
             <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
@@ -110,18 +111,32 @@ export function VitalsCard({ compact = false }: { compact?: boolean }) {
         <LiveState error={error} isLoading={isLoading} hasData={!!data} rows={10}>
           {data && (
             <ul className="flex flex-col divide-y rounded-lg border">
-              {data.rows.map((r) => (
+              {data.rows.map((r) => {
+                // One chain per maintenance tier and per vehicle fuel; one for power and food.
+                const demands = data.demands?.filter((d) => d.area === r.area) ?? []
+                return (
                 <li key={r.area} className="grid grid-cols-[6.5rem_5.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1 px-3 py-2 text-sm">
                   <span className="font-medium">{title(r.area)}</span>
                   <LevelBadge level={r.level} />
                   <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="truncate @3xl/main:whitespace-normal">{r.status}</span>
-                    {(!compact || r.level !== "ok") && <span className="text-xs text-muted-foreground">{r.why}</span>}
-                    {(!compact || r.runOut?.level !== "ok") && <RunOutLine row={r} speedUsed={data.speedUsed} />}
+                    {demands.length > 0 ? (
+                      <div className="flex flex-col gap-3">
+                        {demands.map((d, i) => (
+                          <DemandChain key={d.stock?.product || i} demand={d} compact={compact} />
+                        ))}
+                      </div>
+                    ) : (
+                      <>
+                        <span className="truncate @3xl/main:whitespace-normal">{r.status}</span>
+                        {(!compact || r.level !== "ok") && <span className="text-xs text-muted-foreground">{r.why}</span>}
+                        {(!compact || r.runOut?.level !== "ok") && <RunOutLine row={r} speedUsed={data.speedUsed} />}
+                      </>
+                    )}
                     {!compact && <RowAlertControls area={r.area} />}
                   </div>
                 </li>
-              ))}
+                )
+              })}
             </ul>
           )}
         </LiveState>

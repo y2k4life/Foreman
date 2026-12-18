@@ -232,7 +232,7 @@ public static class LiveTools
         "diagnosis: OVERBUILT (could be paused), LOGISTICS (output not moved away, or input in stock but not delivered), " +
         "STARVED (which input is short), CAN'T WORK; plus workers and electricity, the game's alerts, maintenance and " +
         "Unity trend, the farms for crops that are running out (next harvest against stock) and the main ship. " +
-        "It starts with a VITALS table: the things that start a death spiral (power, maintenance, supplies, workers, " +
+        "It starts with a VITALS table: the things that start a death spiral (power, maintenance, fuel, workers, " +
         "food, health, Unity, housing, needs, waste), always the same rows, each CRITICAL / WATCH / OK from what is happening now and from when it runs out at its trend, " +
         "in real minutes at the game's measured speed (WATCH under 60, CRITICAL under 30). " +
         "Use this for 'check my base'. Report the VITALS rows in the order given, with their verdicts, before the details; " +
@@ -273,8 +273,8 @@ public static class LiveTools
     }
 
     [McpServerTool(Name = "check_settlement"), Description(
-        "Check the people side of the running game: the same VITALS table as check_base (power, maintenance, the supplies " +
-        "power, vehicles and maintenance run on, workers, food, health, Unity, housing, settlement needs, waste; each with " +
+        "Check the people side of the running game: the same VITALS table as check_base (power, maintenance, fuel, workers, " +
+        "food, health, Unity, housing, settlement needs, waste; each with " +
         "CRITICAL / WATCH / OK from now and from its run-out in real minutes), then every food's demand against its average production by food group, " +
         "health by cause (pollution included) and Unity by source. Use this for 'how are my people / food / health / " +
         "Unity'. Report the VITALS rows in the order given, with their verdicts, before anything else.")]

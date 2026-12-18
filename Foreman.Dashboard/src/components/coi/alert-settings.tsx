@@ -197,7 +197,7 @@ function HowAlertsWork({ repeatMinutes, recoverMinutes }: { repeatMinutes: numbe
       <CardContent className="text-sm">
         <ul className="flex list-disc flex-col gap-1.5 pl-5">
           <li>
-            Foreman watches the rows on the Vitals page every few seconds: power, maintenance, supplies, workers, food, health, Unity, housing, needs
+            Foreman watches the rows on the Vitals page every few seconds: power, maintenance, fuel, workers, food, health, Unity, housing, needs
             and waste.
           </li>
           <li>

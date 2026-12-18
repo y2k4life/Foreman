@@ -46,11 +46,25 @@
    }
   },
   {
-   "area": "SUPPLIES",
-   "level": "critical",
-   "levelNow": "critical",
-   "status": "10 products that power, vehicles, maintenance and farms run on",
-   "why": "Diesel (vehicles): stored 3720, last year 41 made / 43.33 used per month, holds; Fertilizer I (farms): stored 1, last year 42.5 made / 42.67 used per month, ~6 months left; Water (boilers): stored 4611, last year 417.17 made / 398.42 used per month, holds; Coal (boilers): stored 4861, last year 45.83 made / 50.83 used per month, holds; Light oil (boilers): stored 0, last year 34.17 made / 36.75 used per month, EMPTY and made slower than used; power is still met, other boilers make up for it; Heavy oil (boilers): stored 0, last year 14 made / 15 used per month, EMPTY and made slower than used; power is still met, other boilers make up for it; Ammonia (fertilizer): stored 7, last year 18 made / 17 used per month, holds; Oxygen (fertilizer): stored 537, last year 57 made / 34.5 used per month, holds; Mechanical Parts (maintenance): stored 513, last year 21.33 made / 21.67 used per month, holds; Electronics (maintenance): stored 1500, last year 10 made / 10.83 used per month, holds"
+   "area": "FUEL",
+   "level": "watch",
+   "levelNow": "ok",
+   "status": "vehicles use 43.33/month of Diesel, 41 made",
+   "why": "Diesel 3720, empty in ~52 min",
+   "runOut": {
+    "measure": "Diesel stock",
+    "unit": "units",
+    "now": 3720,
+    "changePerMonth": -2.33,
+    "slopePerMonth": -2.1,
+    "significant": true,
+    "line": "empty",
+    "level": "watch",
+    "maxLevel": "critical",
+    "state": "trend",
+    "basedOnMonths": 24,
+    "text": "Diesel stock: empty in ~52 min (94 game months at 1.8x)"
+   }
   }
  ],
  "verdict": "Look at SUPPLIES, POWER, NEEDS first.",
@@ -98,6 +112,322 @@
    "stored": 1355,
    "onSale": true,
    "verdict": "keeps up"
+  }
+ ],
+ "demands": [
+  {
+   "area": "POWER",
+   "unit": "kW",
+   "used": 12270,
+   "available": 32000,
+   "providers": [
+    {
+     "building": "DieselGenerator",
+     "name": "Diesel generator",
+     "count": 2,
+     "working": 2,
+     "output": 400,
+     "max": 1600,
+     "level": "watch",
+     "cause": "Diesel generator (1 of 2) paused",
+     "impact": [
+      "Less power to spare",
+      "A peak in demand can leave machines short"
+     ],
+     "fix": {
+      "action": "unpause",
+      "building": "DieselGenerator",
+      "buildingName": "Diesel generator",
+      "count": 1,
+      "of": 2
+     },
+     "supplies": [
+      {
+       "product": "Product_Diesel",
+       "name": "Diesel",
+       "level": "watch",
+       "usedBy": "Diesel generator and vehicles",
+       "madePerMonth": 41,
+       "usedPerMonth": 43.33,
+       "stored": 3720,
+       "fedStraight": false,
+       "realMinutesLeft": 52.2,
+       "impact": [
+        "Diesel generator stops"
+       ],
+       "impactNote": "The other generators still meet demand without it. Trucks and excavators run on it too: see Fuel",
+       "cause": "Used faster than it is made",
+       "fix": {
+        "action": "addStorage",
+        "building": "BasicDieselDistiller",
+        "buildingName": "Basic distiller",
+        "count": 1,
+        "of": 1,
+        "consumerName": "Diesel generators",
+        "product": "Product_Diesel",
+        "productName": "Diesel"
+       },
+       "from": [
+        {
+         "id": "Product_CrudeOil",
+         "name": "Crude oil",
+         "kind": "product"
+        },
+        {
+         "id": "DistillationTowerT2",
+         "name": "Distillation (stage II)",
+         "kind": "building"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "building": "PowerGeneratorT1",
+     "name": "Power generator",
+     "count": 4,
+     "working": 4,
+     "output": 11870,
+     "max": 28800,
+     "level": "watch",
+     "supplies": [
+      {
+       "product": "Product_SteamHi",
+       "name": "Steam (high)",
+       "level": "watch",
+       "usedBy": "turbines",
+       "madePerMonth": 1440,
+       "usedPerMonth": 1440,
+       "stored": 0,
+       "fedStraight": true,
+       "realMinutesLeft": 41.5,
+       "impact": [
+        "Power generator stops"
+       ],
+       "impactNote": "The other generators still meet demand without it",
+       "cause": "Coal for 6 Boilers: used faster than it is made, empty in ~42 min",
+       "fix": {
+        "action": "addBuildings",
+        "building": "ExcavatorT1",
+        "buildingName": "Excavator",
+        "count": 1,
+        "of": 3,
+        "product": "Product_Coal",
+        "productName": "Coal"
+       },
+       "from": [
+        {
+         "id": "Product_Coal",
+         "name": "Coal",
+         "kind": "product"
+        },
+        {
+         "id": "BoilerCoal",
+         "name": "Boiler",
+         "kind": "building"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "building": "SolarPanel",
+     "name": "Solar panel",
+     "count": 4,
+     "working": 4,
+     "output": 0,
+     "max": 1600,
+     "level": "ok",
+     "supplies": []
+    }
+   ]
+  },
+  {
+   "area": "MAINTENANCE",
+   "unit": "perMonth",
+   "used": 329.76,
+   "available": 400,
+   "made": 296,
+   "stock": {
+    "product": "Product_MaintenanceT1",
+    "name": "Maintenance I",
+    "now": 4004,
+    "capacity": 4200,
+    "level": "watch",
+    "realMinutesLeft": 44.5
+   },
+   "providers": [
+    {
+     "building": "MaintenanceDepotT1",
+     "name": "Maintenance depot",
+     "count": 2,
+     "working": 2,
+     "output": 296,
+     "max": 400,
+     "level": "critical",
+     "supplies": [
+      {
+       "product": "Product_MechanicalParts",
+       "name": "Mechanical parts",
+       "level": "critical",
+       "usedBy": "Maintenance depots",
+       "madePerMonth": 14,
+       "usedPerMonth": 18,
+       "stored": 40,
+       "fedStraight": false,
+       "realMinutesLeft": 13.2,
+       "impact": [
+        "Maintenance depot slows down",
+        "Maintenance I stock falls faster",
+        "Machines and vehicles break down"
+       ],
+       "cause": "Assembly III (1 of 2) starved on Steel",
+       "fix": {
+        "action": "feedInput",
+        "building": "AssemblyElectrifiedT2",
+        "buildingName": "Assembly III",
+        "count": 1,
+        "of": 2,
+        "input": "Product_Steel",
+        "inputName": "Steel"
+       },
+       "from": [
+        {
+         "id": "Product_Steel",
+         "name": "Steel",
+         "kind": "product"
+        },
+        {
+         "id": "AssemblyElectrifiedT2",
+         "name": "Assembly III",
+         "kind": "building"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "area": "FUEL",
+   "unit": "perMonth",
+   "used": 43.33,
+   "available": 0,
+   "made": 41,
+   "stock": {
+    "product": "Product_Diesel",
+    "name": "Diesel",
+    "now": 3720,
+    "level": "watch",
+    "realMinutesLeft": 52.2
+   },
+   "providers": [
+    {
+     "building": "",
+     "name": "Storages",
+     "count": 0,
+     "working": 0,
+     "output": 43.33,
+     "max": 0,
+     "level": "watch",
+     "note": "no fuel station: 16 vehicles refuel at storages",
+     "supplies": [
+      {
+       "product": "Product_Diesel",
+       "name": "Diesel",
+       "level": "watch",
+       "usedBy": "Vehicles and diesel generators",
+       "madePerMonth": 41,
+       "usedPerMonth": 43.33,
+       "stored": 3720,
+       "fedStraight": false,
+       "realMinutesLeft": 52.2,
+       "impact": [
+        "Trucks and excavators stop",
+        "Nothing is delivered or mined"
+       ],
+       "impactNote": "The diesel generators run on it too: see Power",
+       "cause": "Diesel made but not reaching storage: Basic distiller is full of it",
+       "fix": {
+        "action": "raiseKeepFull",
+        "building": "BasicDieselDistiller",
+        "buildingName": "Basic distiller",
+        "count": 1,
+        "of": 1,
+        "storage": 123,
+        "storageName": "Diesel tank #123",
+        "keepFullPercent": 20,
+        "product": "Product_Diesel",
+        "productName": "Diesel"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "area": "FOOD",
+   "unit": "perMonth",
+   "used": 40.32,
+   "available": 0,
+   "made": 48.84,
+   "stock": {
+    "product": "",
+    "name": "Food",
+    "now": 3207,
+    "text": "16 months of food",
+    "level": "ok"
+   },
+   "providers": [
+    {
+     "building": "",
+     "name": "Food market",
+     "count": 1,
+     "working": 1,
+     "output": 40.32,
+     "max": 0,
+     "level": "critical",
+     "note": "feeds 1260 people",
+     "supplies": [
+      {
+       "product": "FoodCategory_Protein",
+       "name": "Protein",
+       "level": "critical",
+       "usedBy": "health, Tofu only",
+       "madePerMonth": 6.67,
+       "usedPerMonth": 7.56,
+       "stored": 10,
+       "fedStraight": false,
+       "realMinutesLeft": 6.2,
+       "impact": [
+        "No Protein on sale",
+        "−4% health a month",
+        "Its people eat Carbs and Vitamins instead"
+       ],
+       "cause": "Food processor short of workers",
+       "fix": {
+        "action": "restore",
+        "building": "FoodProcessor",
+        "buildingName": "Food processor",
+        "count": 1,
+        "of": 1,
+        "reason": "free up workers or build housing",
+        "product": "Product_Tofu",
+        "productName": "Tofu"
+       },
+       "members": [
+        {
+         "product": "Product_Tofu",
+         "name": "Tofu",
+         "madePerMonth": 6.67,
+         "usedPerMonth": 7.56,
+         "stored": 10
+        }
+       ]
+      }
+     ]
+    }
+   ]
   }
  ],
  "health": {

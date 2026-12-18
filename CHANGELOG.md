@@ -11,6 +11,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Dashboard Machines: a Makes column shows what each machine group is making.
+- Vitals: Power, Maintenance, Fuel and Food each show their whole chain in one place: what is needed against what is
+  made, the buildings that provide it and how they are doing, what those buildings run on, where that comes from, what
+  stops if it runs out, and one fix worked out from the state of the buildings that make it ("Assembly III is starved
+  on Steel", "build 1 more Distillation"). Food goes by food group, as the game feeds people: a food running short
+  only matters when its whole group does, and the fix names the food to make more of. Each supply in trouble says why
+  first, under its name and in its colour ("Farm (Potato) out of water", "Assembly III starved on Steel", "Eaten
+  faster than it is made"), and a farm or machine that is paused or stopped counts as making nothing. A machine
+  full of a by-product (waste water, exhaust) shows as blocked; one full of the product itself is idle while that
+  product holds, and while it runs short the fix is a storage by the buildings that need it with its keep-full slider
+  raised, so trucks bring it. The Foreman Advisor's VITALS
+  table lists the same supplies and fixes.
+- Vitals: generators that are paused or off get the same card as a supply in trouble ("Diesel generator (3 of 3)
+  paused", power short, "Unpause 3 Diesel generator"), so a red Power row always says why and what to do. The Power
+  row takes that card's level too: one generator paused is Watch, not OK.
+
+### Changed
+
+- Vitals: the Supplies row is gone; each supply now sits under the vital it feeds. A new Fuel row covers what the
+  vehicles burn. The diesel generator's diesel now counts for power (it was only counted for vehicles), and a fuel the
+  other generators can cover stops at yellow.
+- Vitals: generators on turbine shafts now run on what their turbines take in (steam, or a fuel a turbine burns),
+  and steam lasts as long as what its makers burn: Coal for the boilers running low shows on the steam ("Coal for 6
+  Boilers: empty in ~40 min") with the Coal fix. Nuclear reactors count as steam makers, with their own states
+  (meltdown, short of maintenance, out of fuel). By-product steam (chemical plant, cracking) no longer counts its
+  inputs as power fuel. A supply with no stock that keeps up reads "fed by pipe", not "empty now".
 
 ### Fixed
 

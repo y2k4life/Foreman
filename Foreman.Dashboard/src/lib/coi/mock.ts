@@ -37,6 +37,8 @@ import type {
   VitalsSettings,
   VitalsLevel,
   VitalsRow,
+  VitalsSupply,
+  VitalsSupplyFix,
   VitalsRunOut,
   World,
 } from "./types"
@@ -84,12 +86,12 @@ const flow = (perMonth: number, month: number): Flow => {
 }
 
 /**
- * The demo walks 6 real seconds per step through a 30-second cycle so every alert can be seen without the game
+ * The demo walks 24 real seconds per step through a 2-minute cycle so every alert can be seen without the game
  * (steps longer than the 5-second vitals poll, so none is missed): maintenance ok -> watch -> critical -> back up, then
  * the speed goes from 2x to 3x for one step (a level changed by the speed): 120 game months is ok at 1.8x (67 min) and
  * watch at 3x (40 min). The green "back to normal" needs the row better for the recover time in Settings: set it to 0.
  */
-const DEMO_STEP_MS = 6_000
+const DEMO_STEP_MS = 24_000
 const DEMO_MAINTENANCE_MONTHS = [200, 80, 40, 120, 120] as const
 /** Step at 3x: after a 120-month step at 2x, so going up changes only the speed. */
 const DEMO_FAST_STEPS = [4]
@@ -998,9 +1000,37 @@ export function mockPostSettings(body: string): Response {
   return Response.json(modSettings(), { headers })
 }
 
-/** /api/v1/mod/foreman/vitals: oil backed up by full diesel storage (supplies watch), tofu short (food watch), a cold going round. */
+/**
+ * /api/v1/mod/foreman/vitals. COI_MOCK_CALM=1 shows power, maintenance and fuel with every provider holding, to review the
+ * calm state: the two problems are made to keep up.
+ */
 function vitals(): Vitals {
-  // Chosen 2x, the game manages 1.8x (3x for 6 seconds of the demo cycle).
+  const v = demoVitals()
+  if (process.env.COI_MOCK_CALM !== "1" || !v.demands) return v
+  const calm = (x: VitalsSupply): VitalsSupply => ({
+    ...x,
+    level: "ok",
+    madePerMonth: Math.max(x.madePerMonth, x.usedPerMonth + 1),
+    realMinutesLeft: null,
+    fix: undefined,
+    impactNote: undefined,
+  })
+  const demands = v.demands?.map((d) => ({
+    ...d,
+    made: d.made == null ? undefined : Math.max(d.made, d.used),
+    stock: d.stock && { ...d.stock, level: "ok" as const, realMinutesLeft: null },
+    providers: d.providers.map((p) => ({ ...p, level: "ok" as const, output: d.made == null ? p.output : Math.max(p.output, d.used), supplies: p.supplies.map(calm) })),
+  }))
+  const calmRow: Record<string, string> = { POWER: "every provider holds", MAINTENANCE: "the depots keep up", FUEL: "the fuel stations keep up", FOOD: "every food keeps up" }
+  const rows = v.rows.map((r): VitalsRow =>
+    r.area in calmRow ? { area: r.area, level: "ok", levelNow: "ok", status: r.status, why: calmRow[r.area] } : r,
+  )
+  return { ...v, rows, demands }
+}
+
+/** Mechanical Parts short (maintenance, on the demo cycle), diesel short (power and fuel, watch), tofu short (food), a cold going round. */
+function demoVitals(): Vitals {
+  // Chosen 2x, the game manages 1.8x (3x for 24 seconds of the demo cycle).
   const speed = demoSpeed().measured
   const maintenanceMonths = DEMO_MAINTENANCE_MONTHS[demoStep()]
   const runOut = (
@@ -1052,16 +1082,95 @@ function vitals(): Vitals {
         : "keeps up",
     }
   }
+  // One product, two demands: vehicles (35/month) and the diesel generator (3/month at half load).
+  const dieselRun = runOut("Diesel stock", "units", 1412, -14, 101, "trend", `Diesel stock: empty in ~${Math.round(101 / speed)} min (101 game months at ${speed}x), made − used -14 a game month`)
+  const diesel: VitalsSupply = {
+    product: "Product_Diesel", name: "Diesel", level: dieselRun.level, usedBy: "Diesel generator and vehicles",
+    madePerMonth: 24, usedPerMonth: 38, stored: 1412, fedStraight: false, realMinutesLeft: dieselRun.realMinutesLeft,
+    impact: [],
+    cause: "Used faster than it is made",
+    fix: { action: "addBuildings", building: "DistillationTowerT2", buildingName: "Distillation (stage II)", count: 1, of: 1 },
+    from: [
+      { id: "Product_CrudeOil", name: "Crude oil", kind: "product" },
+      { id: "DistillationTowerT2", name: "Distillation (stage II)", kind: "building" },
+    ],
+  }
+  // Maintenance follows the demo cycle (DEMO_MAINTENANCE_MONTHS walks every alert): the depots get fewer Mechanical
+  // Parts than they need, so they make less than the base uses and the Maintenance I stock falls with the parts.
+  const maintenanceRun = runOut("Maintenance I stock", "units", 4004, -Math.round(4004 / maintenanceMonths), maintenanceMonths, "trend", `Maintenance I stock: empty in ~${Math.round(maintenanceMonths / speed)} min (${maintenanceMonths} game months at ${speed}x)`)
+  const partsRun = runOut("Mechanical Parts stock", "units", 208, -Math.round((208 / maintenanceMonths) * 10) / 10, maintenanceMonths, "trend", `Mechanical Parts stock: empty in ~${Math.round(maintenanceMonths / speed)} min (${maintenanceMonths} game months at ${speed}x)`)
+  const maintenanceMade = Math.round(329.76 - 4004 / maintenanceMonths)
+  const mechanicalParts: VitalsSupply = {
+    product: "Product_MechanicalParts", name: "Mechanical Parts", level: partsRun.level, usedBy: "Maintenance depots",
+    madePerMonth: Math.round((18 - 208 / maintenanceMonths) * 10) / 10, usedPerMonth: 18, stored: 208, fedStraight: false,
+    realMinutesLeft: partsRun.realMinutesLeft,
+    impact: ["Maintenance depots slow down", "Maintenance I stock falls faster", "Machines and vehicles break down"],
+    cause: "Assembly III starved on Steel",
+    fix: { action: "feedInput", building: "AssemblyElectrifiedT2", buildingName: "Assembly III", count: 1, of: 1, input: "Product_Steel", inputName: "Steel" },
+    from: [
+      { id: "Product_Steel", name: "Steel", kind: "product" },
+      { id: "AssemblyElectrifiedT2", name: "Assembly III", kind: "building" },
+    ],
+  }
+  const electronics: VitalsSupply = {
+    product: "Product_Electronics", name: "Electronics", level: "ok", usedBy: "Maintenance depots",
+    madePerMonth: 6, usedPerMonth: 5.5, stored: 221, fedStraight: false, impact: [],
+  }
+  const foods = [
+    food("Product_Corn", "Corn", "FoodCategory_Carbs", 6.3, 4.42, 70),
+    food("Product_Potato", "Potato", "FoodCategory_Carbs", 8.82, 9, 60),
+    food("Product_Tofu", "Tofu", "FoodCategory_Protein", 7.56, 6.67, 10, false),
+    food("Product_Vegetables", "Vegetables", "FoodCategory_Vitamins", 17.64, 28.75, 1540),
+  ]
+  // The food market's supplies are the food groups, not the foods: people spread over the groups on sale, and within
+  // a group over the foods in stock (Settlement.feedPopsFromCategories). A food running out only moves its eaters to
+  // the others in its group; a group running out loses its 4% health and sends its people to the other groups.
+  const GROUPS: { id: string; name: string; impact: string[]; cause?: string; fix?: VitalsSupplyFix }[] = [
+    {
+      id: "FoodCategory_Protein", name: "Protein",
+      impact: ["No Protein on sale", "−4% health a month", "Its people eat Carbs and Vitamins instead"],
+      cause: "Food processor starved on Soybean",
+      fix: { action: "feedInput", building: "FoodProcessor", buildingName: "Food processor", count: 1, of: 1, input: "Product_Soybean", inputName: "Soybean", product: "Product_Tofu", productName: "Tofu" },
+    },
+    {
+      id: "FoodCategory_Carbs", name: "Carbs",
+      impact: ["No Carbs on sale", "−4% health a month", "Its people eat Protein and Vitamins instead"],
+      cause: "Farm (Corn) (1 of 2) fertility too low",
+      fix: { action: "restore", building: "FarmT1", buildingName: "Farm (Corn)", count: 1, of: 2, reason: "feed it fertilizer", product: "Product_Corn", productName: "Corn" },
+    },
+    { id: "FoodCategory_Vitamins", name: "Vitamins", impact: ["No Vitamins on sale", "−4% health a month"] },
+  ]
+  const foodSupplies: VitalsSupply[] = GROUPS.map((g) => {
+    const members = foods.filter((x) => x.category === g.id)
+    const made = members.reduce((t, x) => t + x.average, 0)
+    const eaten = members.reduce((t, x) => t + x.eaten, 0)
+    const stored = members.reduce((t, x) => t + x.stored, 0)
+    const monthsLeft = eaten > made + 0.01 ? stored / (eaten - made) : null
+    const realMinutesLeft = monthsLeft == null ? null : Math.round((monthsLeft / speed) * 10) / 10
+    const level: VitalsLevel = realMinutesLeft == null ? "ok" : realMinutesLeft < 30 ? "critical" : realMinutesLeft < 60 ? "watch" : "ok"
+    return {
+      product: g.id, name: g.name, level, usedBy: members.length === 1 ? `health, ${members[0].name} only` : "health",
+      madePerMonth: Math.round(made * 100) / 100, usedPerMonth: Math.round(eaten * 100) / 100, stored, fedStraight: false, realMinutesLeft,
+      impact: g.impact, cause: level === "ok" ? undefined : g.cause, fix: level === "ok" ? undefined : g.fix,
+      members: members.map((x) => ({ product: x.product, name: x.name, madePerMonth: x.average, usedPerMonth: x.eaten, stored: x.stored })),
+    }
+  })
   return {
     note: "Rates per game month (1 month = 1 minute at 1x). Each row's run-out is in real minutes at the speed the game runs: watch under thresholds.yellowMinutes, critical under thresholds.redMinutes. Levels: critical = act now, watch = going the wrong way, ok.",
-    verdict: "Look at SUPPLIES, FOOD, HEALTH first.",
+    verdict: "Look at FOOD, FUEL, POWER first.",
     rows: [
-      { area: "POWER", level: "ok", levelNow: "ok", status: "demand 7.29 MW (peak 8.12 MW in 60 s), generators up to 24 MW if the boilers give enough steam", why: "note: 1 shaft(s) have turbines but no generators (shaft 4530): their steam makes no electricity", runOut: runOut("power headroom on paper", "kW", 16710, -12, null, "holds", "power headroom on paper: not heading for 0 kW at this rate") },
       withRunOut(
-        { area: "MAINTENANCE", level: "ok", levelNow: "ok", status: "Maintenance I 4004/4200, needs 329.76/month", why: "Maintenance I falling: the depots get less Mechanical parts than they need" },
-        runOut("Maintenance I stock", "units", 4004, -50, maintenanceMonths, "trend", `Maintenance I stock: empty in ~${Math.round(maintenanceMonths / speed)} min (${maintenanceMonths} game months at ${speed}x), made − used -50 a game month`),
+        { area: "POWER", level: "watch", levelNow: "ok", status: "using 1.6 of 2.2 MW", why: "Diesel for the diesel generator empties in ~56 min: without it, 1.4 MW for 1.6 MW of demand" },
+        dieselRun,
       ),
-      { area: "SUPPLIES", level: "watch", levelNow: "watch", status: "14 products that power, vehicles, maintenance and farms run on", why: "Diesel (vehicles): stored 3400, last year 28 made / 37.33 used per month, holds; Ammonia (fertilizer): stored 676, last year 4 made / 7.33 used per month, ~203 months left; Light oil (boilers): stored 0, last year 23.33 made / 25.5 used per month, EMPTY and made slower than used; power is still met, other boilers make up for it", runOut: runOut("Ammonia stock", "units", 676, -3.33, 203, "trend", "Ammonia stock: not heading for empty in the next ~2 h (203 game months at 1.8x)", "watch") },
+      withRunOut(
+        { area: "MAINTENANCE", level: "ok", levelNow: "ok", status: `Maintenance I 4004/4200, needs 329.76/month, makes ${maintenanceMade}`, why: "Maintenance I falling: the depots get less Mechanical parts than they need" },
+        maintenanceRun,
+      ),
+      withRunOut(
+        { area: "FUEL", level: "watch", levelNow: "ok", status: "vehicles burn 35/month of diesel, 21/month is left for them", why: "Diesel 1412, empty in ~56 min: the diesel generator takes 3/month of the 24 made" },
+        dieselRun,
+      ),
       { area: "WORKERS", level: "watch", levelNow: "ok", status: "1112 of 1112 assigned, 113 free", why: "enough spare for new buildings", runOut: runOut("spare workers", "people", 113, -2, 56.5, "trend", "spare workers: at 0 spare in ~31 min (56.5 game months at 1.8x), falling 2 people a game month", "watch") },
       { area: "FOOD", level: "critical", levelNow: "watch", status: "16 months of food; 3 of 3 health food groups on sale (Carbs, Protein, Vitamins)", why: "Tofu made 6.67/month on average, eaten 7.56/month: 10 stored lasts ~11 months (the only Protein food that is made: -4% health on the days it is out)", runOut: runOut("food", "months", 16, 0, 16, "estimate", "food: empty in ~9 min (16 game months at 1.8x), the game's own estimate") },
       { area: "HEALTH", level: "watch", levelNow: "watch", status: "19.24% last month; pollution costs 10.37% (water 5.83, air 3.76, vehicles 0.78); DISEASE Cold, 8 months left", why: "above 0%, so people keep moving in and health adds Unity", runOut: runOut("health", "%", 19.24, 0.4, null, "holds", "health: not heading for 0% at this rate") },
@@ -1070,12 +1179,69 @@ function vitals(): Vitals {
       { area: "NEEDS", level: "ok", levelNow: "ok", status: "Electricity 100%, Water 100%", why: "all met last month" },
       { area: "WASTE", level: "ok", levelNow: "ok", status: "0.45 of 252 allowed in the settlement", why: "collected" },
     ],
-    foods: [
-      food("Product_Corn", "Corn", "FoodCategory_Carbs", 6.3, 4.42, 70),
-      food("Product_Potato", "Potato", "FoodCategory_Carbs", 8.82, 24.33, 1627),
-      food("Product_Tofu", "Tofu", "FoodCategory_Protein", 7.56, 6.67, 10, false),
-      food("Product_Vegetables", "Vegetables", "FoodCategory_Vitamins", 17.64, 28.75, 1540),
+    // Turbines run first; the diesel generator (lower priority in the game) covers the rest, so losing it leaves
+    // 1.4 MW for 1.6 MW of demand.
+    demands: [
+      {
+        area: "POWER", unit: "kW", used: 1600, available: 2200,
+        providers: [
+          {
+            building: "DieselGenerator", name: "Diesel generator", count: 2, working: 1, output: 400, max: 800, level: "watch",
+            // One paused by the player: the buildings themselves get a card, as a supply in trouble does.
+            cause: "Diesel generator (1 of 2) paused",
+            impact: ["Less power to spare", "A peak in demand can leave machines short"],
+            fix: { action: "unpause", building: "DieselGenerator", buildingName: "Diesel generator", count: 1, of: 2 },
+            supplies: [{ ...diesel, impact: ["Diesel generator stops", "Power 0.2 MW short", "Machines slow down"], impactNote: "Trucks and excavators run on it too: see Fuel" }],
+          },
+          {
+            // Steam is not stored: it lasts as long as the Coal its boilers burn, so the Coal run-out shows on the steam.
+            building: "PowerGeneratorT1", name: "Power generator", count: 1, working: 1, output: 1000, max: 1000, level: "watch",
+            supplies: [{
+              product: "Product_SteamHi", name: "Steam (high)", level: "watch", usedBy: "turbines", madePerMonth: 480, usedPerMonth: 480, stored: 0,
+              fedStraight: true, realMinutesLeft: 44, impact: ["Power generator stops", "Power 1 MW short", "Machines slow down"],
+              cause: "Coal for 2 Boilers: used faster than it is made, empty in ~44 min",
+              fix: { action: "addBuildings", building: "ExcavatorT1", buildingName: "Excavator", count: 1, of: 2, product: "Product_Coal", productName: "Coal" },
+              from: [
+                { id: "Product_Coal", name: "Coal", kind: "product" },
+                { id: "BoilerCoal", name: "Boiler", kind: "building" },
+              ],
+            }],
+          },
+          { building: "SolarPanel", name: "Solar panel", count: 4, working: 4, output: 200, max: 400, level: "ok", note: "daytime only", supplies: [] },
+        ],
+      },
+      {
+        area: "MAINTENANCE", unit: "perMonth", used: 329.76, available: 400, made: maintenanceMade,
+        stock: { product: "Product_MaintenanceT1", name: "Maintenance I", now: 4004, capacity: 4200, level: maintenanceRun.level, realMinutesLeft: maintenanceRun.realMinutesLeft },
+        providers: [
+          {
+            building: "MaintenanceDepotT1", name: "Maintenance depot", count: 2, working: 2, output: maintenanceMade, max: 400, level: partsRun.level,
+            supplies: [mechanicalParts, electronics],
+          },
+        ],
+      },
+      // The settlement eats from its food market; the foods are its supplies, the farms and processors their chain.
+      {
+        area: "FOOD", unit: "perMonth", used: 40.32, available: 0, made: Math.round(foods.reduce((t, x) => t + x.average, 0) * 100) / 100,
+        stock: { product: "Product_Potato", name: "Food", now: 3247, text: "16 months of food", level: "ok", realMinutesLeft: null },
+        providers: [
+          { building: "SettlementFoodModule", name: "Food market", count: 1, working: 1, output: 40.32, max: 0, level: "critical", note: "feeds 1260 people", supplies: foodSupplies },
+        ],
+      },
+      // Vehicles take diesel from any fuel station or storage that offers it; the stations also send their trucks
+      // out to refuel excavators.
+      {
+        area: "FUEL", unit: "perMonth", used: 35, available: 0, made: 21,
+        stock: { product: "Product_Diesel", name: "Diesel", now: 1412, capacity: 1800, level: dieselRun.level, realMinutesLeft: dieselRun.realMinutesLeft },
+        providers: [
+          {
+            building: "FuelStation", name: "Fuel station", count: 2, working: 2, output: 35, max: 0, level: dieselRun.level, note: "refuels 12 trucks and 4 excavators",
+            supplies: [{ ...diesel, impact: ["Fuel stations run dry", "Trucks and excavators stop", "Nothing is delivered or mined"], impactNote: "The diesel generator runs on it too: see Power" }],
+          },
+        ],
+      },
     ],
+    foods,
     health: {
       lastMonth: 19.24,
       thisMonth: 0,
