@@ -42,12 +42,31 @@ up, and full or empty storages, with the history of the main numbers.
 
 ![Vitals history](images/vitals-history.png)
 
-The ten numbers that start a death spiral: power, maintenance, supplies (what power, vehicles and maintenance run on),
-workers, food, health, Unity, housing, needs and waste. Each is **Critical**, **Watch** or **OK** from what is happening
-now and from when it runs out at its trend: a coloured line under the row says "runs out in ~35 min", in real minutes
-at the speed the game really runs. Watch under 60 minutes, Critical under 30 (the save's settings, see Alerts), so
-Critical still leaves time to fix it. Below them: each food eaten against what is made, health by cause, Unity
-by source, and charts going back to the start of the save, to see whether something is getting worse and since when.
+The ten numbers that start a death spiral: power, maintenance, fuel (what the vehicles burn), workers, food, health,
+Unity, housing, needs and waste. Each is **Critical**, **Watch** or **OK** from what is happening now and from when it
+runs out at its trend: a coloured line under the row says "runs out in ~35 min", in real minutes at the speed the game
+really runs. Watch under 60 minutes, Critical under 30 (the save's settings, see Alerts), so Critical still leaves time
+to fix it. Below them: each food eaten against what is made, health by cause, Unity by source, and charts going back
+to the start of the save, to see whether something is getting worse and since when.
+
+Power, maintenance, fuel and food are read as a supply chain, one link repeated upstream:
+
+> **demand ← providers ← supplies**, and each supply is the next demand.
+
+```
+Power 880 kW (demand) ← Diesel generators (providers) ← Diesel (supply)
+  Diesel (demand) ← Basic distiller (provider) ← Crude oil, Coal (supplies)
+    Crude oil (demand) ← oil pump, ships (providers) ← ...
+```
+
+Each row shows the first link in full: what is needed against what is made, each provider with its own state ("working",
+"0 of 2 working, 2 switched off", "idle: stock full"), and under **Runs on** what it runs on. A supply in trouble opens
+a block that says, in this order: **why** ("Farm (Potato) out of water", "Assembly III starved on Steel", "Diesel made
+but not reaching storage"), the numbers (make, use, short, stock), where it **comes from** (the next link), what stops
+**if it runs out**, and the one **fix**. Food goes by food group, as the game feeds people: a food running short only
+matters when its whole group does. A maker full of the very product it makes is idle while that product holds; while
+it runs short it is a transport problem, and the fix is a storage by the buildings that need it with its keep-full
+slider raised, so trucks bring it.
 
 ### Alerts
 
