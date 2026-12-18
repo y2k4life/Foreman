@@ -253,7 +253,7 @@ function FoodCard({ foods }: { foods: VitalsFood[] }) {
       <CardHeader>
         <CardTitle>Food: eaten against average production</CardTitle>
         <CardDescription>
-          Per game month. Average made is the farms&apos; yearly estimate over their rotation for crops, last year&apos;s output for the rest. When a
+          Per game month. Average made is what was actually made, averaged over the last 24 game months (harvests come in batches). When a
           food runs out workers eat more of the others; only its group&apos;s +4% health is lost.
         </CardDescription>
       </CardHeader>

@@ -28,6 +28,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Vitals: food is judged like any other stock, in months of food: each food's made, eaten and stored a month, turned
+  into the months one unit feeds (a unit of Potato does not feed as much as one of Meat) and summed. Made is what the
+  history shows, so harvests count as they came in; a farm planted but not harvested yet is a note ("farms planted will
+  add 5.3/month once they harvest"), not food. A food group running short is Watch at most (its people eat the other
+  groups); only all food together can go Critical. It was the farms' expected yield, which said OK while the game's
+  food was red.
 - Dashboard: the product flyout (Products and Vitals) is wider and answers first: a level badge, and the same card as
   Vitals when the product is a supply there (else four tiles: stock, made, used, how long it lasts). Made vs used gets
   straight lines and a trend line per series that runs on into the next months; made − used colours each minute by

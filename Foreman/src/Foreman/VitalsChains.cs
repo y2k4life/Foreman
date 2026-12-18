@@ -529,7 +529,8 @@ internal sealed partial class VitalsReport
                 Name = "Food",
                 Now = foods.Sum(food => food.Stored),
                 Text = $"{_population.MonthsOfFood} months of food",
-                Level = VitalsLevel.Ok,
+                Level = FoodRunOut()?.Level ?? VitalsLevel.Ok,
+                RealMinutesLeft = FoodRunOut()?.RealMinutesLeft,
             },
             Providers = new List<VitalsProvider> { market },
         };
@@ -542,10 +543,17 @@ internal sealed partial class VitalsReport
         double made = members.Sum(food => food.Average);
         double eaten = members.Sum(food => food.Eaten);
         double stored = members.Sum(food => food.Stored);
-        double? months = eaten > made + 0.01 ? stored / (eaten - made) : (double?)null;
+        // The run-out in months of food, so foods that feed more per unit weigh more (Potato and Corn add up).
+        double madeMonths = members.Sum(food => food.Average * MonthsPerUnitOf(food.Product));
+        double eatenMonths = members.Sum(food => food.Eaten * MonthsPerUnitOf(food.Product));
+        double storedMonths = members.Sum(food => food.Stored * MonthsPerUnitOf(food.Product));
+        double? months = eatenMonths > madeMonths + 1e-6 ? storedMonths / (eatenMonths - madeMonths)
+            : eaten > made + 0.01 && eatenMonths <= 0 ? stored / (eaten - made)
+            : (double?)null;
         double? minutes = months is double m ? Math.Round(_clock.RealMinutes(m), 1) : (double?)null;
-        // Treats give no health: worth fixing, not a spiral.
-        VitalsLevel max = health ? VitalsLevel.Critical : VitalsLevel.Watch;
+        // One group running short costs its health bonus, and its people eat the other groups: worth a look, never a
+        // spiral on its own. Only all food together (the Food row) can go critical.
+        VitalsLevel max = VitalsLevel.Watch;
         VitalsLevel level = stored <= 0 && eaten > 0 ? max : _clock.LevelOf(minutes, max);
         // Every food of the group has stopped coming in (its farms paused): worth a look however long the stock lasts.
         bool stopped = members.All(food => _foodProducts.TryGetValue(food.Product, out ProductProto p) && FixRules.AllStopped(MakersFor(p)));
@@ -595,6 +603,12 @@ internal sealed partial class VitalsReport
             ProductProto product = _foodProducts.TryGetValue(target.Product, out ProductProto p) ? p : null;
             List<MakerState> makers = product is null ? new List<MakerState>() : MakersFor(product);
             supply.Cause = FixRules.CauseOf(makers, "eaten", made, eaten, stored);
+            // A farm planted but not harvested yet: say what it will add, without counting it as made.
+            double farms = members.Sum(food => food.FarmAverage);
+            if (FoodRules.NotHarvestedYet(farms, made) is double coming)
+            {
+                supply.Cause = (supply.Cause is null ? "" : supply.Cause + "; ") + $"farms planted will add {Format(coming)}/month once they harvest";
+            }
             VitalsSupplyFix fix = product is null ? null : FixRules.Choose(makers, eaten - made, BuildWith(product));
             if (fix is not null)
             {

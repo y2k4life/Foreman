@@ -51,6 +51,11 @@ internal sealed partial class VitalsReport
     private readonly List<SettlementInfo> _settlements;
     private readonly HashSet<string> _healthGroups = new HashSet<string>();
     private readonly Dictionary<string, ProductProto> _foodProducts = new Dictionary<string, ProductProto>();
+
+    /// <summary>Months of food one unit of each food gives the settlements (<see cref="FoodRules.MonthsPerUnit"/>).</summary>
+    private readonly Dictionary<string, double> _monthsPerUnit = new Dictionary<string, double>();
+    private VitalsRunOut _foodRunOut;
+    private bool _foodRunOutDone;
     private List<FoodBalance> _foods;
 
     public VitalsReport(
@@ -82,6 +87,8 @@ internal sealed partial class VitalsReport
 
         if (settlements.HasValue)
         {
+            // What the settlements eat a day, in people-days, as the game counts its months of food.
+            double eatenPerDay = settlements.Value.Settlements.Sum(settlement => settlement.Population.ScaledByRounded(settlement.FoodNeed.ConsumptionMultiplier));
             foreach (Settlement settlement in settlements.Value.Settlements)
             {
                 foreach (var food in settlement.FoodTypesMap.Values)
@@ -91,6 +98,10 @@ internal sealed partial class VitalsReport
                     {
                         _healthGroups.Add(food.Category.Prototype.Id.Value);
                     }
+
+                    // Units eaten by 100 people in a month (3000 people-days), turned round: people-days per unit.
+                    double per3000 = food.Prototype.GetConsumedQuantityFromPopDays(3000, Percent.Hundred).Value.ToDouble();
+                    _monthsPerUnit[food.Prototype.Product.Id.Value] = per3000 > 0 ? FoodRules.MonthsPerUnit(3000 / per3000, eatenPerDay) : 0;
                 }
             }
         }
@@ -393,16 +404,10 @@ internal sealed partial class VitalsReport
             why.Add($"PEOPLE STARVING ({_population.StarvedLastMonth} died last month): workers are withheld and Unity drops");
         }
 
-        // The game's own months of food per settlement, as real minutes, but only while food is eaten faster than it
-        // is made: the game's figure assumes nothing more is made. The settlement that runs out first counts.
-        List<FoodBalance> foods = Foods();
-        double eaten = foods.Sum(food => food.Eaten);
-        double made = foods.Where(food => food.Eaten > 0).Sum(food => food.Average);
-        bool several = _settlements.Count(settlement => settlement.Population > 0) > 1;
-        VitalsRunOut foodLeft = RunOutRules.Worst(_settlements
-            .Where(settlement => settlement.Population > 0)
-            .Select(settlement => RunOutRules.Food(several ? $"food in settlement {settlement.Id}" : "food",
-                settlement.MonthsOfFood, eaten, made, _clock)));
+        // All food in months of food, like any stock: what was made, eaten and stored each game month, so harvests
+        // count as they came in, not as the farms should yield. Only this can go critical: a group running short costs
+        // health, and its people eat the other groups.
+        VitalsRunOut foodLeft = FoodRunOut();
         if (foodLeft is not null)
         {
             why.Add(foodLeft.Text);
@@ -611,9 +616,11 @@ internal sealed partial class VitalsReport
             {
                 ProductBalance balance = BalanceOf(_foodProducts.TryGetValue(food.Product, out ProductProto product) ? product : null);
                 double farmAverage = farmYieldPerMonth.TryGetValue(food.Product, out double perMonth) ? perMonth : 0;
-                // Nothing comes in while every farm or machine making it is paused or stopped: not last year's output.
-                double average = farmAverage > 0 ? farmAverage
-                    : product is not null && FixRules.AllStopped(MakersFor(product)) ? 0
+                // What was made, over the months the game kept: harvests come in batches, and a farm just planted has
+                // given nothing yet. Nothing comes in while every farm or machine making it is paused or stopped.
+                double average = product is null ? balance.YearMade
+                    : FixRules.AllStopped(MakersFor(product)) ? 0
+                    : _productMonths(product) is { Made.Count: > 0 } months ? FoodRules.AverageMade(months.Made)
                     : balance.YearMade;
                 // The market's food sits in a global buffer, which the game already counts in the product's stored
                 // total; adding it again counted it twice. The larger of the two covers either case.
@@ -641,6 +648,38 @@ internal sealed partial class VitalsReport
         }
 
         return _foods;
+    }
+
+    /// <summary>Months of food one unit of the food gives; 0 for one the settlements do not eat.</summary>
+    private double MonthsPerUnitOf(string product) => _monthsPerUnit.TryGetValue(product, out double months) ? months : 0;
+
+    /// <summary>
+    /// All food in months of food: each food's made, eaten and stored months turned into months of food and summed,
+    /// and the stock's run-out from them as for any other stock. Null when nothing is eaten.
+    /// </summary>
+    private VitalsRunOut FoodRunOut()
+    {
+        if (_foodRunOutDone)
+        {
+            return _foodRunOut;
+        }
+
+        _foodRunOutDone = true;
+        var foods = Foods()
+            .Where(food => _foodProducts.ContainsKey(food.Product) && MonthsPerUnitOf(food.Product) > 0)
+            .Select(food => (Food: food, Months: _productMonths(_foodProducts[food.Product]), PerUnit: MonthsPerUnitOf(food.Product)))
+            .ToList();
+        if (foods.Count == 0 || foods.All(food => food.Food.Eaten <= 0))
+        {
+            return null;
+        }
+
+        double now = foods.Sum(food => food.Food.Stored * food.PerUnit);
+        List<double> made = FoodRules.SumInMonths(foods.Select(food => ((IReadOnlyList<double>)food.Months.Made, food.PerUnit)));
+        List<double> used = FoodRules.SumInMonths(foods.Select(food => ((IReadOnlyList<double>)food.Months.Used, food.PerUnit)));
+        List<double> stored = FoodRules.SumInMonths(foods.Select(food => ((IReadOnlyList<double>)food.Months.Stored, food.PerUnit)));
+        _foodRunOut = StockRunOut("food", "months of food", Math.Round(now, 1), made, used, stored);
+        return _foodRunOut;
     }
 
     private static string VerdictOf(FoodBalance food)

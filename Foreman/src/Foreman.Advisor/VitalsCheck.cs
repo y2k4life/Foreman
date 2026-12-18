@@ -201,8 +201,8 @@ internal sealed class VitalsCheck
         }
 
         var text = new StringBuilder();
-        text.AppendLine("FOOD (per game month; average made = the farms' yearly estimate over their rotation for crops, " +
-            "last year's output for the rest; stored = markets + storages):");
+        text.AppendLine("FOOD (per game month; average made = what was actually made, averaged over the last 24 game months " +
+            "(harvests come in batches), 0 when all its makers are stopped; stored = markets + storages):");
         foreach (IGrouping<string, FoodBalance> group in _vitals.Foods.GroupBy(food => food.Category).OrderBy(group => group.Key))
         {
             string benefit = group.Any(food => food.HealthGroup) ? "health +4% when on sale" : "no health benefit";

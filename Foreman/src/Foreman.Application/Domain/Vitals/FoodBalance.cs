@@ -13,14 +13,16 @@ public sealed class FoodBalance
 
     public double Eaten { get; set; }
 
-    /// <summary>Crops: the farms' own yearly estimate over their rotation, per month.</summary>
+    /// <summary>Crops: the farms' own yearly estimate over their rotation, per month. A note only (planted farms not yet
+    /// harvested); <see cref="Average"/> is what counts.</summary>
     public double FarmAverage { get; set; }
 
     public double YearMade { get; set; }
 
     public double LastMonthMade { get; set; }
 
-    /// <summary>The farm estimate for crops, last year's output for the rest (tofu, bread).</summary>
+    /// <summary>What was actually made per month, averaged over the last 24 game months (harvests come in batches);
+    /// last year's output when there is no history; 0 when all its makers are stopped.</summary>
     public double Average { get; set; }
 
     public double Stored { get; set; }
