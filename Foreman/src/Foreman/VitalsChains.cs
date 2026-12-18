@@ -397,6 +397,34 @@ internal sealed partial class VitalsReport
 
     #region Fuel
 
+    /// <summary>
+    /// The generators that burn a product (diesel generators): their capacity now (switched-off ones read 0, as in the
+    /// game) and one part per kind for the Power row, e.g. "3 Diesel generators, if they get Diesel".
+    /// </summary>
+    private (double Kw, List<string> Parts) FuelGenerators()
+    {
+        var parts = new List<string>();
+        double kw = 0;
+        foreach (var kind in _entities.GetAllEntitiesOfType<ElectricityGeneratorFromProduct>()
+            .Where(generator => generator.IsConstructed)
+            .GroupBy(generator => generator.Prototype.Id.Value))
+        {
+            ProducerInfo producer = _power.Producers.FirstOrDefault(p => p.Building == kind.Key);
+            if (producer is null || producer.CapacityKw <= 0)
+            {
+                continue;
+            }
+
+            int count = kind.Count();
+            string name = kind.First().Prototype.Strings.Name.TranslatedString;
+            string fuel = kind.First().Prototype.InputProduct.Product.Strings.Name.TranslatedString;
+            kw += producer.CapacityKw;
+            parts.Add($"{count} {name}{(count == 1 ? "" : "s")}, if they get {fuel}");
+        }
+
+        return (kw, parts);
+    }
+
     private HashSet<ProductProto> VehicleFuels() => new HashSet<ProductProto>(_entities.GetAllEntitiesOfType<Vehicle>()
         .Where(vehicle => vehicle.FuelTank.HasValue)
         .Select(vehicle => vehicle.FuelTank.Value.Proto.Product));
@@ -477,7 +505,7 @@ internal sealed partial class VitalsReport
         }
 
         List<VitalsSupply> supplies = fuels.SelectMany(d => d.Providers).SelectMany(p => p.Supplies).ToList();
-        string status = string.Join("; ", supplies.Select(s => $"vehicles use {Format(s.UsedPerMonth)}/month of {s.Name}, {Format(s.MadePerMonth)} made"));
+        string status = string.Join("; ", supplies.Select(s => $"{s.UsedBy.ToLowerInvariant()} burn {Format(s.UsedPerMonth)}/month of {s.Name}, {Format(s.MadePerMonth)} made"));
         string why = string.Join(" · ", supplies.Select(s => $"{s.Name} {Format(s.Stored)}, {RunsOut(s)}"));
         VitalsLevel now = supplies.Any(s => s.Stored <= 0 && !s.FedStraight) ? VitalsLevel.Critical : VitalsLevel.Ok;
         return RunOutRules.Apply(new VitalsRow("FUEL", now, status, why), RunOutRules.Worst(_fuelRunOuts));

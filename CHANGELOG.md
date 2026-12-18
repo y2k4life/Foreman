@@ -58,6 +58,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Vitals: the Workers row no longer turns red minutes into a new game. Spare workers fall fast while you build, and
   the run-out read that as running out ("0 spare in ~18 min"). Like housing, its run-out now goes no higher than
   yellow; workers missing or held back now still make the row red.
+- Vitals: the Power row counted only steam plants, so a base on diesel generators read "generators up to 0 kW if the
+  boilers give enough steam". It now adds the diesel generators ("generators up to 2.4 MW (3 Diesel generators, if
+  they get Diesel)"), and the peak-over-80% warning counts them too. The Fuel row says "vehicles and diesel generators
+  burn" when the generators share the vehicles' fuel, since the game counts both as fuel.
 
 ## [0.9.3] - 2026-12-12
 
