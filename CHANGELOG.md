@@ -28,6 +28,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Vitals: homeless people make the Housing row Critical (was Watch): they cost health every month. Free housing
+  heading for 0 with nobody homeless yet stays Watch.
 - Vitals: the Supplies row is gone; each supply now sits under the vital it feeds. A new Fuel row covers what the
   vehicles burn. The diesel generator's diesel now counts for power (it was only counted for vehicles), and a fuel the
   other generators can cover stops at yellow.

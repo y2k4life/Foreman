@@ -525,7 +525,10 @@ internal sealed partial class VitalsReport
         return new VitalsRow("UNITY", VitalsLevel.Ok, status, "steady or rising");
     }
 
-    /// <summary>Free housing (housing − people) heading for 0; worth fixing, not a spiral, so no worse than watch.</summary>
+    /// <summary>
+    /// Homeless now is critical (they cost health every month); free housing (housing − people) heading for 0 is worth
+    /// fixing, not a spiral yet, so its run-out is no worse than watch.
+    /// </summary>
     private VitalsRow Housing() => RunOutRules.Apply(HousingNow(), LevelRunOut("free housing", "people", _population.FreeHousing,
         Minus(Series("people.housing"), Series("people.population")), 0, "0 free", VitalsLevel.Watch));
 
@@ -534,7 +537,7 @@ internal sealed partial class VitalsReport
         string status = $"{_population.Population} people, housing {_population.HousingCapacity}, {_population.FreeHousing} free";
         if (_population.Homeless > 0)
         {
-            return new VitalsRow("HOUSING", VitalsLevel.Watch, status,
+            return new VitalsRow("HOUSING", VitalsLevel.Critical, status,
                 $"{_population.Homeless} HOMELESS: they still eat but cost health; build housing");
         }
 
