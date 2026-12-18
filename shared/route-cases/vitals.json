@@ -129,6 +129,18 @@
      "output": 400,
      "max": 1600,
      "level": "watch",
+     "cause": "Diesel generator (1 of 2) paused",
+     "impact": [
+      "Less power to spare",
+      "A peak in demand can leave machines short"
+     ],
+     "fix": {
+      "action": "unpause",
+      "building": "DieselGenerator",
+      "buildingName": "Diesel generator",
+      "count": 1,
+      "of": 2
+     },
      "supplies": [
       {
        "product": "Product_Diesel",

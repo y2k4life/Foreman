@@ -207,6 +207,31 @@ public sealed class FixRulesTests
     }
 
     [Fact]
+    public void GeneratorsPausedSayUnpause()
+    {
+        var generators = new List<MakerState>
+        {
+            new MakerState("DieselGenerator", "Diesel generator", "Paused", true, 0),
+            new MakerState("DieselGenerator", "Diesel generator", "Paused", true, 0),
+            new MakerState("DieselGenerator", "Diesel generator", "Working", false, 0),
+        };
+
+        Assert.Equal("Diesel generator (2 of 3) paused", FixRules.CauseOf(generators, "used", 0, 0, 1));
+        VitalsSupplyFix fix = FixRules.Choose(generators, 0, null)!;
+        Assert.Equal(VitalsFixAction.Unpause, fix.Action);
+        Assert.Equal(2, fix.Count);
+    }
+
+    [Fact]
+    public void GeneratorOffNotPausedSendsToWorkersAndMaintenance()
+    {
+        var generators = new List<MakerState> { new MakerState("DieselGenerator", "Diesel generator", "NotRunning", false, 0) };
+
+        Assert.Equal("Diesel generator not running (short of workers or maintenance)", FixRules.CauseOf(generators, "used", 0, 0, 1));
+        Assert.Equal("check Workers and Maintenance", FixRules.Choose(generators, 0, null)!.Reason);
+    }
+
+    [Fact]
     public void ReactorInMeltdownSaysCoolIt()
     {
         var reactors = new List<MakerState> { new MakerState("NuclearReactor", "Nuclear reactor", "Meltdown", false, 600) };

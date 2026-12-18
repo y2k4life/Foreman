@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 import { FillMeter } from "./fill-meter"
 import { ProductSheet } from "./products-view"
 import { ProtoIcon } from "./proto-icon"
-import { ProductLink, RANK, SupplyBlock, TEXT, runsOut, useSheetProduct } from "./supply-block"
+import { ProductLink, ProviderBlock, RANK, SupplyBlock, TEXT, runsOut, useSheetProduct } from "./supply-block"
 
 const mw = (kw: number) => `${(kw / 1000).toFixed(1)} MW`
 
@@ -101,7 +101,7 @@ export function DemandChain({ demand, compact = false }: { demand: VitalsDemand;
             {stopped.map((p) => (
               <li key={p.building} className="flex items-center gap-2">
                 <span className="truncate text-sm font-medium">{p.name}</span>
-                <span className="truncate text-xs text-muted-foreground">{p.note}</span>
+                <span className="truncate text-xs text-muted-foreground">{p.cause ?? p.note}</span>
                 <span className={cn("ml-auto shrink-0 text-xs font-medium tabular-nums", TEXT[p.level])}>
                   {p.working} of {p.count} working
                 </span>
@@ -190,6 +190,12 @@ function ProviderItem({
               )}
             </span>
           ))}
+        </div>
+      )}
+      {/* The buildings themselves first: a stopped generator is the cause, before anything it burns. */}
+      {p.level !== "ok" && p.cause && (
+        <div className="ml-6">
+          <ProviderBlock provider={p} onOpenInput={onOpenId} />
         </div>
       )}
       {/* Nested under its provider: the supply belongs to it (common region), not to a list of its own. */}

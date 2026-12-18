@@ -5,7 +5,7 @@ import { ChevronRightIcon, CircleCheckIcon, HourglassIcon, OctagonAlertIcon, Tri
 
 import { useNames, useSpeed, useStats } from "@/hooks/use-coi"
 import { fmt, fmtMinutes, productRows } from "@/lib/coi/derive"
-import type { VitalsLevel, VitalsSupply, VitalsSupplyFix, VitalsSupplyMember } from "@/lib/coi/types"
+import type { VitalsLevel, VitalsProvider, VitalsSupply, VitalsSupplyFix, VitalsSupplyMember } from "@/lib/coi/types"
 import { cn } from "@/lib/utils"
 
 import type { ProductSheetProduct } from "./products-view"
@@ -235,6 +235,56 @@ function Figure({ label, value, className }: { label: string; value: string; cla
     <div className="flex min-w-0 flex-col">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className={cn("truncate font-medium tabular-nums", className)}>{value}</dd>
+    </div>
+  )
+}
+
+/**
+ * The buildings themselves in trouble (generators paused or off), framed like a supply in trouble so the eye reads
+ * them the same way: what and how many, why, what happens meanwhile, the one fix.
+ */
+export function ProviderBlock({
+  provider: p,
+  onOpenInput,
+}: {
+  provider: VitalsProvider
+  onOpenInput: (id: string, name: string) => void
+}) {
+  const CauseIcon = ICON[p.level]
+  return (
+    <div className={cn("flex flex-col gap-2 rounded-lg border-l-4 bg-muted/30 px-3 py-2.5", p.level === "critical" ? "border-l-status-critical" : "border-l-status-warning")}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="flex items-center gap-1.5 font-medium">
+          <ProtoIcon id={p.building} />
+          {p.name}
+        </span>
+        <StatusBadge icon={CauseIcon} tone={TONE[p.level]} className={cn("ml-auto font-medium tabular-nums", TEXT[p.level])}>
+          {p.working} of {p.count} working
+        </StatusBadge>
+      </div>
+
+      {p.cause && (
+        <p className={cn("flex items-center gap-1.5 text-sm font-medium", TEXT[p.level])}>
+          <CauseIcon className="size-4 shrink-0" aria-hidden />
+          {p.cause}
+        </p>
+      )}
+
+      {p.impact && p.impact.length > 0 && (
+        <div className="flex flex-col gap-0.5 text-xs">
+          <span className="text-muted-foreground">Until then</span>
+          <span className="flex flex-wrap items-center gap-1">
+            {p.impact.map((step, i) => (
+              <span key={step} className="flex items-center gap-1">
+                {i > 0 && <ChevronRightIcon className="size-3 text-muted-foreground" aria-hidden />}
+                {step}
+              </span>
+            ))}
+          </span>
+        </div>
+      )}
+
+      {p.fix && <FixLine fix={p.fix} onOpenInput={onOpenInput} />}
     </div>
   )
 }

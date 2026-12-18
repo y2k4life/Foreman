@@ -65,6 +65,13 @@ internal sealed class VitalsCheck
                 text.AppendLine($"  {"",-12} {"",-8} -> {runOut.Text}");
             }
 
+            // The buildings themselves in trouble (generators paused or off), each with why and the one fix.
+            foreach (VitalsProvider provider in _vitals.Demands.Where(d => d.Area == row.Area).SelectMany(d => d.Providers)
+                .Where(p => p.Cause is not null && p.Level != VitalsLevel.Ok))
+            {
+                text.AppendLine($"  {"",-12} {"",-8} -> {ProviderText(provider)}");
+            }
+
             // The supplies this row runs on that are running out, each with what stops and the one fix.
             foreach (VitalsSupply supply in _vitals.Demands.Where(d => d.Area == row.Area).SelectMany(d => d.Providers)
                 .SelectMany(p => p.Supplies).Where(s => s.Level != VitalsLevel.Ok))
@@ -80,6 +87,23 @@ internal sealed class VitalsCheck
         }
 
         return text.ToString();
+    }
+
+    /// <summary>"Diesel generator WATCH because Diesel generator (2 of 3) paused: 1 of 3 working; ...; FIX: unpause 2 ..."</summary>
+    internal static string ProviderText(VitalsProvider p)
+    {
+        var parts = new List<string> { $"{p.Name} {p.Level.ToString().ToUpperInvariant()} because {p.Cause}: {p.Working} of {p.Count} working" };
+        if (p.Impact is { Count: > 0 } impact)
+        {
+            parts.Add("meanwhile: " + string.Join(" > ", impact));
+        }
+
+        if (p.Fix is { } fix)
+        {
+            parts.Add("FIX: " + FixText(fix));
+        }
+
+        return string.Join("; ", parts);
     }
 
     /// <summary>"Diesel (for Diesel generator and vehicles) WATCH: made 41, used 43.33, stock 3720, empty in ~52 min; ..."</summary>

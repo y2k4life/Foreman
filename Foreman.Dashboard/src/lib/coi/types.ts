@@ -766,6 +766,12 @@ export type VitalsProvider = {
   level: VitalsLevel
   /** How it makes it, when that is not plain: "via 2 high-pressure turbines", "daytime only". */
   note?: string
+  /** Why the buildings themselves are in trouble: "Diesel generator (3 of 3) paused". */
+  cause?: string
+  /** What happens while they stay that way, in order. */
+  impact?: string[]
+  /** The one thing to do about the buildings themselves. */
+  fix?: VitalsSupplyFix
   /** What it burns; none for solar. */
   supplies: VitalsSupply[]
 }

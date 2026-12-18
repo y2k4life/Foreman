@@ -1186,7 +1186,11 @@ function demoVitals(): Vitals {
         area: "POWER", unit: "kW", used: 1600, available: 2200,
         providers: [
           {
-            building: "DieselGenerator", name: "Diesel generator", count: 1, working: 1, output: 400, max: 800, level: "watch",
+            building: "DieselGenerator", name: "Diesel generator", count: 2, working: 1, output: 400, max: 800, level: "watch",
+            // One paused by the player: the buildings themselves get a card, as a supply in trouble does.
+            cause: "Diesel generator (1 of 2) paused",
+            impact: ["Less power to spare", "A peak in demand can leave machines short"],
+            fix: { action: "unpause", building: "DieselGenerator", buildingName: "Diesel generator", count: 1, of: 2 },
             supplies: [{ ...diesel, impact: ["Diesel generator stops", "Power 0.2 MW short", "Machines slow down"], impactNote: "Trucks and excavators run on it too: see Fuel" }],
           },
           {

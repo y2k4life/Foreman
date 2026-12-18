@@ -79,4 +79,21 @@ public class VitalsCheckTests
 
         Assert.Equal("raise the keep-full slider on Diesel tank #123 (now 20%) so trucks bring Diesel from the Basic distiller", VitalsCheck.FixText(fix));
     }
+
+    [Fact]
+    public void PausedGeneratorsSayWhyAndWhatToDo()
+    {
+        var provider = new VitalsProvider
+        {
+            Name = "Diesel generator", Count = 3, Working = 0, Level = VitalsLevel.Critical, Cause = "Diesel generator (3 of 3) paused",
+            Impact = new List<string> { "Power 1.04 MW short", "Machines slow down" },
+            Fix = new VitalsSupplyFix { Action = VitalsFixAction.Unpause, BuildingName = "Diesel generator", Count = 3, Of = 3 },
+        };
+
+        string text = VitalsCheck.ProviderText(provider);
+
+        Assert.StartsWith("Diesel generator CRITICAL because Diesel generator (3 of 3) paused: 0 of 3 working", text);
+        Assert.Contains("meanwhile: Power 1.04 MW short > Machines slow down", text);
+        Assert.Contains("FIX: ", text);
+    }
 }

@@ -68,6 +68,8 @@ public static class FixRules
         // Vehicles that make it (excavators mining, tree harvesters): Foreman's names for their states.
         ["NoFuel"] = ("out of fuel", "get fuel to it: see Fuel"),
         ["VehicleStopped"] = ("not running (no driver, or broken)", "check Workers and Maintenance"),
+        // A building switched off by the game, not by the player (generators have no state of their own).
+        ["NotRunning"] = ("not running (short of workers or maintenance)", "check Workers and Maintenance"),
         // Nuclear reactors' own states.
         ["NotEnoughMaintenance"] = ("short of maintenance", "get maintenance to it: see Maintenance"),
         ["Meltdown"] = ("overheated, cooling down", "keep its water coming and set a lower power level"),

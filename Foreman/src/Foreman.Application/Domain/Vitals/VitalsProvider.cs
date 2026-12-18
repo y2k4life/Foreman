@@ -25,6 +25,15 @@ public sealed class VitalsProvider
     /// <summary>How it gives it, when that is not plain: "steam from 2 boilers".</summary>
     public string? Note { get; set; }
 
+    /// <summary>Why the buildings themselves are in trouble, when they are: "Diesel generator (3 of 3) paused".</summary>
+    public string? Cause { get; set; }
+
+    /// <summary>What happens while they stay that way, in order: "Power 1.04 MW short", "Machines slow down".</summary>
+    public List<string>? Impact { get; set; }
+
+    /// <summary>The one thing to do about the buildings themselves.</summary>
+    public VitalsSupplyFix? Fix { get; set; }
+
     /// <summary>What it runs on; none for solar.</summary>
     public List<VitalsSupply> Supplies { get; set; } = new List<VitalsSupply>();
 }

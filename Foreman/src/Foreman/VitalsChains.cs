@@ -126,14 +126,15 @@ internal sealed partial class VitalsReport
                 Output = producer.ProducedKw,
                 Max = producer.CapacityKw,
             };
+            // Each generator as a maker of power: paused by the player, or off for want of workers or maintenance.
+            var generators = new List<MakerState>();
             if (built.TryGetValue(producer.Building, out List<IElectricityGeneratingEntity> units))
             {
                 provider.Count = Math.Max(units.Count, producer.Count);
                 provider.Working = units.Count(unit => unit.IsEnabled);
-                int paused = units.Count(unit => unit.IsPaused);
-                int stopped = units.Count - provider.Working - paused;
-                provider.Note = JoinNotes(paused > 0 ? $"{paused} switched off: switch {(paused == 1 ? "it" : "them")} on" : null,
-                    stopped > 0 ? $"{stopped} not running (workers or upkeep)" : null);
+                generators = units
+                    .Select(unit => new MakerState(producer.Building, producer.Name, unit.IsEnabled ? "Working" : unit.IsPaused ? "Paused" : "NotRunning", unit.IsPaused, 0))
+                    .ToList();
             }
 
             // Without this kind of generator, would the rest still meet the peak? Then its fuel is worth fixing, not a spiral.
@@ -176,8 +177,15 @@ internal sealed partial class VitalsReport
             provider.Level = provider.Supplies.Select(s => s.Level).DefaultIfEmpty(VitalsLevel.Ok).Max();
             if (provider.Working < provider.Count)
             {
-                // Generators standing still: red while demand is not met, otherwise worth a look.
+                // Generators standing still: red while demand is not met, otherwise worth a look. Their own card says
+                // why and what to do, as a supply's does, so a red Power row is never left without a reason.
                 provider.Level = Worse(provider.Level, unmet ? VitalsLevel.Critical : VitalsLevel.Watch);
+                provider.Cause = FixRules.CauseOf(generators, "used", 0, 0, 1);
+                provider.Fix = FixRules.Choose(generators, 0, null);
+                double missing = Math.Max(peak, grid.DemandKw) - available;
+                provider.Impact = unmet && missing > 0
+                    ? new List<string> { $"Power {FormatPower(missing)} short", "Machines slow down" }
+                    : new List<string> { "Less power to spare", "A peak in demand can leave machines short" };
             }
 
             demand.Providers.Add(provider);
