@@ -2,28 +2,23 @@
 
 import { useMemo, useState } from "react"
 import { ArrowDownRightIcon, ArrowUpRightIcon, HourglassIcon, MinusIcon, TriangleAlertIcon } from "lucide-react"
-import { Bar, CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts"
 
 import { Section } from "@/components/dashboard-shell"
 import { SectionCards, StatCard } from "@/components/section-cards"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { useHistory, useNames, useNetwork, useRunOutMinutes, useSpeed, useStats, useTrends } from "@/hooks/use-coi"
-import { CHART_FORECAST, forecastKey, forecastKeys, withForecast } from "@/lib/coi/chart-forecast"
+import { useNames, useNetwork, useRunOutMinutes, useSpeed, useStats, useTrends } from "@/hooks/use-coi"
 import { fmt, fmtMinutes, fmtSpeed, productRows, storageTotals, storagesOf, timeLeft, type ProductRow, type TimeLeft } from "@/lib/coi/derive"
-import { describeTrend, fittedLine, isRecent, netPoints, TREND_MINUTES, type Trend } from "@/lib/coi/trend"
+import { describeTrend, isRecent, TREND_MINUTES, type Trend } from "@/lib/coi/trend"
 import type { Period } from "@/lib/coi/types"
 
 import { FilterSelect, SortableHead, TableSearch, matches, useSorted, type SortColumns } from "./data-table"
 import { FillMeter } from "./fill-meter"
 import { LiveState } from "./live-state"
 import { ProtoIcon } from "./proto-icon"
-import { Sources } from "./source-list"
+import { ProductSheet } from "./product-sheet"
 import { Hint } from "./hint"
 import { StatusBadge } from "./status"
 
@@ -299,156 +294,5 @@ export function TimeLeftBadge({ left }: { left: TimeLeft }) {
         {fmtMinutes(minutes).replace(/^~/, "")}
       </StatusBadge>
     </Hint>
-  )
-}
-
-// ---------------------------------------------------------------- detail sheet
-
-const HISTORY_CONFIG = {
-  produced: { label: "Produced", color: "var(--chart-1)" },
-  consumed: { label: "Consumed", color: "var(--chart-2)" },
-  producedForecast: { label: "Produced (forecast)", color: "var(--chart-1)" },
-  consumedForecast: { label: "Consumed (forecast)", color: "var(--chart-2)" },
-} satisfies ChartConfig
-
-/** The product flyout: stock, made and used, trend, history and sources. Any page can open it with these five numbers. */
-export type ProductSheetProduct = Pick<ProductRow, "id" | "name" | "stored" | "made" | "used">
-
-export function ProductSheet({ product, onClose }: { product: ProductSheetProduct | null; onClose: () => void }) {
-  return (
-    <Sheet open={!!product} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full gap-0 sm:max-w-xl">
-        {product && (
-          <>
-            <SheetHeader className="border-b">
-              <SheetTitle className="flex items-center gap-2">
-                <ProtoIcon id={product.id} className="size-5" />
-                {product.name}
-              </SheetTitle>
-              <SheetDescription>
-                {fmt(product.stored, 0)} stored · {fmt(product.made)} made and {fmt(product.used)} used per minute
-              </SheetDescription>
-            </SheetHeader>
-            <div className="flex flex-col gap-6 overflow-y-auto p-4">
-              <TrendChart id={product.id} stored={product.stored} />
-              <HistoryChart id={product.id} />
-              <Sources id={product.id} />
-            </div>
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
-  )
-}
-
-/** "57-7-1" plus n months, as "Y57 M7". */
-function monthLabel(start: string, offset: number) {
-  const [y, m] = start.split("-").map(Number)
-  const index = (m - 1) + offset
-  return `Y${y + Math.floor(index / 12)} M${(index % 12) + 1}`
-}
-
-function HistoryChart({ id }: { id: string }) {
-  const { data, error } = useHistory([id], 12)
-  const points = useMemo(() => {
-    const series = data?.products[id]
-    if (!data || !series) return []
-    const produced = series.produced ?? []
-    const consumed = series.consumed ?? []
-    // The last value is the month in progress: leave it out so the line does not dip at the end.
-    const real = produced.slice(0, -1).map((p, i) => ({ month: monthLabel(data.start, i), produced: p ?? 0, consumed: consumed[i] ?? 0 }))
-    // Then the next months dotted, if made and used keep their trend.
-    return withForecast(real, ["produced", "consumed"], (k) => ({ month: monthLabel(data.start, real.length - 1 + k) }))
-  }, [data, id])
-  const dotted = useMemo(() => forecastKeys(points, ["produced", "consumed"]), [points])
-  const now = dotted.length > 0 ? points.findLast((p) => !p.future)?.month : undefined
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div>
-        <h3 className="text-sm font-medium">Last 12 months</h3>
-        <p className="text-xs text-muted-foreground">
-          Amount per game month (one minute at 1×){dotted.length > 0 && `; dotted, the next ${CHART_FORECAST} months if the trend keeps going`}
-        </p>
-      </div>
-      {error ? (
-        <p className="text-sm text-muted-foreground">History is not available.</p>
-      ) : !data ? (
-        <Skeleton className="h-56 w-full" />
-      ) : (
-        <ChartContainer config={HISTORY_CONFIG} className="aspect-auto h-56 w-full">
-          <LineChart data={points} margin={{ left: 0, right: 8, top: 8 }}>
-            <CartesianGrid vertical={false} />
-            <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} />
-            <YAxis tickLine={false} axisLine={false} width={40} tickFormatter={(v: number) => fmt(v, 0)} />
-            <ChartTooltip cursor={{ strokeWidth: 1 }} content={<ChartTooltipContent indicator="line" />} />
-            <Line dataKey="produced" type="monotone" stroke="var(--color-produced)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
-            <Line dataKey="consumed" type="monotone" stroke="var(--color-consumed)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
-            {typeof now === "string" && <ReferenceLine x={now} stroke="var(--muted-foreground)" strokeOpacity={0.6} />}
-            {dotted.map((key) => (
-              <Line
-                key={forecastKey(key)}
-                dataKey={forecastKey(key)}
-                type="linear"
-                stroke={`var(--color-${key})`}
-                strokeWidth={2}
-                strokeDasharray="2 3"
-                dot={false}
-                legendType="none"
-                isAnimationActive={false}
-              />
-            ))}
-            <ChartLegend content={<ChartLegendContent />} />
-          </LineChart>
-        </ChartContainer>
-      )}
-    </div>
-  )
-}
-
-const TREND_CONFIG = {
-  net: { label: "Made − used", color: "var(--chart-1)" },
-  fit: { label: "Trend", color: "var(--chart-2)" },
-} satisfies ChartConfig
-
-/** Made − used for each of the last minutes, the fitted trend line since the last change, and where it changed. */
-function TrendChart({ id, stored }: { id: string; stored: number }) {
-  const { data, error, trends } = useTrends()
-  const trend = trends?.[id]
-  const points = useMemo(() => {
-    const net = netPoints(data?.products[id])
-    const fit = trend ? fittedLine(trend) : []
-    const from = net.length - fit.length
-    // x is minutes before now: -47 … 0 (0 is the last finished minute).
-    return net.map((v, i) => ({ minute: i - net.length + 1, net: v, fit: i >= from ? fit[i - from] : null }))
-  }, [data, id, trend])
-  const changeAt = trend?.changedMinutesAgo != null ? -trend.changedMinutesAgo + 0.5 : null
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div>
-        <h3 className="text-sm font-medium">Trend, last {TREND_MINUTES} game months</h3>
-        <p className="text-xs text-muted-foreground">{trend ? describeTrend(trend, stored) : "Made − used per game minute"}</p>
-      </div>
-      {error ? (
-        <p className="text-sm text-muted-foreground">History is not available.</p>
-      ) : !data ? (
-        <Skeleton className="h-56 w-full" />
-      ) : (
-        <ChartContainer config={TREND_CONFIG} className="aspect-auto h-56 w-full">
-          <ComposedChart data={points} margin={{ left: 0, right: 8, top: 8 }}>
-            <CartesianGrid vertical={false} />
-            <XAxis dataKey="minute" type="number" domain={["dataMin", "dataMax"]} tickLine={false} axisLine={false} tickMargin={8} tickFormatter={(v: number) => (v === 0 ? "now" : `${v}m`)} />
-            <YAxis tickLine={false} axisLine={false} width={40} tickFormatter={(v: number) => fmt(v, 0)} />
-            <ChartTooltip cursor={{ strokeWidth: 1 }} content={<ChartTooltipContent indicator="line" labelFormatter={(_, p) => `${p[0]?.payload?.minute ?? ""} min`} />} />
-            <ReferenceLine y={0} stroke="var(--border)" />
-            {changeAt !== null && <ReferenceLine x={changeAt} stroke="var(--muted-foreground)" strokeDasharray="4 4" label={{ value: "change", position: "insideTopLeft", fontSize: 11 }} />}
-            <Bar dataKey="net" fill="var(--color-net)" radius={2} />
-            <Line dataKey="fit" type="linear" stroke="var(--color-fit)" strokeWidth={2} dot={false} connectNulls={false} />
-            <ChartLegend content={<ChartLegendContent />} />
-          </ComposedChart>
-        </ChartContainer>
-      )}
-    </div>
   )
 }

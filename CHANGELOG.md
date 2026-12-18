@@ -28,6 +28,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Dashboard: the product flyout (Products and Vitals) is wider and answers first: a level badge, and the same card as
+  Vitals when the product is a supply there (else four tiles: stock, made, used, how long it lasts). Made vs used gets
+  straight lines and a trend line per series that runs on into the next months; made − used colours each minute by
+  which side wins; the trend sentence is now a few labelled facts; made by and used by sit side by side, with why
+  nothing was made when the makers are stopped.
 - Vitals: homeless people make the Housing row Critical (was Watch): they cost health every month. Free housing
   heading for 0 with nobody homeless yet stays Watch. With people homeless the free housing run-out line is left out,
   so a red row no longer says "no more than watch" under it.
