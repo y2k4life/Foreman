@@ -102,7 +102,7 @@ of the two. The same game read twice gives the same verdicts; a faster speed bri
 | Food | starving | the only food of a health group made slower than eaten | the game's own months of food, worst settlement |
 | Health | below 0% (population shrinks, Unity falls) | under 5%, or a disease going round | net health (gained − lost) reaching 0% |
 | Unity | empty | falling | the Unity stock |
-| Housing | | homeless | free housing reaching 0, no worse than WATCH |
+| Housing | homeless (they cost health) | | free housing reaching 0, no worse than WATCH |
 | Needs | a need (other than food) under 80% met | under 100% |
 | Waste | | over the limit (costs health) or above 80% of it |
 
