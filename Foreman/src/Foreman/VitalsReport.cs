@@ -263,7 +263,9 @@ internal sealed partial class VitalsReport
         List<ShaftInfo> generatorShafts = _power.Shafts.Where(shaft => shaft.GeneratorsMaxKw > 0).ToList();
         List<ShaftInfo> idleShafts = _power.Shafts.Where(shaft => shaft.GeneratorsMaxKw <= 0 && shaft.TurbinesMaxKw > 0).ToList();
         double minCharge = generatorShafts.Count > 0 ? generatorShafts.Min(shaft => shaft.ChargePct) : 100;
-        double limit = Math.Min(generatorShafts.Sum(shaft => shaft.TurbinesMaxKw), generatorShafts.Sum(shaft => shaft.GeneratorsMaxKw));
+        double steamLimit = Math.Min(generatorShafts.Sum(shaft => shaft.TurbinesMaxKw), generatorShafts.Sum(shaft => shaft.GeneratorsMaxKw));
+        (double fuelKw, List<string> fuelParts) = FuelGenerators();
+        double limit = steamLimit + fuelKw;
 
         var level = VitalsLevel.Ok;
         var why = new List<string>();
@@ -287,10 +289,10 @@ internal sealed partial class VitalsReport
             why.Add($"a generator shaft is down to {Format(minCharge)}% charge: the turbines are not keeping up");
         }
 
-        if (generatorShafts.Count > 0 && recent.DemandMaxKw > limit * 0.8)
+        if ((generatorShafts.Count > 0 || fuelKw > 0) && recent.DemandMaxKw > limit * 0.8)
         {
             level = Worse(level, VitalsLevel.Watch);
-            why.Add($"peak demand {FormatPower(recent.DemandMaxKw)} is over 80% of what the generator shafts can give ({FormatPower(limit)})");
+            why.Add($"peak demand {FormatPower(recent.DemandMaxKw)} is over 80% of what the generators can give ({FormatPower(limit)})");
         }
 
         if (idleShafts.Count > 0)
@@ -299,8 +301,15 @@ internal sealed partial class VitalsReport
                 $"{string.Join(", ", idleShafts.Select(shaft => shaft.Id))}): their steam makes no electricity");
         }
 
-        string status = $"demand {FormatPower(grid.DemandKw)} (peak {FormatPower(recent.DemandMaxKw)} in {recent.Seconds} s), " +
-            $"generators up to {FormatPower(limit)} if the boilers give enough steam";
+        var parts = new List<string>();
+        if (generatorShafts.Count > 0)
+        {
+            parts.Add($"{FormatPower(steamLimit)} from steam, if the boilers give enough");
+        }
+
+        parts.AddRange(fuelParts);
+        string status = $"demand {FormatPower(grid.DemandKw)} (peak {FormatPower(recent.DemandMaxKw)} in {recent.Seconds} s)" +
+            (parts.Count > 0 ? $", generators up to {FormatPower(limit)} ({string.Join("; ", parts)})" : "");
         var row = new VitalsRow("POWER", level, status, JoinOr(why, "met every step; see the power page for each plant"));
 
         // "On paper": the game's capacity counts generators that may lack steam or fuel, and a month's use hides the

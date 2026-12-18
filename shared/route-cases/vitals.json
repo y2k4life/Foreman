@@ -5,7 +5,7 @@
    "area": "POWER",
    "level": "watch",
    "levelNow": "watch",
-   "status": "demand 12.27 MW (peak 13.74 MW in 28 s), generators up to 32 MW if the boilers give enough steam",
+   "status": "demand 12.27 MW (peak 13.74 MW in 28 s), generators up to 32 MW (32 MW from steam, if the boilers give enough)",
    "why": "a generator shaft is down to 11.1% charge: the turbines are not keeping up",
    "runOut": {
     "measure": "power headroom on paper",
@@ -49,7 +49,7 @@
    "area": "FUEL",
    "level": "watch",
    "levelNow": "ok",
-   "status": "vehicles use 43.33/month of Diesel, 41 made",
+   "status": "vehicles burn 43.33/month of Diesel, 41 made",
    "why": "Diesel 3720, empty in ~52 min",
    "runOut": {
     "measure": "Diesel stock",
