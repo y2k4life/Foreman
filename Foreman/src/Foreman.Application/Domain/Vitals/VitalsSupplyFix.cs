@@ -23,6 +23,17 @@ public sealed class VitalsSupplyFix
     /// <summary>For <see cref="VitalsFixAction.Restore"/>: what to do to start them again ("irrigate it or wait for rain").</summary>
     public string? Reason { get; set; }
 
+    /// <summary>For the storage fixes: the storage (entity id) it is about.</summary>
+    public int? Storage { get; set; }
+
+    public string? StorageName { get; set; }
+
+    /// <summary>For <see cref="VitalsFixAction.RaiseKeepFull"/>: its keep-full slider now (trucks bring it up to this), in percent.</summary>
+    public int? KeepFullPercent { get; set; }
+
+    /// <summary>For the storage fixes: the buildings that need it ("Diesel generators"); null for vehicles.</summary>
+    public string? ConsumerName { get; set; }
+
     /// <summary>For a group supply: the member to make more of.</summary>
     public string? Product { get; set; }
 

@@ -146,11 +146,14 @@
        "impactNote": "The other generators still meet demand without it. Trucks and excavators run on it too: see Fuel",
        "cause": "Used faster than it is made",
        "fix": {
-        "action": "addBuildings",
-        "building": "DistillationTowerT2",
-        "buildingName": "Distillation (stage II)",
+        "action": "addStorage",
+        "building": "BasicDieselDistiller",
+        "buildingName": "Basic distiller",
         "count": 1,
-        "of": 1
+        "of": 1,
+        "consumerName": "Diesel generators",
+        "product": "Product_Diesel",
+        "productName": "Diesel"
        },
        "from": [
         {
@@ -174,23 +177,44 @@
      "working": 4,
      "output": 11870,
      "max": 28800,
-     "level": "ok",
-     "note": "steam from 6 boilers",
+     "level": "watch",
      "supplies": [
       {
-       "product": "Product_Coal",
-       "name": "Coal",
-       "level": "ok",
-       "usedBy": "boilers",
-       "madePerMonth": 120,
-       "usedPerMonth": 96,
-       "stored": 4394,
-       "fedStraight": false,
+       "product": "Product_SteamHi",
+       "name": "Steam (high)",
+       "level": "watch",
+       "usedBy": "turbines",
+       "madePerMonth": 1440,
+       "usedPerMonth": 1440,
+       "stored": 0,
+       "fedStraight": true,
+       "realMinutesLeft": 41.5,
        "impact": [
-        "Boilers stop",
-        "Less steam"
+        "Power generator stops"
        ],
-       "impactNote": "The other generators still meet demand without it"
+       "impactNote": "The other generators still meet demand without it",
+       "cause": "Coal for 6 Boilers: used faster than it is made, empty in ~42 min",
+       "fix": {
+        "action": "addBuildings",
+        "building": "ExcavatorT1",
+        "buildingName": "Excavator",
+        "count": 1,
+        "of": 3,
+        "product": "Product_Coal",
+        "productName": "Coal"
+       },
+       "from": [
+        {
+         "id": "Product_Coal",
+         "name": "Coal",
+         "kind": "product"
+        },
+        {
+         "id": "BoilerCoal",
+         "name": "Boiler",
+         "kind": "building"
+        }
+       ]
       }
      ]
     },
@@ -311,13 +335,18 @@
         "Nothing is delivered or mined"
        ],
        "impactNote": "The diesel generators run on it too: see Power",
-       "cause": "Used faster than it is made",
+       "cause": "Diesel made but not reaching storage: Basic distiller is full of it",
        "fix": {
-        "action": "addBuildings",
-        "building": "DistillationTowerT2",
-        "buildingName": "Distillation (stage II)",
+        "action": "raiseKeepFull",
+        "building": "BasicDieselDistiller",
+        "buildingName": "Basic distiller",
         "count": 1,
-        "of": 1
+        "of": 1,
+        "storage": 123,
+        "storageName": "Diesel tank #123",
+        "keepFullPercent": 20,
+        "product": "Product_Diesel",
+        "productName": "Diesel"
        }
       }
      ]

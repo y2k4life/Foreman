@@ -17,4 +17,16 @@ public enum VitalsFixAction
 
     /// <summary>Nothing makes it yet.</summary>
     Build,
+
+    /// <summary>
+    /// Made but not taken away (the maker is full of it) while it runs short where it is needed, and no storage
+    /// feeds the buildings that need it: add one by them and raise its keep-full slider, so trucks bring it.
+    /// </summary>
+    AddStorage,
+
+    /// <summary>As <see cref="AddStorage"/>, but a storage feeds them: raise its keep-full slider.</summary>
+    RaiseKeepFull,
+
+    /// <summary>The storage the maker fills is full and nothing takes from it: connect it, or let trucks take from it.</summary>
+    StorageFull,
 }

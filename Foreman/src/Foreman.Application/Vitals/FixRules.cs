@@ -8,9 +8,13 @@ namespace Foreman.Application.Vitals;
 /// <summary>One building that makes a supply, as the fix rules see it.</summary>
 public sealed class MakerState
 {
+    /// <summary>The state Foreman gives a maker that is full of the very product being traced: idle, not stopped.</summary>
+    public const string MainOutputFull = "MainOutputFull";
+
     public MakerState(string building, string name, string state, bool paused, double perMonthAtFull, string? starvedOn = null,
-        string? starvedOnName = null)
+        string? starvedOnName = null, string? fullOutputName = null)
     {
+        FullOutputName = fullOutputName;
         Building = building;
         Name = name;
         State = state;
@@ -36,6 +40,9 @@ public sealed class MakerState
     public string? StarvedOn { get; }
 
     public string? StarvedOnName { get; }
+
+    /// <summary>For one with its output full: the product with no room left.</summary>
+    public string? FullOutputName { get; }
 }
 
 /// <summary>
@@ -56,7 +63,14 @@ public static class FixRules
         ["NoCropSelected"] = ("has no crop set", "set a crop"),
         ["NotEnoughWater"] = ("out of water", "irrigate it or wait for rain"),
         ["LowFertility"] = ("fertility too low", "feed it fertilizer"),
+        // A by-product with no room (waste water, exhaust) stops the whole recipe; the main product full is MainOutputFull.
         ["OutputFull"] = ("output full", "take its output away"),
+        // Vehicles that make it (excavators mining, tree harvesters): Foreman's names for their states.
+        ["NoFuel"] = ("out of fuel", "get fuel to it: see Fuel"),
+        ["VehicleStopped"] = ("not running (no driver, or broken)", "check Workers and Maintenance"),
+        // Nuclear reactors' own states.
+        ["NotEnoughMaintenance"] = ("short of maintenance", "get maintenance to it: see Maintenance"),
+        ["Meltdown"] = ("overheated, cooling down", "keep its water coming and set a lower power level"),
     };
 
     /// <summary>States in which a building makes what it should.</summary>
@@ -89,8 +103,11 @@ public static class FixRules
             .FirstOrDefault();
         if (stopped is not null)
         {
-            VitalsSupplyFix fix = Fix(VitalsFixAction.Restore, stopped.First(), stopped.Count(), all);
-            fix.Reason = s_stopped[stopped.Key].ToDo;
+            MakerState first = stopped.First();
+            VitalsSupplyFix fix = Fix(VitalsFixAction.Restore, first, stopped.Count(), all);
+            fix.Reason = stopped.Key == "OutputFull" && first.FullOutputName is string by
+                ? $"move {by} away: pipe it to a dump, a treatment plant or a tank"
+                : s_stopped[stopped.Key].ToDo;
             return fix;
         }
 
@@ -102,6 +119,13 @@ public static class FixRules
             fix.Input = one.StarvedOn;
             fix.InputName = one.StarvedOnName;
             return fix;
+        }
+
+        // Made, but it stays in the maker: a transport problem. The caller works out which storage fix it is.
+        List<MakerState> full = makers.Where(m => m.State == MakerState.MainOutputFull).ToList();
+        if (full.Count > 0)
+        {
+            return Fix(VitalsFixAction.AddStorage, full[0], full.Count, all);
         }
 
         // All of them work: how many more of the kind there is most of close the gap.
@@ -145,7 +169,10 @@ public static class FixRules
             .FirstOrDefault();
         if (stopped is not null)
         {
-            return $"{stopped.First().Name}{Of(stopped.Count(), all)} {s_stopped[stopped.Key].Cause}";
+            MakerState first = stopped.First();
+            return stopped.Key == "OutputFull" && first.FullOutputName is string by
+                ? $"{first.Name}{Of(stopped.Count(), all)} blocked: {by} has nowhere to go"
+                : $"{first.Name}{Of(stopped.Count(), all)} {s_stopped[stopped.Key].Cause}";
         }
 
         List<MakerState> starved = makers.Where(m => m.State == "NotEnoughInput").ToList();
@@ -153,6 +180,13 @@ public static class FixRules
         {
             MakerState one = starved.FirstOrDefault(m => m.StarvedOn is not null) ?? starved[0];
             return $"{one.Name}{Of(starved.Count, all)} starved on {one.StarvedOnName ?? "an input"}";
+        }
+
+        List<MakerState> full = makers.Where(m => m.State == MakerState.MainOutputFull).ToList();
+        if (full.Count > 0)
+        {
+            string product = full[0].FullOutputName ?? "It";
+            return $"{product} made but not reaching storage: {full[0].Name}{Of(full.Count, all)} is full of it";
         }
 
         if (usedPerMonth > madePerMonth + 0.01)

@@ -9,12 +9,18 @@ using Mafi;
 using Mafi.Base;
 using Mafi.Base.Prototypes.Machines.PowerGenerators;
 using Mafi.Core.Buildings.FuelStations;
+using Mafi.Core.Buildings.Storages;
+using Mafi.Collections;
+using Mafi.Core.Entities;
 using Mafi.Core.Entities.Dynamic;
 using Mafi.Core.Entities.Static;
 using Mafi.Core.Factory.ElectricPower;
 using Mafi.Core.Factory.Machines;
+using Mafi.Core.Factory.NuclearReactors;
 using Mafi.Core.Factory.Recipes;
 using Mafi.Core.Maintenance;
+using Mafi.Core.Ports;
+using Mafi.Core.Ports.Io;
 using Mafi.Core.Products;
 
 namespace Foreman;
@@ -28,6 +34,7 @@ namespace Foreman;
 internal sealed partial class VitalsReport
 {
     private Dictionary<ProductProto, List<(Machine Machine, MachineRecipeBinding Binding)>> _makers;
+    private EntityProductFlowTracker _flow;
     private List<VitalsDemand> _demands;
     private readonly List<VitalsRunOut> _fuelRunOuts = new List<VitalsRunOut>();
 
@@ -105,9 +112,6 @@ internal sealed partial class VitalsReport
         List<ElectricityGeneratorFromProduct> burners = _entities.GetAllEntitiesOfType<ElectricityGeneratorFromProduct>()
             .Where(generator => generator.IsConstructed)
             .ToList();
-        List<Machine> boilers = _entities.GetAllEntitiesOfType<Machine>()
-            .Where(machine => machine.IsConstructed && !machine.IsPaused && MakesSteam(machine))
-            .ToList();
         HashSet<ProductProto> vehicleFuels = VehicleFuels();
 
         bool unmet = grid.DemandKw > available || grid.DemandKw > grid.ConsumedKw + 1;
@@ -148,24 +152,24 @@ internal sealed partial class VitalsReport
                 {
                     bool shared = vehicleFuels.Contains(fuel);
                     string note = shared ? JoinNotes(coveredNote, "Trucks and excavators run on it too: see Fuel") : coveredNote;
-                    provider.Supplies.Add(SupplyOf(fuel, shared ? $"{producer.Name} and vehicles" : producer.Name, impact, note, max).Supply);
+                    provider.Supplies.Add(SupplyOf(fuel, shared ? $"{producer.Name} and vehicles" : producer.Name, impact, note, max,
+                        mine.OfType<IEntityWithPorts>().ToList(), $"{producer.Name}s").Supply);
                 }
             }
-            else if (IsSteamGenerator(producer.Building) && boilers.Count > 0)
+            else if (IsSteamGenerator(producer.Building))
             {
-                // Generators on turbine shafts: what the boilers burn, water left out (it does not run out).
-                provider.Note = JoinNotes(provider.Note, $"steam from {boilers.Count} boiler{(boilers.Count == 1 ? "" : "s")}");
-                IEnumerable<ProductProto> fuels = boilers
-                    .SelectMany(machine => machine.RecipesAssigned.AsEnumerable())
-                    .Where(recipe => recipe.AllOutputs.AsEnumerable().Any(o => o.Product.Id == Ids.Products.SteamHi || o.Product.Id == Ids.Products.SteamSp))
-                    .SelectMany(recipe => recipe.AllInputs.AsEnumerable().Select(input => input.Product))
-                    .Where(product => product.IsStorable && product.Id.Value != "Product_Water")
-                    .Distinct();
-                List<string> steamImpact = new List<string> { "Boilers stop", "Less steam" }.Concat(impact.Skip(1)).ToList();
-                foreach (ProductProto fuel in fuels)
+                // Generators on turbine shafts run on what the turbines take in: steam from boilers or reactors, or a
+                // fuel a turbine burns itself. Whatever makes the steam is that supply's own chain.
+                List<MechPowerGeneratorFromProduct> turbines = TurbinesFor(producer.Building);
+                foreach (IGrouping<ProductProto, MechPowerGeneratorFromProduct> input in turbines.GroupBy(t => t.Prototype.ConsumedProduct.Product))
                 {
-                    provider.Supplies.Add(SupplyOf(fuel, "boilers", covered ? new List<string> { "Boilers stop", "Less steam" } : steamImpact,
-                        coveredNote, max).Supply);
+                    VitalsSupply supply = SupplyOf(input.Key, "turbines", impact, coveredNote, max, input.Cast<IEntityWithPorts>().ToList(), "turbines").Supply;
+                    if (!input.Key.IsStorable)
+                    {
+                        LastsAsItsMakersInputs(supply, input.Key, max);
+                    }
+
+                    provider.Supplies.Add(supply);
                 }
             }
 
@@ -182,8 +186,113 @@ internal sealed partial class VitalsReport
         return demand;
     }
 
-    private static bool MakesSteam(Machine machine) => machine.RecipesAssigned.AsEnumerable()
-        .Any(recipe => recipe.AllOutputs.AsEnumerable().Any(o => o.Product.Id == Ids.Products.SteamHi || o.Product.Id == Ids.Products.SteamSp));
+    /// <summary>The constructed turbines on the shafts that drive generators of this kind.</summary>
+    private List<MechPowerGeneratorFromProduct> TurbinesFor(string generator)
+    {
+        var ids = new HashSet<int>((_power.Shafts ?? new List<ShaftInfo>())
+            .Where(shaft => shaft.Generators.Any(g => g.Building == generator))
+            .SelectMany(shaft => shaft.Turbines.Select(t => t.Id)));
+        return _entities.GetAllEntitiesOfType<MechPowerGeneratorFromProduct>()
+            .Where(turbine => turbine.IsConstructed && ids.Contains(turbine.Id.Value))
+            .ToList();
+    }
+
+    /// <summary>
+    /// A supply that is not stored (steam) lasts as long as what its makers burn: Coal for the boilers, fuel for a
+    /// reactor. The input closest to running out, when it is worse than the supply itself, gives the supply its level,
+    /// run-out, cause and fix, so a boiler fuel running low shows on the steam the generators run on.
+    /// </summary>
+    private void LastsAsItsMakersInputs(VitalsSupply supply, ProductProto product, VitalsLevel max)
+    {
+        VitalsSupply worst = null;
+        string makersText = null;
+        foreach ((ProductProto input, List<IEntityWithPorts> makers) in MakerInputs(product))
+        {
+            VitalsSupply inputSupply = SupplyOf(input, supply.UsedBy, supply.Impact, null, max, makers, Plural(makers)).Supply;
+            if (worst is null || inputSupply.Level > worst.Level
+                || (inputSupply.Level == worst.Level && (inputSupply.RealMinutesLeft ?? double.MaxValue) < (worst.RealMinutesLeft ?? double.MaxValue)))
+            {
+                worst = inputSupply;
+                makersText = $"{makers.Count} {Plural(makers)}";
+            }
+        }
+
+        if (worst is null || worst.Level <= supply.Level)
+        {
+            return;
+        }
+
+        supply.Level = worst.Level;
+        supply.RealMinutesLeft = worst.RealMinutesLeft;
+        string left = worst.RealMinutesLeft is double minutes ? $"empty in {RunOutRules.FormatMinutes(minutes)}" : worst.Stored <= 0 ? "empty" : null;
+        supply.Cause = $"{worst.Name} for {makersText}: {JoinWith(", ", Uncapital(worst.Cause), left) ?? "running short"}";
+        supply.Fix = worst.Fix;
+        if (supply.Fix is not null && supply.Fix.Product is null)
+        {
+            supply.Fix.Product = worst.Product;
+            supply.Fix.ProductName = worst.Name;
+        }
+    }
+
+    /// <summary>What the buildings that make it burn, each with the makers that take it in: stored inputs only, water left out (it does not run out).</summary>
+    private List<(ProductProto Input, List<IEntityWithPorts> Makers)> MakerInputs(ProductProto product)
+    {
+        var inputs = new Dictionary<ProductProto, List<IEntityWithPorts>>();
+        void Add(ProductProto input, IEntityWithPorts maker)
+        {
+            if (!input.IsStorable || input.Id.Value == "Product_Water")
+            {
+                return;
+            }
+
+            if (!inputs.TryGetValue(input, out List<IEntityWithPorts> makers))
+            {
+                makers = new List<IEntityWithPorts>();
+                inputs[input] = makers;
+            }
+
+            if (!makers.Contains(maker))
+            {
+                makers.Add(maker);
+            }
+        }
+
+        foreach ((Machine machine, MachineRecipeBinding binding) in MakersOf(product).Where(m => !m.Machine.IsPaused))
+        {
+            foreach (RecipeInput input in binding.Recipe.AllInputs.AsEnumerable())
+            {
+                Add(input.Product, machine);
+            }
+        }
+
+        foreach (NuclearReactor reactor in ReactorsMaking(product).Where(r => !r.IsPaused))
+        {
+            foreach (NuclearReactorProto.FuelData fuel in reactor.AllowedFuel.AsEnumerable())
+            {
+                Add(fuel.FuelInProto, reactor);
+            }
+        }
+
+        return inputs.Select(pair => (pair.Key, pair.Value)).ToList();
+    }
+
+    private IEnumerable<NuclearReactor> ReactorsMaking(ProductProto product) => _entities.GetAllEntitiesOfType<NuclearReactor>()
+        .Where(reactor => reactor.IsConstructed && reactor.Prototype.SteamOutPerPowerLevel.Product == product);
+
+    /// <summary>"boilers" from the kind most of them are, as the player names them: the prototype name with an s.</summary>
+    private static string Plural(List<IEntityWithPorts> makers)
+    {
+        string name = makers.GroupBy(m => m.Prototype).OrderByDescending(g => g.Count()).First().Key.Strings.Name.TranslatedString;
+        return makers.Count == 1 ? name : $"{name}s";
+    }
+
+    private static string Uncapital(string text) => string.IsNullOrEmpty(text) ? text : char.ToLowerInvariant(text[0]) + text.Substring(1);
+
+    private static string JoinWith(string separator, params string[] parts)
+    {
+        string[] present = parts.Where(p => !string.IsNullOrEmpty(p)).ToArray();
+        return present.Length == 0 ? null : string.Join(separator, present);
+    }
 
     /// <summary>A generator driven by a turbine shaft (the power generators), not one that burns a product or the sun.</summary>
     private bool IsSteamGenerator(string building) =>
@@ -241,7 +350,8 @@ internal sealed partial class VitalsReport
                 foreach (ProductProto input in list.SelectMany(x => x.Binding.Recipe.AllInputs.AsEnumerable()).Select(i => i.Product)
                     .Where(p => p.IsStorable).Distinct())
                 {
-                    provider.Supplies.Add(SupplyOf(input, $"{name}s", impact, null, VitalsLevel.Critical).Supply);
+                    provider.Supplies.Add(SupplyOf(input, $"{name}s", impact, null, VitalsLevel.Critical,
+                        units.Cast<IEntityWithPorts>().ToList(), $"{name}s").Supply);
                 }
 
                 provider.Level = provider.Supplies.Select(s => s.Level).DefaultIfEmpty(VitalsLevel.Ok).Max();
@@ -499,9 +609,11 @@ internal sealed partial class VitalsReport
 
     /// <summary>
     /// One product as a supply: last month's made and used (as on the Products page), the stock and its run-out, and the
-    /// fix when it runs out. <paramref name="max"/> caps the level for a supply its end use covers.
+    /// fix when it runs out. <paramref name="max"/> caps the level for a supply its end use covers. <paramref name="consumers"/>
+    /// are the buildings that take it in, for the storage fixes; null for vehicles, which refuel at any storage.
     /// </summary>
-    private (VitalsSupply Supply, VitalsRunOut RunOut) SupplyOf(ProductProto product, string usedBy, List<string> impact, string note, VitalsLevel max)
+    private (VitalsSupply Supply, VitalsRunOut RunOut) SupplyOf(ProductProto product, string usedBy, List<string> impact, string note, VitalsLevel max,
+        IReadOnlyList<IEntityWithPorts> consumers = null, string consumerName = null)
     {
         ProductBalance balance = BalanceOf(product);
         var supply = new VitalsSupply
@@ -537,6 +649,10 @@ internal sealed partial class VitalsReport
             List<MakerState> makers = MakersFor(product);
             supply.Cause = FixRules.CauseOf(makers, "used", balance.LastMonthMade, balance.LastMonthUsed, balance.Stored);
             supply.Fix = FixRules.Choose(makers, balance.LastMonthUsed - balance.LastMonthMade, BuildWith(product));
+            if (supply.Fix?.Action == VitalsFixAction.AddStorage)
+            {
+                StorageFix(supply.Fix, product, consumers, consumerName);
+            }
         }
 
         supply.From = ChainOf(product);
@@ -544,30 +660,191 @@ internal sealed partial class VitalsReport
     }
 
     /// <summary>The fix from the buildings that make it: machines with a recipe for it, and farms growing it.</summary>
-    /// <summary>Every building that makes it, with its state: machines with a recipe for it, farms growing it.</summary>
+    /// <summary>
+    /// Everything that makes it, with its state: machines with a recipe for it (paused ones too: they drop out of the
+    /// game's records), farms growing it, and whatever else the game recorded making it lately (excavators mining it,
+    /// tree harvesters, ...), from the game's own per-entity records (<see cref="EntityProductFlowTracker"/>).
+    /// </summary>
     private List<MakerState> MakersFor(ProductProto product)
     {
         var makers = new List<MakerState>();
+        var known = new HashSet<int>();
         foreach ((Machine machine, MachineRecipeBinding binding) in MakersOf(product))
         {
             string state = machine.CurrentState.ToString();
             ProductProto starved = state == "NotEnoughInput" ? StarvedInput(binding.Recipe) : null;
+            ProductProto full = null;
+            if (machine.CurrentState == Machine.State.OutputFull)
+            {
+                // Any full output stops the recipe. A by-product with no room is a real stop; the traced product
+                // itself full means it is made but not taken away (MainOutputFull).
+                (full, bool byProduct) = FullOutput(machine, binding.Recipe, product);
+                if (full is not null && !byProduct)
+                {
+                    state = MakerState.MainOutputFull;
+                }
+            }
+
             makers.Add(new MakerState(machine.Prototype.Id.Value, machine.Prototype.Strings.Name.TranslatedString, state, machine.IsPaused,
-                PerMonthAtFull(binding, p => p == product), starved?.Id.Value, starved?.Strings.Name.TranslatedString));
+                PerMonthAtFull(binding, p => p == product), starved?.Id.Value, starved?.Strings.Name.TranslatedString,
+                full?.Strings.Name.TranslatedString));
+            known.Add(machine.Id.Value);
+        }
+
+        foreach (NuclearReactor reactor in ReactorsMaking(product))
+        {
+            // Not a machine: its own states (Meltdown, NotEnoughMaintenance, NotEnoughInput = not enough fuel to start).
+            ProductProto fuel = reactor.CurrentState == NuclearReactor.State.NotEnoughInput
+                ? reactor.AllowedFuel.AsEnumerable().Select(f => f.FuelInProto).OrderBy(p => BalanceOf(p).Stored).FirstOrDefault()
+                : null;
+            NuclearReactorProto proto = reactor.Prototype;
+            double perMonth = proto.ProcessDuration.Ticks <= 0 ? 0
+                : (double)proto.SteamOutPerPowerLevel.Quantity.Value * proto.MaxPowerLevel * Duration.OneMonth.Ticks / proto.ProcessDuration.Ticks;
+            makers.Add(new MakerState(proto.Id.Value, proto.Strings.Name.TranslatedString, reactor.CurrentState.ToString(), reactor.IsPaused, perMonth,
+                fuel?.Id.Value, fuel?.Strings.Name.TranslatedString));
+            known.Add(reactor.Id.Value);
         }
 
         foreach (var farm in _farms.Farms.Where(f => f.Constructed && f.YieldPerYear.Any(y => y.Product == product.Id.Value)))
         {
             double perMonth = farm.YieldPerYear.Where(y => y.Product == product.Id.Value).Sum(y => y.Quantity) / 12.0;
             makers.Add(new MakerState(farm.Building, $"{farm.Name} ({product.Strings.Name.TranslatedString})", farm.State, farm.Paused, perMonth));
+            known.Add(farm.Id);
+        }
+
+        foreach ((IEntity entity, double perMonth) in RecentMakers(product).Where(m => !known.Contains(m.Entity.Id.Value)))
+        {
+            string state = entity switch
+            {
+                _ when entity.IsPaused => "Paused",
+                Vehicle vehicle when vehicle.CannotWorkDueToLowFuel => "NoFuel",
+                Vehicle vehicle when !vehicle.IsEnabled => "VehicleStopped",
+                Machine machine => machine.CurrentState.ToString(),
+                _ => "Working",
+            };
+            makers.Add(new MakerState(entity.Prototype.Id.Value, entity.Prototype.Strings.Name.TranslatedString, state, entity.IsPaused, perMonth));
         }
 
         return makers;
     }
 
+    /// <summary>
+    /// What the game recorded making it over the last months, per entity, with its monthly amount: the data behind the
+    /// game's own overlays. Whole months only, so a change shows once its month is over.
+    /// </summary>
+    private List<(IEntity Entity, double PerMonth)> RecentMakers(ProductProto product)
+    {
+        if (_flow is null)
+        {
+            _flow = _entities.GetAllEntitiesOfType<Entity>().FirstOrDefault()?.Context.ProductFlowTracker;
+        }
+
+        if (_flow is null)
+        {
+            return new List<(IEntity, double)>();
+        }
+
+        var amounts = new Lyst<KeyValuePair<IEntity, Fix64>>();
+        _flow.GetAllAvgPerMonthForOverlays(product, isOutput: true, amounts);
+        return amounts.AsEnumerable()
+            .Select(pair => (pair.Key, pair.Value.ToDouble()))
+            .Where(pair => pair.Item2 > 0)
+            .ToList();
+    }
+
+    /// <summary>Mined (excavators, pumps) more than made in buildings over the last year: never "build a maker" for it.</summary>
+    private bool MostlyMined(ProductProto product)
+    {
+        ProductStats stats = _products?.GetStatsFor(product);
+        return stats is not null && stats.CreatedByMiningStats.LastYear.Value > stats.CreatedByProduction.LastYear.Value;
+    }
+
+    /// <summary>The output with no room left: a by-product first (it is what stops the recipe), else the traced product.</summary>
+    private static (ProductProto Product, bool ByProduct) FullOutput(Machine machine, RecipeProto recipe, ProductProto traced)
+    {
+        ProductProto main = null;
+        foreach (ProductProto output in recipe.AllOutputs.AsEnumerable().Select(o => o.Product).Distinct())
+        {
+            // The same reads the game's recipe view uses; no room left means full.
+            Quantity capacity = machine.GetOutputCapacityFor(output);
+            if (capacity.IsNotPositive || machine.GetOutputQuantityFor(output) < capacity)
+            {
+                continue;
+            }
+
+            if (output != traced)
+            {
+                return (output, true);
+            }
+
+            main = output;
+        }
+
+        return (main, false);
+    }
+
+    /// <summary>
+    /// The transport fix for a product made but stuck in its maker while it runs short where it is needed, from the
+    /// pipes and belts: the storage the maker fills is full (connect it or let trucks take from it), a storage feeds
+    /// the buildings that need it (raise its keep-full slider so trucks bring more), or none does (add one).
+    /// </summary>
+    private void StorageFix(VitalsSupplyFix fix, ProductProto product, IReadOnlyList<IEntityWithPorts> consumers, string consumerName)
+    {
+        fix.Product = product.Id.Value;
+        fix.ProductName = product.Strings.Name.TranslatedString;
+        fix.ConsumerName = consumerName;
+        Dictionary<int, StorageBase> storages = _entities.GetAllEntitiesOfType<StorageBase>()
+            .Where(storage => storage.IsConstructed && storage.Buffer.HasValue)
+            .ToDictionary(storage => storage.Id.Value);
+
+        // The maker pipes it straight into a storage that is full.
+        StorageBase filled = MakersOf(product)
+            .Select(maker => maker.Machine)
+            .Where(machine => machine.CurrentState == Machine.State.OutputFull)
+            .SelectMany(machine => machine.Ports.AsEnumerable().Where(port => port.Type == IoPortType.Output))
+            .SelectMany(port => NetworkApi.Follow(port, forward: true))
+            .Select(end => storages.TryGetValue(end.Id, out StorageBase storage) ? storage : null)
+            .FirstOrDefault(storage => storage is not null && storage.Buffer.Value.Product == product && storage.Buffer.Value.IsFull);
+        if (filled is not null)
+        {
+            SetStorage(fix, VitalsFixAction.StorageFull, filled);
+            return;
+        }
+
+        // A storage of it feeding the buildings that need it; for vehicles any storage of it (they refuel there).
+        IEnumerable<StorageBase> feeding = consumers is null
+            ? storages.Values.Where(storage => storage.Buffer.Value.Product == product)
+            : consumers
+                .SelectMany(consumer => consumer.Ports.AsEnumerable().Where(port => port.Type == IoPortType.Input))
+                .SelectMany(port => NetworkApi.Follow(port, forward: false))
+                .Select(end => storages.TryGetValue(end.Id, out StorageBase storage) ? storage : null)
+                .Where(storage => storage is not null && storage.Buffer.Value.Product == product);
+        StorageBase feeder = feeding.OrderBy(storage => storage.Buffer.Value.ImportUntilPercent.ToIntPercentRounded()).FirstOrDefault();
+        if (feeder is not null)
+        {
+            SetStorage(fix, VitalsFixAction.RaiseKeepFull, feeder);
+            fix.KeepFullPercent = feeder.Buffer.Value.ImportUntilPercent.ToIntPercentRounded();
+        }
+    }
+
+    private static void SetStorage(VitalsSupplyFix fix, VitalsFixAction action, StorageBase storage)
+    {
+        fix.Action = action;
+        fix.Storage = storage.Id.Value;
+        string title = storage is IObjectWithCustomTitle t && t.CustomTitle.HasValue && !string.IsNullOrWhiteSpace(t.CustomTitle.Value)
+            ? t.CustomTitle.Value : null;
+        fix.StorageName = title ?? $"{storage.Prototype.Strings.Name.TranslatedString} #{storage.Id.Value}";
+    }
+
     /// <summary>A machine that could make it, for when nothing does yet.</summary>
     private (string Id, string Name)? BuildWith(ProductProto product)
     {
+        if (MostlyMined(product))
+        {
+            // Coal is dug, not made: a Charcoal maker is the wrong advice.
+            return null;
+        }
+
         MachineProto proto = _protos?.All<MachineProto>()
             .FirstOrDefault(machine => machine.Recipes.AsEnumerable().Any(recipe => recipe.AllOutputs.AsEnumerable().Any(o => o.Product == product)));
         return proto is null ? null : (proto.Id.Value, proto.Strings.Name.TranslatedString);
@@ -605,7 +882,19 @@ internal sealed partial class VitalsReport
         }
 
         var farm = _farms.Farms.FirstOrDefault(f => f.Constructed && f.YieldPerYear.Any(y => y.Product == product.Id.Value));
-        return farm is null ? null : new List<VitalsChainStep> { new VitalsChainStep { Id = farm.Building, Name = farm.Name, Kind = VitalsChainKind.Building } };
+        if (farm is not null)
+        {
+            return new List<VitalsChainStep> { new VitalsChainStep { Id = farm.Building, Name = farm.Name, Kind = VitalsChainKind.Building } };
+        }
+
+        // Anything else that made it lately (excavators for mined products): the kind that made the most.
+        var biggest = RecentMakers(product)
+            .GroupBy(m => m.Entity.Prototype)
+            .OrderByDescending(g => g.Sum(m => m.PerMonth))
+            .FirstOrDefault();
+        return biggest is null
+            ? null
+            : new List<VitalsChainStep> { new VitalsChainStep { Id = biggest.Key.Id.Value, Name = biggest.Key.Strings.Name.TranslatedString, Kind = VitalsChainKind.Building } };
     }
 
     /// <summary>The constructed machines with a recipe for it assigned, and that recipe.</summary>

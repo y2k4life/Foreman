@@ -68,4 +68,15 @@ public class VitalsCheckTests
 
         Assert.Equal("Farm (Corn) (1 of 2): irrigate it or wait for rain", VitalsCheck.FixText(fix));
     }
+
+    [Fact]
+    public void KeepFullFixNamesTheStorageAndItsSlider()
+    {
+        var fix = new VitalsSupplyFix
+        {
+            Action = VitalsFixAction.RaiseKeepFull, BuildingName = "Basic distiller", ProductName = "Diesel", StorageName = "Diesel tank #123", KeepFullPercent = 20,
+        };
+
+        Assert.Equal("raise the keep-full slider on Diesel tank #123 (now 20%) so trucks bring Diesel from the Basic distiller", VitalsCheck.FixText(fix));
+    }
 }

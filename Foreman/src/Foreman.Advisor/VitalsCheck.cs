@@ -124,6 +124,11 @@ internal sealed class VitalsCheck
             VitalsFixAction.Unpause => $"unpause {fix.Count} {fix.BuildingName}{of}",
             VitalsFixAction.Restore => $"{fix.BuildingName}{of}: {fix.Reason ?? "start it again"}",
             VitalsFixAction.AddBuildings => $"build {fix.Count} more {fix.BuildingName}: {(fix.Of == 1 ? "the one there works" : "the ones there work")} flat out",
+            VitalsFixAction.AddStorage => fix.ConsumerName is null
+                ? $"build a {fix.ProductName} storage and raise its keep-full slider so trucks bring {fix.ProductName} from the {fix.BuildingName}; vehicles refuel there"
+                : $"put a {fix.ProductName} storage next to the {fix.ConsumerName}, connect it to them, and raise its keep-full slider so trucks bring {fix.ProductName} from the {fix.BuildingName}",
+            VitalsFixAction.RaiseKeepFull => $"raise the keep-full slider on {fix.StorageName} (now {fix.KeepFullPercent ?? 0}%) so trucks bring {fix.ProductName} from the {fix.BuildingName}",
+            VitalsFixAction.StorageFull => $"{fix.StorageName} is full and nothing takes from it: connect it to the {fix.ConsumerName ?? "buildings that need it"}, or lower its export slider so trucks take {fix.ProductName} there",
             _ => $"build a {fix.BuildingName}: nothing makes it yet",
         };
     }

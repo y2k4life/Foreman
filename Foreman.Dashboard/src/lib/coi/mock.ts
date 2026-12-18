@@ -1190,8 +1190,18 @@ function demoVitals(): Vitals {
             supplies: [{ ...diesel, impact: ["Diesel generator stops", "Power 0.2 MW short", "Machines slow down"], impactNote: "Trucks and excavators run on it too: see Fuel" }],
           },
           {
-            building: "BoilerCoal", name: "Coal boiler", count: 2, working: 2, output: 1000, max: 1000, level: "ok", note: "steam to 2 high-pressure turbines",
-            supplies: [{ product: "Product_Coal", name: "Coal", level: "ok", usedBy: "Coal boilers", madePerMonth: 54, usedPerMonth: 38, stored: 1550, fedStraight: false, impact: [] }],
+            // Steam is not stored: it lasts as long as the Coal its boilers burn, so the Coal run-out shows on the steam.
+            building: "PowerGeneratorT1", name: "Power generator", count: 1, working: 1, output: 1000, max: 1000, level: "watch",
+            supplies: [{
+              product: "Product_SteamHi", name: "Steam (high)", level: "watch", usedBy: "turbines", madePerMonth: 480, usedPerMonth: 480, stored: 0,
+              fedStraight: true, realMinutesLeft: 44, impact: ["Power generator stops", "Power 1 MW short", "Machines slow down"],
+              cause: "Coal for 2 Boilers: used faster than it is made, empty in ~44 min",
+              fix: { action: "addBuildings", building: "ExcavatorT1", buildingName: "Excavator", count: 1, of: 2, product: "Product_Coal", productName: "Coal" },
+              from: [
+                { id: "Product_Coal", name: "Coal", kind: "product" },
+                { id: "BoilerCoal", name: "Boiler", kind: "building" },
+              ],
+            }],
           },
           { building: "SolarPanel", name: "Solar panel", count: 4, working: 4, output: 200, max: 400, level: "ok", note: "daytime only", supplies: [] },
         ],

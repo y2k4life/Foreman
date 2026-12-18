@@ -21,9 +21,16 @@ export const TEXT: Record<VitalsLevel, string> = {
 const ICON = { critical: OctagonAlertIcon, watch: TriangleAlertIcon, ok: CircleCheckIcon }
 export const RANK: Record<VitalsLevel, number> = { critical: 0, watch: 1, ok: 2 }
 
-/** When it runs out, in the fewest words: "empty in ~29 min", "empty now". */
+/**
+ * When it runs out, in the fewest words: "empty in ~29 min", "empty now". A supply with no stock (steam) runs out when
+ * what its makers burn does, so its minutes come first; made as fast as used it is "fed by pipe".
+ */
 export const runsOut = (s: VitalsSupply) =>
-  s.stored <= 0 ? "empty now" : s.realMinutesLeft != null ? `empty in ${fmtMinutes(s.realMinutesLeft)}` : "holding"
+  s.realMinutesLeft != null
+    ? `empty in ${fmtMinutes(s.realMinutesLeft)}`
+    : s.stored <= 0
+      ? s.fedStraight ? "fed by pipe" : "empty now"
+      : "holding"
 
 /**
  * The flyout's numbers from the same product stats as the Products page, so they match there; the supply's own
@@ -268,6 +275,18 @@ function FixLine({ fix, onOpenInput }: { fix: VitalsSupplyFix; onOpenInput: (id:
       break
     case "build":
       body = `Build a ${fix.buildingName}: nothing makes it yet`
+      break
+    // Made but stuck in its maker: get it to where it is needed, by trucks (keep-full) or a pipe/belt.
+    case "addStorage":
+      body = fix.consumerName
+        ? `Put a ${fix.productName} storage next to the ${fix.consumerName}, connect it to them, and raise its keep-full slider so trucks bring ${fix.productName} from the ${fix.buildingName}`
+        : `Build a ${fix.productName} storage and raise its keep-full slider so trucks bring ${fix.productName} from the ${fix.buildingName}; vehicles refuel there`
+      break
+    case "raiseKeepFull":
+      body = `Raise the keep-full slider on ${fix.storageName} (now ${fix.keepFullPercent ?? 0}%) so trucks bring ${fix.productName} from the ${fix.buildingName}`
+      break
+    case "storageFull":
+      body = `${fix.storageName} is full and nothing takes from it: connect it to the ${fix.consumerName ?? "buildings that need it"}, or lower its export slider so trucks take ${fix.productName} there`
       break
   }
   return (

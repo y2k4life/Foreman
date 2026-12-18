@@ -690,7 +690,8 @@ export type VitalsFood = {
  * addBuildings (they work flat out: `count` more close the gap), build (nothing makes it).
  */
 export type VitalsSupplyFix = {
-  action: "feedInput" | "unpause" | "restore" | "addBuildings" | "build"
+  /** addStorage / raiseKeepFull / storageFull: made but stuck in its maker while it runs short where it is needed. */
+  action: "feedInput" | "unpause" | "restore" | "addBuildings" | "build" | "addStorage" | "raiseKeepFull" | "storageFull"
   building: string
   buildingName: string
   /** The machines it is about: starved, paused or stopped ones, or how many to add. */
@@ -700,6 +701,13 @@ export type VitalsSupplyFix = {
   input?: string
   inputName?: string
   reason?: string
+  /** For the storage fixes: the storage (entity id and name) it is about. */
+  storage?: number
+  storageName?: string
+  /** For raiseKeepFull: its keep-full slider now, in percent (trucks bring it up to this). */
+  keepFullPercent?: number
+  /** For the storage fixes: the buildings that need it ("Diesel generators"); missing for vehicles. */
+  consumerName?: string
   /** For a group supply: the member to make more of ("Make more Tofu: ..."). */
   product?: string
   productName?: string
