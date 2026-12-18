@@ -669,11 +669,11 @@ export type VitalsFood = {
   healthGroup: boolean
   /** Eaten per game month now. */
   eaten: number
-  /** Crops: the farms' yearly estimate over their rotation, per month (0 for foods no farm grows). */
+  /** Crops: the farms' yearly estimate over their rotation, per month (0 for foods no farm grows). A note only: `average` is what counts. */
   farmAverage: number
   yearMade: number
   lastMonthMade: number
-  /** The farm estimate for crops, last year's output for the rest. */
+  /** What was actually made per month, averaged over the last 24 game months; 0 when all its makers are stopped. */
   average: number
   stored: number
   onSale: boolean

@@ -99,7 +99,7 @@ of the two. The same game read twice gives the same verdicts; a faster speed bri
 | Maintenance | a maintenance kind is empty | a depot short of input, workers or power | each kind's stock (not when over 90% full: the depots wait for room) |
 | Supplies | what vehicles (diesel), boilers, maintenance depots and farms (fertilizer) run on: empty and made slower than used | a boiler fuel that is out while power is still met; a fertilizer ingredient | each product's stock; boiler fuels and fertilizer ingredients no worse than WATCH |
 | Workers | workers withheld (starving) or missing | under 3% spare | spare workers (population − workers needed) reaching 0 |
-| Food | starving | the only food of a health group made slower than eaten | the game's own months of food, worst settlement |
+| Food | starving | a food group eaten faster than it is made (no worse than WATCH: its people eat the other groups) | all food in months of food (each food's made, eaten and stored a month times the months one unit feeds), as any stock |
 | Health | below 0% (population shrinks, Unity falls) | under 5%, or a disease going round | net health (gained − lost) reaching 0% |
 | Unity | empty | falling | the Unity stock |
 | Housing | homeless (they cost health) | | free housing reaching 0, no worse than WATCH |
