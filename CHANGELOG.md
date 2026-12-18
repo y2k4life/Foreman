@@ -23,7 +23,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   raised, so trucks bring it. The Foreman Advisor's VITALS
   table lists the same supplies and fixes.
 - Vitals: generators that are paused or off get the same card as a supply in trouble ("Diesel generator (3 of 3)
-  paused", power short, "Unpause 3 Diesel generator"), so a red Power row always says why and what to do.
+  paused", power short, "Unpause 3 Diesel generator"), so a red Power row always says why and what to do. The Power
+  row takes that card's level too: one generator paused is Watch, not OK.
 
 ### Changed
 

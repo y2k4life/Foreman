@@ -73,8 +73,7 @@ internal sealed partial class VitalsReport
     private VitalsLevel ChainLevel(string area) => Demands()
         .Where(demand => demand.Area == area)
         .SelectMany(demand => demand.Providers)
-        .SelectMany(provider => provider.Supplies)
-        .Select(supply => supply.Level)
+        .SelectMany(provider => provider.Supplies.Select(supply => supply.Level).Append(provider.Level))
         .DefaultIfEmpty(VitalsLevel.Ok)
         .Max();
 
