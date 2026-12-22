@@ -11,6 +11,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Dashboard Machines: a Makes column shows what each machine group is making.
+- Tests: a vitals scorecard. A simulator runs synthetic stocks (harvests, refuel steps, depots on a full pool, a
+  distiller that stops) day by day and records them as the game does; each way of judging a stock is scored on missed
+  run-outs, false alarms, flicker and warning time at 1x and 3x, written to `artifacts/scorecard.md`. The vitals rule
+  in use today is the baseline.
 - Vitals: Power, Maintenance, Fuel and Food each show their whole chain in one place: what is needed against what is
   made, the buildings that provide it and how they are doing, what those buildings run on, where that comes from, what
   stops if it runs out, and one fix worked out from the state of the buildings that make it ("Assembly III is starved
