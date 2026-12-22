@@ -81,6 +81,7 @@
    "average": 0,
    "stored": 0,
    "onSale": false,
+   "peopleDaysPerUnit": 25,
    "monthsLeft": 0,
    "realMinutesLeft": 0,
    "verdict": "not made: on sale only until the stock is gone"
@@ -97,6 +98,7 @@
    "average": 28.5,
    "stored": 994,
    "onSale": true,
+   "peopleDaysPerUnit": 25,
    "verdict": "keeps up"
   },
   {
@@ -111,6 +113,7 @@
    "average": 10.67,
    "stored": 1355,
    "onSale": true,
+   "peopleDaysPerUnit": 25,
    "verdict": "keeps up"
   }
  ],

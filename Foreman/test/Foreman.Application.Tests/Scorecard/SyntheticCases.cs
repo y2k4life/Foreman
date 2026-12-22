@@ -10,11 +10,11 @@ public static class SyntheticCases
 {
     private const int Days = StockRecords.DaysPerMonth;
 
-    private const double FoodLead = 6;
+    internal const double FoodLead = 6;
 
-    private const double ShortLead = 1;
+    internal const double ShortLead = 1;
 
-    private const double MaintenanceCushion = 6;
+    internal const double MaintenanceCushion = 6;
 
     public static IReadOnlyList<StockCase> All { get; } =
     [

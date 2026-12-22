@@ -677,6 +677,7 @@ export type VitalsFood = {
   average: number
   stored: number
   onSale: boolean
+  peopleDaysPerUnit: number
   /** Game months the stock lasts at the shortfall. */
   monthsLeft?: number | null
   /** The same in real minutes at the speed the game runs. */

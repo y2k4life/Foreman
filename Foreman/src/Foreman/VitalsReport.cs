@@ -54,6 +54,9 @@ internal sealed partial class VitalsReport
 
     /// <summary>Months of food one unit of each food gives the settlements (<see cref="FoodRules.MonthsPerUnit"/>).</summary>
     private readonly Dictionary<string, double> _monthsPerUnit = new Dictionary<string, double>();
+
+    /// <summary>People-days one unit of each food feeds.</summary>
+    private readonly Dictionary<string, double> _peopleDaysPerUnit = new Dictionary<string, double>();
     private VitalsRunOut _foodRunOut;
     private bool _foodRunOutDone;
     private List<FoodBalance> _foods;
@@ -102,6 +105,7 @@ internal sealed partial class VitalsReport
                     // Units eaten by 100 people in a month (3000 people-days), turned round: people-days per unit.
                     double per3000 = food.Prototype.GetConsumedQuantityFromPopDays(3000, Percent.Hundred).Value.ToDouble();
                     _monthsPerUnit[food.Prototype.Product.Id.Value] = per3000 > 0 ? FoodRules.MonthsPerUnit(3000 / per3000, eatenPerDay) : 0;
+                    _peopleDaysPerUnit[food.Prototype.Product.Id.Value] = per3000 > 0 ? Math.Round(3000 / per3000, 3) : 0;
                 }
             }
         }
@@ -648,6 +652,7 @@ internal sealed partial class VitalsReport
                     Average = Math.Round(average, 2),
                     Stored = stored,
                     OnSale = food.Satisfied,
+                    PeopleDaysPerUnit = _peopleDaysPerUnit.TryGetValue(food.Product, out double peopleDays) ? peopleDays : 0,
                     MonthsLeft = food.PerMonth > average + 0.01 ? Math.Round(stored / (food.PerMonth - average), 2) : null,
                 };
                 line.RealMinutesLeft = line.MonthsLeft is double left ? Math.Round(_clock.RealMinutes(left), 1) : null;

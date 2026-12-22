@@ -85,6 +85,117 @@ public sealed class ScorecardTests
         Assert.Equal(records.DayStock[30 * 30 + 13], midMonth.DayStock[^1]);
     }
 
+    /// <summary>A capture of <paramref name="months"/> months: stored 100 a month, 10 made and used, until
+    /// <paramref name="emptyFrom"/>, then empty; days kept for the last <paramref name="days"/> days.</summary>
+    private static SavedStock Stock(string kind, int months, int? emptyFrom = null, int days = 0, double peopleDays = 0)
+    {
+        double Stored(int month) => emptyFrom is int empty && month >= empty ? 0 : 100;
+        return new SavedStock
+        {
+            Product = "Product_Test",
+            Kind = kind,
+            PeopleDaysPerUnit = peopleDays,
+            Capacity = kind == "maintenance" ? 200 : 0,
+            Months = new SavedSeries
+            {
+                Made = Enumerable.Repeat(10.0, months).ToList(),
+                Used = Enumerable.Repeat(10.0, months).ToList(),
+                Stored = Enumerable.Range(0, months).Select(Stored).ToList(),
+            },
+            Days = new SavedSeries
+            {
+                Made = Enumerable.Repeat(0.5, days).ToList(),
+                Used = Enumerable.Repeat(0.25, days).ToList(),
+                Stored = Enumerable.Range(0, days).Select(day => 50.0 + day).ToList(),
+            },
+        };
+    }
+
+    private static SavedCapture Capture(int day, params SavedStock[] stocks) =>
+        new() { Name = "test", Now = new SavedDate { Year = 1, Month = 1, Day = day }, Stocks = [.. stocks] };
+
+    [Fact]
+    public void SavedDaysEndTheDayBeforeNow()
+    {
+        // 30 finished months and 10 days of the month in progress; the game kept the last 120 days.
+        SavedCase saved = SavedCases.Build(Capture(11), Stock("fuel", 30, days: 120));
+        StockRecords records = saved.Records;
+
+        Assert.Equal(30 * 30 + 10, records.Days);
+        Assert.Equal(50 + 119, records.DayStock[^1]);
+        Assert.Equal(50, records.DayStock[records.Days - 120]);
+        // Before the kept days: a 30th of the month, the stock as the month's highest.
+        Assert.Equal(100, records.DayStock[records.Days - 121]);
+        Assert.Equal(10.0 / 30, records.DayMade[0], 6);
+        Assert.Equal(0.5, records.DayMade[^1]);
+        Assert.Equal(10, records.MonthMade[^1]);
+        Assert.Equal(120, saved.DailyReads.Count);
+        Assert.Equal(records.Days - 1, saved.DailyReads[^1]);
+    }
+
+    [Fact]
+    public void SavedDaysWithOnlyTheStockKeepTheMonthsMadeAndUsed()
+    {
+        // Products keep made and used month by month only: their days stay a 30th of the month.
+        SavedStock stock = Stock("fuel", 30, days: 120);
+        stock.Days.Made.Clear();
+        stock.Days.Used.Clear();
+
+        StockRecords records = SavedCases.Build(Capture(1), stock).Records;
+
+        Assert.Equal(10.0 / 30, records.DayMade[^1], 6);
+        Assert.Equal(10.0 / 30, records.DayUsed[^1], 6);
+        Assert.Equal(50 + 119, records.DayStock[^1]);
+    }
+
+    [Fact]
+    public void SavedMonthsAreReadAtEachMonthEndAfterTheWarmUp()
+    {
+        SavedCase saved = SavedCases.Build(Capture(1), Stock("fuel", 40));
+
+        Assert.Equal(40 - 24, saved.MonthlyReads.Count);
+        Assert.Equal(24 * 30 + 29, saved.MonthlyReads[0]);
+        Assert.Equal(39 * 30 + 29, saved.MonthlyReads[^1]);
+        Assert.Empty(saved.DailyReads);
+    }
+
+    [Fact]
+    public void SavedHarmIsTheFirstEmptyMonthPlusTheKindsDelay()
+    {
+        StockRecords food = SavedCases.Build(Capture(1), Stock("food", 40, emptyFrom: 27)).Records;
+        StockRecords maintenance = SavedCases.Build(Capture(1), Stock("maintenance", 40, emptyFrom: 27)).Records;
+        StockRecords fine = SavedCases.Build(Capture(1), Stock("fuel", 40)).Records;
+
+        Assert.Equal(27 * 30, food.HarmDay);
+        Assert.Equal(27 * 30 + 6 * 30, maintenance.HarmDay);
+        Assert.Null(fine.HarmDay);
+    }
+
+    [Fact]
+    public void SavedEmptinessBeforeTheWarmUpIsNotHarm()
+    {
+        // Empty in month 10, refilled after: only empties after 24 months of history count.
+        SavedStock stock = Stock("fuel", 40);
+        stock.Months.Stored[10] = 0;
+
+        Assert.Null(SavedCases.Build(Capture(1), stock).Records.HarmDay);
+    }
+
+    [Fact]
+    public void AllFoodIsSummedInPeopleDaysFromTheNewestEnd()
+    {
+        SavedStock longer = Stock("food", 40, peopleDays: 2);
+        SavedStock shorter = Stock("food", 30, peopleDays: 3);
+
+        SavedStock all = SavedCases.AllFood([longer, shorter]);
+
+        Assert.Equal(40, all.Months.Made.Count);
+        Assert.Equal(10 * 2, all.Months.Made[0]);
+        Assert.Equal(10 * 2 + 10 * 3, all.Months.Made[^1]);
+        Assert.Equal(100 * 2 + 100 * 3, all.Months.Stored[^1]);
+        Assert.Equal(3, SavedCases.From(Capture(1, longer, shorter)).Count);
+    }
+
     [Fact]
     public void WritesTheScorecard()
     {
@@ -98,7 +209,27 @@ public sealed class ScorecardTests
             }
         }
 
-        string markdown = ScorecardReport.ToMarkdown(scores);
+        var saves = new List<CaseScore>();
+        foreach (SavedCapture capture in SavedCapture.All())
+        {
+            foreach (SavedCase saved in SavedCases.From(capture))
+            {
+                string name = $"{capture.Name}: {saved.Records.Case.Name}";
+                foreach (double speed in SyntheticCases.Speeds)
+                {
+                    foreach (IStockMethod method in s_methods)
+                    {
+                        saves.Add(Scorer.Score(saved.Records, method, speed, saved.MonthlyReads, $"{name} (months)"));
+                        if (saved.DailyReads.Count > 0)
+                        {
+                            saves.Add(Scorer.Score(saved.Records, method, speed, saved.DailyReads, $"{name} (days)"));
+                        }
+                    }
+                }
+            }
+        }
+
+        string markdown = ScorecardReport.ToMarkdown(scores, saves);
         string path = ScorecardReport.Write(markdown);
         _output.WriteLine(path);
         _output.WriteLine(markdown);

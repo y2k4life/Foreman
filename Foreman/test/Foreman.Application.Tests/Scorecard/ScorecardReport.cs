@@ -3,29 +3,54 @@ using System.Text;
 
 namespace Foreman.Application.Tests.Scorecard;
 
-/// <summary>The scorecard as a Markdown table, written to <c>artifacts/scorecard.md</c> (git-ignored).</summary>
+/// <summary>The scorecard as Markdown tables, written to <c>artifacts/scorecard.md</c> (git-ignored).</summary>
 public static class ScorecardReport
 {
-    public static string ToMarkdown(IEnumerable<CaseScore> scores)
+    public static string ToMarkdown(IEnumerable<CaseScore> synthetic, IEnumerable<CaseScore> saves)
     {
         var text = new StringBuilder();
         text.AppendLine("# Vitals scorecard");
         text.AppendLine();
-        text.AppendLine("Synthetic cases, one reading per game day after 24 months of history. Real minutes at the speed shown.");
         text.AppendLine("Targets: missed 0, false alarms under 10%, flicker under 2 an hour, steady warning at least the required minutes.");
+        text.AppendLine("Real minutes at the speed shown.");
         text.AppendLine();
-        text.AppendLine("| Case | Speed | Method | Harm in (min) | Required (min) | Steady warning (min) | First warning (min) | Missed | False alarms | Flicker / h | OK / Watch / Critical |");
-        text.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|");
-        foreach (CaseScore score in scores)
+        text.AppendLine("## Synthetic cases");
+        text.AppendLine();
+        text.AppendLine("One reading per game day after 24 months of history.");
+        text.AppendLine();
+        Table(text, synthetic);
+        text.AppendLine();
+        text.AppendLine("## Saves");
+        text.AppendLine();
+        text.AppendLine("Captured with `shared/vitals-cases/capture.mjs`. \"months\": one reading per game month over the whole history; "
+            + "\"days\": one reading per game day over the last 120 days the game kept. A player fixes things, so a warning that was "
+            + "acted on counts as a false alarm here; misses and flicker are exact.");
+        text.AppendLine();
+        List<CaseScore> saved = saves.ToList();
+        if (saved.Count == 0)
         {
-            text.AppendLine($"| {score.Case} | {Number(score.Speed)}x | {score.Method} | {Minutes(score.HarmMinutes)} | "
-                + $"{Minutes(score.RequiredMinutes)} | {Minutes(score.SteadyWarningMinutes)} | {Minutes(score.FirstWarningMinutes)} | "
-                + $"{(score.HarmMinutes is null ? "-" : score.Missed ? "**yes**" : "no")} | "
-                + $"{Number(score.FalseAlarmShare * 100)}% ({score.FalseCriticalReadings} of {score.CriticalReadings}) | "
-                + $"{Number(score.FlickerPerHour)} | {score.Levels} |");
+            text.AppendLine("No captures yet.");
+        }
+        else
+        {
+            Table(text, saved);
         }
 
         return text.ToString();
+    }
+
+    private static void Table(StringBuilder text, IEnumerable<CaseScore> scores)
+    {
+        text.AppendLine("| Case | Speed | Method | Readings | Harm in (min) | Required (min) | Steady warning (min) | First warning (min) | Missed | False alarms | Flicker / h | OK / Watch / Critical |");
+        text.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|");
+        foreach (CaseScore score in scores)
+        {
+            text.AppendLine($"| {score.Case} | {Number(score.Speed)}x | {score.Method} | {score.Readings} | {Minutes(score.HarmMinutes)} | "
+                + $"{Minutes(score.RequiredMinutes)} | {Minutes(score.SteadyWarningMinutes)} | {Minutes(score.FirstWarningMinutes)} | "
+                + $"{(score.RequiredMinutes is null ? "-" : score.Missed ? "**yes**" : "no")} | "
+                + $"{Number(score.FalseAlarmShare * 100)}% ({score.FalseCriticalReadings} of {score.CriticalReadings}) | "
+                + $"{Number(score.FlickerPerHour)} | {score.Levels} |");
+        }
     }
 
     /// <summary>Writes the report under <c>artifacts/</c> at the repository root; returns the path.</summary>

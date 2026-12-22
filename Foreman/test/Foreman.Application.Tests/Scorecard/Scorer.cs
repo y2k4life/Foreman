@@ -4,33 +4,36 @@ using Foreman.Application.Vitals;
 namespace Foreman.Application.Tests.Scorecard;
 
 /// <summary>
-/// Replays a simulated stock one game day at a time from the end of the warm-up to harm (or the end), asks the method
-/// for a level at each reading, and scores the readings against what really happened.
+/// Replays a stock's records from the end of the warm-up to harm (or the end), asks the method for a level at each
+/// reading, and scores the readings against what really happened. Synthetic cases are read every game day; a save's
+/// older history only once a game month (the game keeps days for the last 120 only).
 /// </summary>
 public static class Scorer
 {
     /// <summary>Real minutes a player needs to notice and act, before the lead time (the scorecard's 10).</summary>
     public const double ReactionMinutes = 10;
 
-    public static CaseScore Score(StockRecords records, IStockMethod method, double speed)
+    /// <param name="label">The case name in the scorecard; the case's own name when null.</param>
+    /// <param name="readDays">The days to read on, in order; every day after the warm-up when null. Days at or after
+    /// harm are dropped.</param>
+    public static CaseScore Score(StockRecords records, IStockMethod method, double speed, IReadOnlyList<int>? readDays = null, string? label = null)
     {
         StockCase stockCase = records.Case;
         RunOutClock clock = RunOutClock.At(speed);
         double minutesPerDay = 1.0 / (StockRecords.DaysPerMonth * speed);
         double leadMinutes = stockCase.LeadMonths / speed;
-        int first = stockCase.WarmUpMonths * StockRecords.DaysPerMonth;
         int end = records.HarmDay ?? records.Days;
+        int first = stockCase.WarmUpMonths * StockRecords.DaysPerMonth;
+        List<int> days = (readDays ?? Enumerable.Range(first, Math.Max(0, end - first)).ToList())
+            .Where(day => day < end)
+            .ToList();
 
-        var levels = new List<VitalsLevel>();
-        for (int day = first; day < end; day++)
-        {
-            levels.Add(method.Judge(StockView.At(records, day), clock));
-        }
+        var levels = days.Select(day => method.Judge(StockView.At(records, day), clock)).ToList();
 
-        double? MinutesToHarm(int index) => records.HarmDay is int harm ? (harm - (first + index)) * minutesPerDay : null;
+        double? MinutesToHarm(int index) => records.HarmDay is int harm ? (harm - days[index]) * minutesPerDay : null;
 
         int changes = levels.Skip(1).Where((level, i) => level != levels[i]).Count();
-        double hours = levels.Count * minutesPerDay / 60;
+        double hours = days.Count == 0 ? 0 : (days[^1] - days[0] + 1) * minutesPerDay / 60;
         int criticals = levels.Count(level => level == VitalsLevel.Critical);
         int falseCriticals = levels
             .Select((level, index) => (level, index))
@@ -40,18 +43,19 @@ public static class Scorer
         int firstWarning = levels.FindIndex(level => level != VitalsLevel.Ok);
         int lastOk = levels.FindLastIndex(level => level == VitalsLevel.Ok);
         int steadyWarning = lastOk + 1 < levels.Count ? lastOk + 1 : -1;
-        double? required = records.HarmDay is null ? null : ReactionMinutes + leadMinutes;
-        double? steadyMinutes = records.HarmDay is null ? null : steadyWarning >= 0 ? MinutesToHarm(steadyWarning) : 0;
+        bool harm = records.HarmDay is not null && levels.Count > 0;
+        double? required = harm ? ReactionMinutes + leadMinutes : null;
+        double? steadyMinutes = !harm ? null : steadyWarning >= 0 ? MinutesToHarm(steadyWarning) : 0;
 
         return new CaseScore
         {
-            Case = stockCase.Name,
+            Case = label ?? stockCase.Name,
             Method = method.Name,
             Speed = speed,
             Readings = levels.Count,
-            HarmMinutes = MinutesToHarm(0),
+            HarmMinutes = levels.Count > 0 ? MinutesToHarm(0) : null,
             RequiredMinutes = required,
-            FirstWarningMinutes = records.HarmDay is null || firstWarning < 0 ? null : MinutesToHarm(firstWarning),
+            FirstWarningMinutes = !harm || firstWarning < 0 ? null : MinutesToHarm(firstWarning),
             SteadyWarningMinutes = steadyMinutes,
             Missed = required is double need && (steadyMinutes ?? 0) < need,
             CriticalReadings = criticals,

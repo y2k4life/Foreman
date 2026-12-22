@@ -1075,6 +1075,7 @@ function demoVitals(): Vitals {
       average,
       stored,
       onSale: stored > 0,
+      peopleDaysPerUnit: 25,
       monthsLeft,
       realMinutesLeft,
       verdict: short

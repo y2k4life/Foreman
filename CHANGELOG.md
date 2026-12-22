@@ -11,6 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Dashboard Machines: a Makes column shows what each machine group is making.
+- Tests: the vitals scorecard also replays real saves. `shared/vitals-cases/capture.mjs` captures a running save's
+  food, fuel and maintenance stocks (120 game months of made, used and stored, and the stock over the last 120 days;
+  numbers only), and the scorecard scores each one once a month over the whole history and every day over the
+  last 120 days. All food is also scored together in people-days.
+- Routes: the history route takes `products` (product ids) and adds each one's made, used and stored per period from
+  the game's product statistics. Vitals foods give `peopleDaysPerUnit`: how many people one unit feeds for a day.
 - Tests: a vitals scorecard. A simulator runs synthetic stocks (harvests, refuel steps, depots on a full pool, a
   distiller that stops) day by day and records them as the game does; each way of judging a stock is scored on missed
   run-outs, false alarms, flicker and warning time at 1x and 3x, written to `artifacts/scorecard.md`. The vitals rule
