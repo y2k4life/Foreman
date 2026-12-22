@@ -29,6 +29,9 @@ public sealed class FoodBalance
 
     public bool OnSale { get; set; }
 
+    /// <summary>How many people one unit feeds for a day, as the game counts food (a month of food = 30 per person).</summary>
+    public double PeopleDaysPerUnit { get; set; }
+
     /// <summary>Game months the stock lasts while eaten faster than made on average; null when it keeps up.</summary>
     public double? MonthsLeft { get; set; }
 
