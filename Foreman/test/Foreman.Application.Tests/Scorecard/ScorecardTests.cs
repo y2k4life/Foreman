@@ -1,3 +1,5 @@
+using Foreman.Application.Domain.Vitals;
+using Foreman.Application.Vitals;
 using Xunit.Abstractions;
 
 namespace Foreman.Application.Tests.Scorecard;
@@ -10,7 +12,16 @@ namespace Foreman.Application.Tests.Scorecard;
 /// </summary>
 public sealed class ScorecardTests
 {
-    private static readonly IReadOnlyList<IStockMethod> s_methods = [new TodayMethod()];
+    private static readonly IReadOnlyList<IStockMethod> s_methods =
+    [
+        new TodayMethod(),
+        new HysteresisMethod(new TodayMethod()),
+        new ChainMethod(),
+        new HysteresisMethod(new ChainMethod()),
+    ];
+
+    /// <summary>The methods that work from the history alone: the saves hold no maker states.</summary>
+    private static readonly IReadOnlyList<IStockMethod> s_historyMethods = [new TodayMethod(), new HysteresisMethod(new TodayMethod())];
 
     private readonly ITestOutputHelper _output;
 
@@ -55,9 +66,87 @@ public sealed class ScorecardTests
     [InlineData("Food: two farms, near balance")]
     [InlineData("Fuel: refuel steps, keeps up")]
     [InlineData("Maintenance: depots wait on a full pool")]
+    [InlineData("Parts: backlog, Iron in stock")]
+    [InlineData("Food: rain-fed farm beside an irrigated one")]
     public void KeepUpCasesNeverRunOut(string name)
     {
         Assert.Null(StockSimulator.Run(Case(name)).HarmDay);
+    }
+
+    [Fact]
+    public void BacklogMakersWaitForRoom()
+    {
+        StockRecords records = StockSimulator.Run(Case("Parts: backlog, Iron in stock"));
+
+        Assert.Contains(records.DayChain!, day => day[0].State == MakerState.WaitingForRoom);
+        Assert.DoesNotContain(records.DayChain!, day => day[0].State == MakerState.Starved);
+    }
+
+    [Fact]
+    public void IronNotDeliveredStarvesTheMakersWithIronInStock()
+    {
+        StockRecords records = StockSimulator.Run(Case("Parts: starved, Iron in stock"));
+        MakerNow after = records.DayChain![60 * 30 + 1][0];
+
+        Assert.Equal(MakerState.Starved, after.State);
+        Assert.True(after.Inputs[0].Stock > 1000);
+        Assert.NotNull(records.HarmDay);
+    }
+
+    [Fact]
+    public void RubberRunsOutBeforeCopper()
+    {
+        StockRecords records = StockSimulator.Run(Case("Electronics: two inputs, Rubber runs out"));
+        MakerNow atHarm = records.DayChain![records.HarmDay!.Value - 1][0];
+
+        Assert.True(atHarm.Inputs.Single(input => input.Name == "Rubber").Stock < 1);
+        Assert.True(atHarm.Inputs.Single(input => input.Name == "Copper").Stock > 100);
+    }
+
+    [Fact]
+    public void PausedMarketsHarmAMonthLaterWithTheStockFull()
+    {
+        StockRecords records = StockSimulator.Run(Case("Food: stocked, markets paused"));
+
+        Assert.Equal(60 * 30 + 30, records.HarmDay);
+        Assert.True(records.DayStock[60 * 30] > 3000);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void ChainKeepsABacklogOk(double speed)
+    {
+        CaseScore score = Scorer.Score(StockSimulator.Run(Case("Parts: backlog, Iron in stock")), new ChainMethod(), speed);
+
+        Assert.Equal(0, score.CriticalReadings);
+        Assert.Equal(0, score.Changes);
+    }
+
+    [Fact]
+    public void ChainSeesStarvedMakersAtOnce()
+    {
+        // 600 parts at 60 a month: 10 game months, 10 minutes at 1x, so Critical the day the Iron stops arriving.
+        StockRecords records = StockSimulator.Run(Case("Parts: starved, Iron in stock"));
+
+        Assert.Equal(VitalsLevel.Critical, new ChainMethod().Judge(StockView.At(records, 60 * 30 + 1), RunOutClock.At(1)));
+        Assert.Equal(VitalsLevel.Ok, new ChainMethod().Judge(StockView.At(records, 60 * 30 - 1), RunOutClock.At(1)));
+    }
+
+    [Fact]
+    public void ChainHoldsARainFedFarmAtWatchAtMost()
+    {
+        CaseScore score = Scorer.Score(StockSimulator.Run(Case("Food: rain-fed farm beside an irrigated one")), new ChainMethod(), 3);
+
+        Assert.Equal(0, score.CriticalReadings);
+    }
+
+    [Fact]
+    public void ChainIsCriticalWhenThePeopleCannotReachTheFood()
+    {
+        StockRecords records = StockSimulator.Run(Case("Food: stocked, markets paused"));
+
+        Assert.Equal(VitalsLevel.Critical, new ChainMethod().Judge(StockView.At(records, 60 * 30), RunOutClock.At(1)));
     }
 
     [Theory]
@@ -217,7 +306,7 @@ public sealed class ScorecardTests
                 string name = $"{capture.Name}: {saved.Records.Case.Name}";
                 foreach (double speed in SyntheticCases.Speeds)
                 {
-                    foreach (IStockMethod method in s_methods)
+                    foreach (IStockMethod method in s_historyMethods)
                     {
                         saves.Add(Scorer.Score(saved.Records, method, speed, saved.MonthlyReads, $"{name} (months)"));
                         if (saved.DailyReads.Count > 0)
@@ -236,5 +325,28 @@ public sealed class ScorecardTests
 
         Assert.Equal(SyntheticCases.All.Count * SyntheticCases.Speeds.Count * s_methods.Count, scores.Count);
         Assert.All(scores, score => Assert.True(score.Readings > 0, score.Case));
+    }
+
+    [Fact]
+    public void HysteresisShowsWorseAtOnceAndBetterAfterTheLeadTime()
+    {
+        // Food: a lead of 6 game months (180 days). Critical on day 1, OK from day 2.
+        var method = new HysteresisMethod(new ScriptedMethod(day => day == 1 ? VitalsLevel.Critical : VitalsLevel.Ok));
+        StockRecords records = StockSimulator.Run(Case("Food: harvests keep up"));
+        VitalsLevel At(int day) => method.Judge(StockView.At(records, day), RunOutClock.At(1));
+
+        method.Start();
+        Assert.Equal(VitalsLevel.Ok, At(0));
+        Assert.Equal(VitalsLevel.Critical, At(1));
+        Assert.Equal(VitalsLevel.Critical, At(2));
+        Assert.Equal(VitalsLevel.Critical, At(181));
+        Assert.Equal(VitalsLevel.Ok, At(182));
+    }
+
+    private sealed class ScriptedMethod(Func<int, VitalsLevel> levels) : IStockMethod
+    {
+        public string Name => "Scripted";
+
+        public VitalsLevel Judge(StockView view, RunOutClock clock) => levels(view.Day);
     }
 }

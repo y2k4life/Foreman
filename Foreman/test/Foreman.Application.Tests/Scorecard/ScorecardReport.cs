@@ -12,7 +12,8 @@ public static class ScorecardReport
         text.AppendLine("# Vitals scorecard");
         text.AppendLine();
         text.AppendLine("Targets: missed 0, false alarms under 10%, flicker under 2 an hour, steady warning at least the required minutes.");
-        text.AppendLine("Real minutes at the speed shown.");
+        text.AppendLine("Real minutes at the speed shown. \"After cause\": from the stop or pause to the steady warning; "
+            + "\"no time\": harm came sooner after the cause than the minutes required, so no method could warn in time.");
         text.AppendLine();
         text.AppendLine("## Synthetic cases");
         text.AppendLine();
@@ -41,13 +42,13 @@ public static class ScorecardReport
 
     private static void Table(StringBuilder text, IEnumerable<CaseScore> scores)
     {
-        text.AppendLine("| Case | Speed | Method | Readings | Harm in (min) | Required (min) | Steady warning (min) | First warning (min) | Missed | False alarms | Flicker / h | OK / Watch / Critical |");
-        text.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|");
+        text.AppendLine("| Case | Speed | Method | Readings | Harm in (min) | Required (min) | Steady warning (min) | First warning (min) | Missed | After cause (min) | False alarms | Flicker / h | OK / Watch / Critical |");
+        text.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
         foreach (CaseScore score in scores)
         {
             text.AppendLine($"| {score.Case} | {Number(score.Speed)}x | {score.Method} | {score.Readings} | {Minutes(score.HarmMinutes)} | "
                 + $"{Minutes(score.RequiredMinutes)} | {Minutes(score.SteadyWarningMinutes)} | {Minutes(score.FirstWarningMinutes)} | "
-                + $"{(score.RequiredMinutes is null ? "-" : score.Missed ? "**yes**" : "no")} | "
+                + $"{Missed(score)} | {Minutes(score.WarnedAfterCauseMinutes)} | "
                 + $"{Number(score.FalseAlarmShare * 100)}% ({score.FalseCriticalReadings} of {score.CriticalReadings}) | "
                 + $"{Number(score.FlickerPerHour)} | {score.Levels} |");
         }
@@ -70,6 +71,13 @@ public static class ScorecardReport
 
         throw new DirectoryNotFoundException("repository root (with shared/) not found above " + AppContext.BaseDirectory);
     }
+
+    /// <summary>"yes", or "yes (no time)" when harm came sooner after the cause than anyone could warn.</summary>
+    private static string Missed(CaseScore score) =>
+        score.RequiredMinutes is not double required ? "-"
+        : !score.Missed ? "no"
+        : score.CauseToHarmMinutes is double time && time < required ? "yes (no time)"
+        : "**yes**";
 
     private static string Minutes(double? minutes) => minutes is double value ? Number(value) : "-";
 

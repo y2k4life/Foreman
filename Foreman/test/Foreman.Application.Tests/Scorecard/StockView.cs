@@ -29,6 +29,20 @@ public sealed class StockView
 
     public required IReadOnlyList<double> DayStock { get; init; }
 
+    /// <summary>The makers now; null when the records hold no chain.</summary>
+    public IReadOnlyList<MakerNow>? Chain { get; init; }
+
+    /// <summary>The users can reach the stock now (markets open).</summary>
+    public bool Reaches { get; init; } = true;
+
+    public double Capacity { get; init; } = double.MaxValue;
+
+    /// <summary>Game months from a fix to supply being back.</summary>
+    public double LeadMonths { get; init; }
+
+    /// <summary>Game months from empty to harm.</summary>
+    public double HarmAfterEmptyMonths { get; init; }
+
     public static StockView At(StockRecords records, int day)
     {
         int months = (day + 1) / StockRecords.DaysPerMonth;
@@ -44,6 +58,11 @@ public sealed class StockView
             DayMade = records.DayMade[dayFrom..day],
             DayUsed = records.DayUsed[dayFrom..day],
             DayStock = records.DayStock[dayFrom..day],
+            Chain = records.DayChain?[day],
+            Reaches = records.DayReaches?[day] ?? true,
+            Capacity = records.Case.Capacity,
+            LeadMonths = records.Case.LeadMonths,
+            HarmAfterEmptyMonths = records.Case.HarmAfterEmptyMonths,
         };
     }
 }
