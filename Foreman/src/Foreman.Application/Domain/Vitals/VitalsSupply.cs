@@ -29,6 +29,9 @@ public sealed class VitalsSupply
 
     public double? RealMinutesLeft { get; set; }
 
+    /// <summary>Its run-out in words: "Electronics stock: empty in 36 min (...)", and why its level is held, if it is.</summary>
+    public string? RunOutText { get; set; }
+
     /// <summary>What stops, in order, if it runs out.</summary>
     public List<string> Impact { get; set; } = new List<string>();
 

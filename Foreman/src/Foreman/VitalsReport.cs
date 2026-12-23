@@ -345,16 +345,15 @@ internal sealed partial class VitalsReport
                     ? $"no {kind.Name} depot or storage yet, and buildings need {Format(kind.NeededPerMonth)}/month: build a maintenance depot before they break down"
                     : $"{kind.Name} is EMPTY: buildings and vehicles break down, including the ones that make maintenance");
             }
-            else if (kind.Capacity > 0 && kind.Stored >= kind.Capacity * 0.9)
+            else if (MaintenanceRunOut(kind) is VitalsRunOut runOut)
             {
-                // A full stock is not an alert: the depots wait for room, so made < used is normal.
-                why.Add($"{kind.Name} near full: the depots wait for room, so made < used is normal");
-            }
-            else if (kind.NeededPerMonth > 0 || kind.ConsumedLastMonth > 0)
-            {
-                VitalsRunOut runOut = MaintenanceRunOut(kind);
                 runOuts.Add(runOut);
                 why.Add(runOut.Text);
+            }
+            else if (kind.Capacity > 0 && kind.Stored >= kind.Capacity * 0.9)
+            {
+                // No depots to read, and the trend of a full stock is not an alert: made < used is normal there.
+                why.Add($"{kind.Name} near full: the depots wait for room, so made < used is normal");
             }
         }
 

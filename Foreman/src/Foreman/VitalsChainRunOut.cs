@@ -58,6 +58,11 @@ internal sealed partial class VitalsReport
         List<ChainMaker> makers = _protos is not null && _protos.TryGetProto(new Mafi.Core.Prototypes.Proto.ID(kind.Product), out ProductProto product)
             ? ChainMakersFor(product, 1, new Dictionary<ProductProto, ChainInput>())
             : new List<ChainMaker>();
+        if (makers.Count == 0 && kind.Capacity > 0 && kind.Stored >= kind.Capacity * 0.9)
+        {
+            return null;
+        }
+
         VitalsRunOut runOut = makers.Count > 0
             ? ChainRules.Stock(measure, "units", kind.Stored, kind.Capacity > 0 ? kind.Capacity : double.MaxValue, used, makers,
                 ShortLeadMonths, MaintenanceHarmMonths, _clock)

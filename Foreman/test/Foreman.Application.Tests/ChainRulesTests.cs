@@ -68,6 +68,36 @@ public sealed class ChainRulesTests
     }
 
     [Fact]
+    public void ANearFullPoolWithItsDepotsPausedIsCritical()
+    {
+        // Seen in game 2026-12-23: Maintenance I 2434 of 2640 (92%), both depots paused, 207 used a month:
+        // empty in ~12 game months, harm 6 later, lead 1: ~17 real minutes at 1x.
+        VitalsRunOut runOut = ChainRules.Stock("Maintenance I stock", "units", 2434, 2640, Used(207),
+            [new ChainMaker("Maintenance depot", ChainMakerState.Stopped, 440)], 1, 6, s_oneX);
+
+        Assert.Equal(VitalsLevel.Critical, runOut.Level);
+    }
+
+    [Fact]
+    public void ANearFullPoolWithItsDepotsWaitingForRoomHolds()
+    {
+        VitalsRunOut runOut = ChainRules.Stock("Maintenance I stock", "units", 2603, 2640, Used(215),
+            [new ChainMaker("Maintenance depot", ChainMakerState.Making, 440)], 1, 6, s_oneX);
+
+        Assert.Equal(VitalsLevel.Ok, runOut.Level);
+    }
+
+    [Theory]
+    [InlineData(10, 10, 2, true)] // at capacity
+    [InlineData(10, 9, 2, true)] // the next batch of 2 does not fit: the game stops it here
+    [InlineData(10, 8, 2, false)] // room for one more batch
+    [InlineData(0, 0, 2, false)] // no buffer
+    public void AnOutputIsFullWhenTheNextBatchDoesNotFit(int capacity, int quantity, int perBatch, bool full)
+    {
+        Assert.Equal(full, OutputRules.IsFull(capacity, quantity, perBatch));
+    }
+
+    [Fact]
     public void TheWeakestInputSetsThePace()
     {
         // Electronics: Rubber 2 + Copper 12 → 12. 40 used, 800 held; Rubber 12 left, none coming: 72 more Electronics.

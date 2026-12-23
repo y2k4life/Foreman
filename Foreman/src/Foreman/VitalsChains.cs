@@ -382,10 +382,13 @@ internal sealed partial class VitalsReport
         }
     }
 
-    /// <summary>A maintenance tier's stock run-out, as the row works it out; null while it is near full or not used.</summary>
+    /// <summary>
+    /// A maintenance tier's stock run-out, as the row works it out; null while it is empty or not used, and while it is
+    /// near full with no depots to read (the trend of a full stock is not an alert).
+    /// </summary>
     private VitalsRunOut MaintenanceRunOut(MaintenanceKind kind)
     {
-        if (kind.Stored <= 0 || (kind.Capacity > 0 && kind.Stored >= kind.Capacity * 0.9) || (kind.NeededPerMonth <= 0 && kind.ConsumedLastMonth <= 0))
+        if (kind.Stored <= 0 || (kind.NeededPerMonth <= 0 && kind.ConsumedLastMonth <= 0))
         {
             return null;
         }
@@ -698,6 +701,7 @@ internal sealed partial class VitalsReport
             runOut = SupplyRunOut(product, $"{supply.Name} stock", balance.Stored, months, max);
             supply.Level = runOut?.Level ?? VitalsLevel.Ok;
             supply.RealMinutesLeft = runOut?.RealMinutesLeft;
+            supply.RunOutText = runOut?.Text;
         }
 
         if (supply.Level != VitalsLevel.Ok)
@@ -833,11 +837,14 @@ internal sealed partial class VitalsReport
     private static (ProductProto Product, bool ByProduct) FullOutput(Machine machine, RecipeProto recipe, ProductProto traced)
     {
         ProductProto main = null;
-        foreach (ProductProto output in recipe.AllOutputs.AsEnumerable().Select(o => o.Product).Distinct())
+        foreach (var batch in recipe.AllOutputs.AsEnumerable().GroupBy(o => o.Product))
         {
-            // The same reads the game's recipe view uses; no room left means full.
+            // The game stops a machine when the next batch does not fit (all outputs must fit), not only when the
+            // buffer is at its capacity: full means less room left than one batch.
+            ProductProto output = batch.Key;
             Quantity capacity = machine.GetOutputCapacityFor(output);
-            if (capacity.IsNotPositive || machine.GetOutputQuantityFor(output) < capacity)
+            int perBatch = batch.Sum(o => o.Quantity.Value);
+            if (!OutputRules.IsFull(capacity.Value, machine.GetOutputQuantityFor(output).Value, perBatch))
             {
                 continue;
             }

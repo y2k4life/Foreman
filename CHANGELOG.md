@@ -81,6 +81,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Vitals: a machine stopped because its next batch does not fit counted as stopped, not as full: the game stops it
+  before the buffer reaches its capacity. A backlog (Assembly II full of Electronics) now counts at full rate, and no
+  longer brings a false "output full, take its output away" fix or a red Maintenance row.
+- Vitals: a maintenance pool over 90% full was always OK, even with every depot paused. The run-out now comes from
+  the depots, so paused depots turn the row red; the 90% rule stays only when there is no depot to read.
+- Vitals: each supply shows its run-out in words (`runOutText`), with why its level is held, if it is.
 - Vitals: the Workers row no longer turns red minutes into a new game. Spare workers fall fast while you build, and
   the run-out read that as running out ("0 spare in ~18 min"). Like housing, its run-out now goes no higher than
   yellow; workers missing or held back now still make the row red.
