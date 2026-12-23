@@ -750,8 +750,10 @@ internal sealed partial class VitalsReport
             {
                 // Any full output stops the recipe. A by-product with no room is a real stop; the traced product
                 // itself full means it is made but not taken away (MainOutputFull).
+                // No full buffer found at all: the output goes where no buffer shows it (a maintenance depot into
+                // the pool), so it waits for room in the stock it fills, the same as its own product full.
                 (full, bool byProduct) = FullOutput(machine, binding.Recipe, product);
-                if (full is not null && !byProduct)
+                if (!byProduct)
                 {
                     state = MakerState.MainOutputFull;
                 }
