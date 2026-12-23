@@ -47,6 +47,9 @@ public static class Scorer
         double? required = harm ? ReactionMinutes + leadMinutes : null;
         double? steadyMinutes = !harm ? null : steadyWarning >= 0 ? MinutesToHarm(steadyWarning) : 0;
 
+        int? cause = stockCase.CauseDay is int causeDay && causeDay < end && readDays is null ? causeDay : null;
+        double? warnedAfterCause = cause is int from && steadyWarning >= 0 ? Math.Max(0, days[steadyWarning] - from) * minutesPerDay : null;
+
         return new CaseScore
         {
             Case = label ?? stockCase.Name,
@@ -58,6 +61,8 @@ public static class Scorer
             FirstWarningMinutes = !harm || firstWarning < 0 ? null : MinutesToHarm(firstWarning),
             SteadyWarningMinutes = steadyMinutes,
             Missed = required is double need && (steadyMinutes ?? 0) < need,
+            CauseToHarmMinutes = cause is int c && records.HarmDay is int h ? (h - c) * minutesPerDay : null,
+            WarnedAfterCauseMinutes = warnedAfterCause,
             CriticalReadings = criticals,
             FalseCriticalReadings = falseCriticals,
             Changes = changes,

@@ -29,5 +29,11 @@ public sealed class StockRecords
     /// <summary>The day harm starts: empty plus <see cref="StockCase.HarmAfterEmptyMonths"/>; null when it never does.</summary>
     public int? HarmDay { get; init; }
 
+    /// <summary>The makers at the end of each day; null without a chain (and for saves, which hold no states).</summary>
+    public IReadOnlyList<MakerNow>[]? DayChain { get; init; }
+
+    /// <summary>The users could reach the stock that day; null means always.</summary>
+    public bool[]? DayReaches { get; init; }
+
     public int Days => DayStock.Length;
 }

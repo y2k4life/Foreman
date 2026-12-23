@@ -11,6 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Dashboard Machines: a Makes column shows what each machine group is making.
+- Tests: the vitals scorecard simulates supply chains: makers that work, wait for room, starve or stop, and the inputs
+  they run on, two links deep. New cases: a backlog with Iron in stock and with Iron running out, makers starved
+  with Iron in stock and with it gone, Electronics from Rubber and Copper, a rain-fed farm beside an irrigated one,
+  and food in storage with the markets paused. A new candidate, "can make now", judges the supply by the makers'
+  state now instead of what the history says was made; it is scored beside today's rule. Nothing in the game changes
+  yet.
 - Tests: the vitals scorecard also replays real saves. `shared/vitals-cases/capture.mjs` captures a running save's
   food, fuel and maintenance stocks (120 game months of made, used and stored, and the stock over the last 120 days;
   numbers only), and the scorecard scores each one once a month over the whole history and every day over the

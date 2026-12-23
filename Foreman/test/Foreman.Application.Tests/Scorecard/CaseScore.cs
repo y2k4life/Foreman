@@ -26,6 +26,12 @@ public sealed class CaseScore
     /// <summary>Harm came without a steady warning at least <see cref="RequiredMinutes"/> before it.</summary>
     public bool Missed { get; init; }
 
+    /// <summary>Real minutes from the cause (a stop, a pause) to harm: when less than <see cref="RequiredMinutes"/>, no method could warn in time.</summary>
+    public double? CauseToHarmMinutes { get; init; }
+
+    /// <summary>Real minutes from the cause to the steady warning (0 when it was already warning); null without a cause or a warning.</summary>
+    public double? WarnedAfterCauseMinutes { get; init; }
+
     public required int CriticalReadings { get; init; }
 
     /// <summary>Critical readings with no harm within the critical horizon (red minutes plus lead time).</summary>

@@ -24,7 +24,7 @@ public static class SyntheticCases
             Kind = "Food",
             Start = 120,
             Used = _ => 10.0 / Days,
-            Made = day => day % (6 * Days) == 6 * Days - 1 ? 66 : 0,
+            Makers = [Maker("Farms", day => day % (6 * Days) == 6 * Days - 1 ? 66 : 0, 11)],
             LeadMonths = FoodLead,
         },
         new StockCase
@@ -34,7 +34,11 @@ public static class SyntheticCases
             Kind = "Food",
             Start = 160,
             Used = _ => 10.8 / Days,
-            Made = day => (day % (7 * Days) == 7 * Days - 1 ? 38 : 0) + (day % (5 * Days) == 3 * Days - 1 ? 28 : 0),
+            Makers =
+            [
+                Maker("Farm A", day => day % (7 * Days) == 7 * Days - 1 ? 38 : 0, 38.0 / 7),
+                Maker("Farm B", day => day % (5 * Days) == 3 * Days - 1 ? 28 : 0, 28.0 / 5),
+            ],
             LeadMonths = FoodLead,
         },
         new StockCase
@@ -43,7 +47,7 @@ public static class SyntheticCases
             Kind = "Food",
             Start = 170,
             Used = _ => 10.0 / Days,
-            Made = day => day % (6 * Days) == 6 * Days - 1 ? 48 : 0,
+            Makers = [Maker("Farms", day => day % (6 * Days) == 6 * Days - 1 ? 48 : 0, 8)],
             LeadMonths = FoodLead,
         },
         new StockCase
@@ -54,7 +58,7 @@ public static class SyntheticCases
             Capacity = 1000,
             WaitsForRoom = true,
             Used = _ => 25.0 / Days,
-            Made = _ => 20.0 / Days,
+            Makers = [Maker("Distiller", _ => 20.0 / Days, 20)],
             LeadMonths = ShortLead,
         },
         new StockCase
@@ -65,7 +69,7 @@ public static class SyntheticCases
             Capacity = 1000,
             WaitsForRoom = true,
             Used = day => day % 68 == 67 ? 45 : 0,
-            Made = _ => 22.0 / Days,
+            Makers = [Maker("Distiller", _ => 22.0 / Days, 22)],
             LeadMonths = ShortLead,
         },
         new StockCase
@@ -76,7 +80,17 @@ public static class SyntheticCases
             Capacity = 1000,
             WaitsForRoom = true,
             Used = _ => 20.0 / Days,
-            Made = day => day < 40 * Days ? 25.0 / Days : 0,
+            Makers =
+            [
+                new MakerCase
+                {
+                    Name = "Distiller",
+                    Made = _ => 25.0 / Days,
+                    Rate = 25,
+                    State = day => day < 40 * Days ? MakerState.Working : MakerState.Stopped,
+                },
+            ],
+            CauseDay = 40 * Days,
             LeadMonths = ShortLead,
         },
         new StockCase
@@ -87,7 +101,7 @@ public static class SyntheticCases
             Capacity = 1320,
             WaitsForRoom = true,
             Used = day => (80 + 1.0 * day / Days) / Days,
-            Made = day => day % 6 == 5 ? 20 : 0,
+            Makers = [Maker("Depots", day => day % 6 == 5 ? 20 : 0, 100)],
             HarmAfterEmptyMonths = MaintenanceCushion,
             LeadMonths = ShortLead,
         },
@@ -99,11 +113,127 @@ public static class SyntheticCases
             Capacity = 1320,
             WaitsForRoom = true,
             Used = _ => 80.0 / Days,
-            Made = day => day % 6 == 5 ? 20 : 0,
+            Makers = [Maker("Depots", day => day % 6 == 5 ? 20 : 0, 100)],
             HarmAfterEmptyMonths = MaintenanceCushion,
             LeadMonths = ShortLead,
+        },
+
+        // The chain cases (agreed 2026-12-22): makers with a state and inputs. Mechanical Parts: 600 held, 60 a month
+        // used, the assemblies make 30 every 10 days (90 a month) and wait for room.
+        Parts("Parts: backlog, Iron in stock", Iron(start: 2000, rate: 150)),
+        Parts("Parts: backlog, Iron runs out", Iron(start: 300, rate: 70, working: day => day < 60 * Days), cause: 60 * Days),
+        Parts("Parts: starved, Iron in stock", Iron(start: 2000, rate: 150, reachable: day => day < 60 * Days), cause: 60 * Days),
+        Parts("Parts: starved, Iron gone", Iron(start: 50, rate: 60, working: day => day < 60 * Days), cause: 60 * Days),
+        new StockCase
+        {
+            // Electronics from Rubber 2 + Copper 12 → 12. Rubber's makers fall from 7 to 2 a month at month 40: the
+            // 6.7 Rubber a month the use needs runs out first; Copper never does.
+            Name = "Electronics: two inputs, Rubber runs out",
+            Kind = "Parts",
+            Start = 800,
+            Capacity = 800,
+            WaitsForRoom = true,
+            Used = _ => 40.0 / Days,
+            Makers =
+            [
+                new MakerCase
+                {
+                    Name = "Assemblies",
+                    Made = day => day % 15 == 14 ? 30 : 0,
+                    Rate = 60,
+                    Inputs =
+                    [
+                        new InputCase { Name = "Rubber", PerUnit = 2.0 / 12, Start = 30, Rate = day => day < 40 * Days ? 7 : 2 },
+                        new InputCase { Name = "Copper", PerUnit = 1, Start = 500, Rate = _ => 100 },
+                    ],
+                },
+            ],
+            CauseDay = 40 * Days,
+            LeadMonths = ShortLead,
+        },
+        new StockCase
+        {
+            // Like the two-farms save: an irrigated farm harvests 28 every 3 months; the rain-fed one beside it waits on
+            // rain, 13 to 32 when it comes, and loses a crop now and then. Both show a yield of 110 a year. Eaten 12.4
+            // a month: the stock rises.
+            Name = "Food: rain-fed farm beside an irrigated one",
+            Kind = "Food",
+            Start = 300,
+            Used = _ => 12.4 / Days,
+            Makers =
+            [
+                Maker("Irrigated farm", day => day % (3 * Days) == 3 * Days - 1 ? 28 : 0, 110.0 / 12),
+                new MakerCase { Name = "Rain-fed farm", Made = RainFed, Rate = 110.0 / 12, Uncertain = true },
+            ],
+            LeadMonths = FoodLead,
+        },
+        new StockCase
+        {
+            // The markets are paused at month 60 with thousands in storage: people go a month without food, then starve.
+            Name = "Food: stocked, markets paused",
+            Kind = "Food",
+            Start = 3000,
+            Used = _ => 15.0 / Days,
+            Makers =
+            [
+                Maker("Farm A", day => day % (3 * Days) == 3 * Days - 1 ? 28 : 0, 28.0 / 3),
+                Maker("Farm B", day => day % (3 * Days) == Days - 1 ? 28 : 0, 28.0 / 3),
+            ],
+            Reaches = day => day < 60 * Days,
+            CauseDay = 60 * Days,
+            HarmAfterEmptyMonths = 1,
+            LeadMonths = FoodLead,
         },
     ];
 
     public static IReadOnlyList<double> Speeds { get; } = [1, 3];
+
+    /// <summary>The rain-fed farm's harvests: the days since the last one and its size, repeated (0: the crop was lost).</summary>
+    private static readonly (int Gap, double Size)[] s_rainFed =
+        [(100, 27), (120, 32), (95, 0), (150, 13), (180, 24), (110, 0), (130, 30), (165, 18)];
+
+    private static readonly Dictionary<int, double> s_rainFedDays = RainFedDays();
+
+    private static double RainFed(int day) => s_rainFedDays.TryGetValue(day, out double size) ? size : 0;
+
+    private static Dictionary<int, double> RainFedDays()
+    {
+        var days = new Dictionary<int, double>();
+        for (int day = -1, i = 0; day < 200 * Days; i++)
+        {
+            (int gap, double size) = s_rainFed[i % s_rainFed.Length];
+            day += gap;
+            days[day] = size;
+        }
+
+        return days;
+    }
+
+    private static MakerCase Maker(string name, Func<int, double> made, double rate) =>
+        new MakerCase { Name = name, Made = made, Rate = rate };
+
+    private static InputCase Iron(double start, double rate, Func<int, bool>? working = null, Func<int, bool>? reachable = null) =>
+        new InputCase
+        {
+            Name = "Iron",
+            PerUnit = 1,
+            Start = start,
+            Rate = _ => rate,
+            Working = working ?? (_ => true),
+            Reachable = reachable ?? (_ => true),
+        };
+
+    private static StockCase Parts(string name, InputCase iron, int? cause = null) =>
+        new StockCase
+        {
+            Name = name,
+            Kind = "Parts",
+            Start = 600,
+            Capacity = 600,
+            WaitsForRoom = true,
+            Used = _ => 60.0 / Days,
+            Makers = [new MakerCase { Name = "Assemblies", Made = day => day % 10 == 9 ? 30 : 0, Rate = 90, Inputs = [iron] }],
+            CauseDay = cause,
+            LeadMonths = ShortLead,
+        };
 }

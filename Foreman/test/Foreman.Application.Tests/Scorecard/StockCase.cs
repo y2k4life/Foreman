@@ -26,8 +26,17 @@ public sealed class StockCase
     /// <summary>What is taken (and recorded as used) on a game day, by day index from 0.</summary>
     public required Func<int, double> Used { get; init; }
 
-    /// <summary>What the makers would make on a game day, before room is checked.</summary>
-    public required Func<int, double> Made { get; init; }
+    /// <summary>What the makers would make on a game day, before room is checked; used when there are no <see cref="Makers"/>.</summary>
+    public Func<int, double> Made { get; init; } = _ => 0;
+
+    /// <summary>The makers as a chain: their state and inputs each day. When set, what is made comes from them.</summary>
+    public IReadOnlyList<MakerCase>? Makers { get; init; }
+
+    /// <summary>The users can reach the stock on that day; when not (markets paused), use is not met with the stock full.</summary>
+    public Func<int, bool> Reaches { get; init; } = _ => true;
+
+    /// <summary>The day the cause happened (a stop, a pause), for cases with one: how soon a method saw it.</summary>
+    public int? CauseDay { get; init; }
 
     /// <summary>
     /// Makers wait for room for their whole output (depots, a distiller into full storage): a day's output that does
