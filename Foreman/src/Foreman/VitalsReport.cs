@@ -692,7 +692,7 @@ internal sealed partial class VitalsReport
         List<double> made = FoodRules.SumInMonths(foods.Select(food => ((IReadOnlyList<double>)food.Months.Made, food.PerUnit)));
         List<double> used = FoodRules.SumInMonths(foods.Select(food => ((IReadOnlyList<double>)food.Months.Used, food.PerUnit)));
         List<double> stored = FoodRules.SumInMonths(foods.Select(food => ((IReadOnlyList<double>)food.Months.Stored, food.PerUnit)));
-        _foodRunOut = StockRunOut("food", "months of food", Math.Round(now, 1), made, used, stored);
+        _foodRunOut = FoodChainRunOut(foods, Math.Round(now, 1), made, used, stored);
         return _foodRunOut;
     }
 

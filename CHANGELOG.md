@@ -1,4 +1,14 @@
-# Changelog
+# Changelo- Vitals Food: paused food markets count as paused (the Food market showed them all working), and the Food market
+  count is the markets built, not the settlements. With every market paused, Food is Critical even with full storage.
+g- Vitals: Fuel, Maintenance, Food and every stored supply now run out by what their makers can make now, not by
+  what the history says was made. A maker that is working, or idle because its output is full (a backlog), counts at
+  full rate; a paused, stopped or broken one counts nothing; a starved one counts nothing while its input sits in
+  stock (the input does not arrive), else what the input allows. Inputs are followed one link further, so Iron or
+  Rubber running out shows on the parts made from them before the parts run low. A rain-fed farm counts as uncertain:
+  Watch at most. A level now goes up at once but comes back down only after it held for the lead time (6 game months
+  for food, 1 for the rest), so a harvest landing no longer flips the row. Nothing visible makes it (bought, shipped
+  in): the trend rule as before.
+
 
 What changed in each version of Foreman: the mod, its dashboard and the AI advisor. Versions are `0.9.x` while
 Foreman is in preview (early and middle game). Each version is a [release on GitHub](https://github.com/y2k4life/foreman/releases)

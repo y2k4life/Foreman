@@ -47,6 +47,9 @@ internal sealed class VitalsApi
     private HistoryResponse _historyOfMonth;
     private int _month = -1;
 
+    // The levels across reads, for the hysteresis (worse at once, better after the lead time).
+    private readonly LevelMemory _memory = new LevelMemory();
+
     public VitalsApi(
         IEntitiesManager entities,
         PopulationApi population,
@@ -109,6 +112,11 @@ internal sealed class VitalsApi
             HistoryOfMonth(),
             ProductMonthsOf,
             new RunOutClock(speedUsed, settings));
+        if (_calendar.HasValue)
+        {
+            GameDate date = _calendar.Value.CurrentDate;
+            report.WithMemory(_memory, (date.Year * 12 + date.Month) * 30 + date.Day);
+        }
 
         VitalsResponse response = report.Build();
         response.Speed = chosen;
