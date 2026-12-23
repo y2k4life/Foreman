@@ -12,10 +12,16 @@ namespace Foreman.Application.Tests.Scorecard;
 /// </summary>
 public sealed class ScorecardTests
 {
-    private static readonly IReadOnlyList<IStockMethod> s_methods = [new TodayMethod(), new ChainMethod()];
+    private static readonly IReadOnlyList<IStockMethod> s_methods =
+    [
+        new TodayMethod(),
+        new HysteresisMethod(new TodayMethod()),
+        new ChainMethod(),
+        new HysteresisMethod(new ChainMethod()),
+    ];
 
     /// <summary>The methods that work from the history alone: the saves hold no maker states.</summary>
-    private static readonly IReadOnlyList<IStockMethod> s_historyMethods = [new TodayMethod()];
+    private static readonly IReadOnlyList<IStockMethod> s_historyMethods = [new TodayMethod(), new HysteresisMethod(new TodayMethod())];
 
     private readonly ITestOutputHelper _output;
 
@@ -319,5 +325,28 @@ public sealed class ScorecardTests
 
         Assert.Equal(SyntheticCases.All.Count * SyntheticCases.Speeds.Count * s_methods.Count, scores.Count);
         Assert.All(scores, score => Assert.True(score.Readings > 0, score.Case));
+    }
+
+    [Fact]
+    public void HysteresisShowsWorseAtOnceAndBetterAfterTheLeadTime()
+    {
+        // Food: a lead of 6 game months (180 days). Critical on day 1, OK from day 2.
+        var method = new HysteresisMethod(new ScriptedMethod(day => day == 1 ? VitalsLevel.Critical : VitalsLevel.Ok));
+        StockRecords records = StockSimulator.Run(Case("Food: harvests keep up"));
+        VitalsLevel At(int day) => method.Judge(StockView.At(records, day), RunOutClock.At(1));
+
+        method.Start();
+        Assert.Equal(VitalsLevel.Ok, At(0));
+        Assert.Equal(VitalsLevel.Critical, At(1));
+        Assert.Equal(VitalsLevel.Critical, At(2));
+        Assert.Equal(VitalsLevel.Critical, At(181));
+        Assert.Equal(VitalsLevel.Ok, At(182));
+    }
+
+    private sealed class ScriptedMethod(Func<int, VitalsLevel> levels) : IStockMethod
+    {
+        public string Name => "Scripted";
+
+        public VitalsLevel Judge(StockView view, RunOutClock clock) => levels(view.Day);
     }
 }

@@ -28,6 +28,7 @@ public static class Scorer
             .Where(day => day < end)
             .ToList();
 
+        method.Start();
         var levels = days.Select(day => method.Judge(StockView.At(records, day), clock)).ToList();
 
         double? MinutesToHarm(int index) => records.HarmDay is int harm ? (harm - days[index]) * minutesPerDay : null;

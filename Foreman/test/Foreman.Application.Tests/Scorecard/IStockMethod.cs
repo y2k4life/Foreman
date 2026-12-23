@@ -9,4 +9,9 @@ public interface IStockMethod
     string Name { get; }
 
     VitalsLevel Judge(StockView view, RunOutClock clock);
+
+    /// <summary>Called before the first reading of a case, for a method that remembers earlier readings.</summary>
+    void Start()
+    {
+    }
 }
