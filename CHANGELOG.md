@@ -1,14 +1,4 @@
-# Changelo- Vitals Food: paused food markets count as paused (the Food market showed them all working), and the Food market
-  count is the markets built, not the settlements. With every market paused, Food is Critical even with full storage.
-g- Vitals: Fuel, Maintenance, Food and every stored supply now run out by what their makers can make now, not by
-  what the history says was made. A maker that is working, or idle because its output is full (a backlog), counts at
-  full rate; a paused, stopped or broken one counts nothing; a starved one counts nothing while its input sits in
-  stock (the input does not arrive), else what the input allows. Inputs are followed one link further, so Iron or
-  Rubber running out shows on the parts made from them before the parts run low. A rain-fed farm counts as uncertain:
-  Watch at most. A level now goes up at once but comes back down only after it held for the lead time (6 game months
-  for food, 1 for the rest), so a harvest landing no longer flips the row. Nothing visible makes it (bought, shipped
-  in): the trend rule as before.
-
+# Changelog
 
 What changed in each version of Foreman: the mod, its dashboard and the AI advisor. Versions are `0.9.x` while
 Foreman is in preview (early and middle game). Each version is a [release on GitHub](https://github.com/y2k4life/foreman/releases)
@@ -54,6 +44,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Vitals: Fuel, Maintenance, Food and every stored supply now run out by what their makers can make now, not by
+  what the history says was made. A maker that is working, or idle because its output is full (a backlog), counts at
+  full rate; a paused, stopped or broken one counts nothing; a starved one counts nothing while its input sits in
+  stock (the input does not arrive), else what the input allows. Inputs are followed one link further, so Iron or
+  Rubber running out shows on the parts made from them before the parts run low. A rain-fed farm counts as uncertain:
+  Watch at most. A level now goes up at once but comes back down only after it held for the lead time (6 game months
+  for food, 1 for the rest), so a harvest landing no longer flips the row. Nothing visible makes it (bought, shipped
+  in): the trend rule as before.
 - Vitals: food is judged like any other stock, in months of food: each food's made, eaten and stored a month, turned
   into the months one unit feeds (a unit of Potato does not feed as much as one of Meat) and summed. Made is what the
   history shows, so harvests count as they came in; a farm planted but not harvested yet is a note ("farms planted will
@@ -87,6 +85,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Vitals: a maintenance pool over 90% full was always OK, even with every depot paused. The run-out now comes from
   the depots, so paused depots turn the row red; the 90% rule stays only when there is no depot to read.
 - Vitals: each supply shows its run-out in words (`runOutText`), with why its level is held, if it is.
+- Vitals Food: paused food markets count as paused (the Food market showed them all working), and the Food market
+  count is the markets built, not the settlements. With every market paused, Food is Critical even with full storage.
 - Vitals: the Workers row no longer turns red minutes into a new game. Spare workers fall fast while you build, and
   the run-out read that as running out ("0 spare in ~18 min"). Like housing, its run-out now goes no higher than
   yellow; workers missing or held back now still make the row red.
