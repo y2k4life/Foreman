@@ -8,6 +8,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-25
+
+For Captain of Industry v0.8.9 (Update 4). Needs v0.8.9 or later.
+
+### Fixed
+
+- The Vitals table, the history charts and `/vitals` and `/history` failed on game v0.8.9 ("Field not found:
+  UpointsStats.GeneratedTotalStats"): the game changed how it keeps Unity made and spent. Foreman is now built for
+  v0.8.9. On a save from before v0.8.9, the Unity history starts again from the update (the game starts the new
+  series empty).
+
 ## [0.9.3] - 2026-12-12
 
 Alerts: Foreman tells you when something will run out, in real minutes at the speed you play, with a pop-up, a sound
@@ -163,7 +174,8 @@ First public preview (Beta). Needs Captain of Industry 0.8.8 (Update 4); verifie
   production for your save's research and difficulty. `foreman-advisor.mcpb` for Claude Desktop; `Foreman.Advisor.exe`
   for Claude Code, VS Code, Cursor, LM Studio and other apps (stdio, or `--http` for a local HTTP server).
 
-[Unreleased]: https://github.com/y2k4life/foreman/compare/v0.9.3...develop
+[Unreleased]: https://github.com/y2k4life/foreman/compare/v0.9.4...develop
+[0.9.4]: https://github.com/y2k4life/foreman/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/y2k4life/foreman/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/y2k4life/foreman/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/y2k4life/foreman/releases/tag/v0.9.1
