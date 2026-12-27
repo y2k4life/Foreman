@@ -37,6 +37,17 @@ public static class ChainRules
         IReadOnlyList<double>? storedMonths = null)
     {
         (double used, double growth) = Use(usedMonths);
+        // The stock held with every maker making (seen 2026-12-27, normal-play: Diesel by ship, Parts, Electronics and
+        // Maintenance I flat for 24 months, judged empty in 19-30 min from batches of use and growth stretched 7 game
+        // years ahead at 3x): the makers kept up with that use, so the use is the lower of now and its mean over the
+        // months (a batch of use evens out; use that fell is not raised), without growth.
+        // The chain is still followed: a shortage up it shows before the stock falls.
+        bool held = usedMonths.Count > 0 && Held(stored, storedMonths, makers, usedMonths.Max());
+        if (held)
+        {
+            (used, growth) = (Math.Min(used, usedMonths.Average()), 0);
+        }
+
         (makers, bool onDemand) = OnDemand(makers, storedMonths, used + growth * usedMonths.Count);
         var runOut = new VitalsRunOut
         {
@@ -72,6 +83,7 @@ public static class ChainRules
         // it would be without them, and the text says they need to be made steady.
         runOut.Level = weather ? sureLevel : hopedLevel;
         string basis = $"can make {Number(CanMake(makers, countUncertain: !weather))} a game month now, used {Number(used)}"
+            + (held ? $"; the stock held over {usedMonths.Count} game months with every maker making" : "")
             + (growth > 0 ? $" and growing {Number(growth)} a month" : "")
             + (onDemand ? "; the stock held, so the makers counted by what they made keep up on demand" : "");
         if (months is not double left || clock.RealMinutes(left) >= RunOutRules.HoldsMinutes)
@@ -135,6 +147,24 @@ public static class ChainRules
         (double slope, double error) = Slope(storedMonths);
         double mean = storedMonths.Average();
         return slope < -2 * error && -slope * storedMonths.Count > FellShare * Math.Max(1, mean);
+    }
+
+    /// <summary>
+    /// The stock held over the months (it did not fall, and it is not now under their lowest by more than
+    /// <see cref="FellShare"/> of their mean and <paramref name="batch"/>, the largest month of use: the game keeps each
+    /// month's highest stock, so a batch taken at once dips under it, seen 2026-12-27 when the cargo ship refuelled)
+    /// and every maker is making, none of them uncertain: they kept up with the use of those months.
+    /// </summary>
+    public static bool Held(double stored, IReadOnlyList<double>? storedMonths, IReadOnlyList<ChainMaker> makers, double batch = 0)
+    {
+        if (storedMonths is null || storedMonths.Count < RecentMonths || makers.Count == 0
+            || makers.Any(maker => maker.State != ChainMakerState.Making || maker.Uncertain) || Fell(storedMonths))
+        {
+            return false;
+        }
+
+        double mean = storedMonths.Average();
+        return mean > 0 && stored >= storedMonths.Min() - FellShare * mean - Math.Max(0, batch);
     }
 
     /// <summary>A fall over the months smaller than this share of the mean stock is a stock that held.</summary>

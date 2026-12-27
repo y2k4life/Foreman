@@ -62,10 +62,13 @@ public static class ChainRecord
             .ToList();
     }
 
-    /// <summary>The rule's answer on the record, at <paramref name="clock"/>, before any hold.</summary>
-    public static VitalsRunOut Judge(VitalsStockInputs record, RunOutClock clock) =>
+    /// <summary>
+    /// The rule's answer on the record, at <paramref name="clock"/>, before any hold; <paramref name="storedMonths"/>
+    /// stands in for the record's stock by month when it has none.
+    /// </summary>
+    public static VitalsRunOut Judge(VitalsStockInputs record, RunOutClock clock, IReadOnlyList<double>? storedMonths = null) =>
         ChainRules.Stock(record.Measure, record.Unit, record.Stored, record.Capacity ?? double.MaxValue, record.UsedMonths,
-            Makers(record), record.LeadMonths, record.HarmAfterMonths, clock, record.MaxLevel, record.StoredMonths);
+            Makers(record), record.LeadMonths, record.HarmAfterMonths, clock, record.MaxLevel, record.StoredMonths ?? storedMonths);
 
     private static VitalsInputUse Use(ChainUse use, List<VitalsInputNode> nodes, Dictionary<ChainInput, int> ids)
     {

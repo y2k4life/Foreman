@@ -29,7 +29,9 @@ public sealed class ChainMethod : IStockMethod
         }
 
         return ChainRules.Stock("stock", "units", view.StoredNow, view.Capacity, used, (view.Chain ?? []).Select(Maker).ToList(),
-            view.LeadMonths, view.HarmAfterEmptyMonths, clock).Level;
+            view.LeadMonths, view.HarmAfterEmptyMonths, clock,
+            // As the mod: maintenance and supplies give the rule their stock by month; food does not.
+            storedMonths: view.Kind == "Food" ? null : view.MonthStored).Level;
     }
 
     private static ChainMaker Maker(MakerNow maker) => new(

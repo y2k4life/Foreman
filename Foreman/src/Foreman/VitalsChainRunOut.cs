@@ -92,7 +92,7 @@ internal sealed partial class VitalsReport
 
         VitalsRunOut runOut = makers.Count > 0
             ? ChainStock($"maintenance.{kind.Product}", measure, "units", kind.Stored, kind.Capacity > 0 ? kind.Capacity : double.MaxValue, used, makers,
-                ShortLeadMonths, MaintenanceHarmMonths)
+                ShortLeadMonths, MaintenanceHarmMonths, storedMonths: stored)
             : StockRunOut(measure, "units", kind.Stored, made, used, stored);
         return Held($"maintenance.{kind.Product}", runOut, ShortLeadMonths);
     }
