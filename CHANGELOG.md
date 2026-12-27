@@ -93,6 +93,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Vitals: a maker full of its own product was given as the cause of a shortage ("Diesel made but not reaching
+  storage: Distillation (stage II) is full of it") while its tanks and the fuel station were full too. A backlog is
+  not a cause: it is now one only when something that needs the product is starved of it (a consumer short of it, a
+  vehicle out of that fuel). Otherwise the cause is the use ("Used faster than it is made") and the fix more makers.
 - Vitals: a supply whose use grew for a while was red while its makers stayed ahead (Electronics, 413 held, made 12
   a month, used 6 and growing 0.2 a month, at 3x). The run-out stretched 24 months of growth over the 180 game months
   it looks ahead at 3x; growth now counts for no longer than the 24 months it was seen over. New scorecard case:

@@ -739,8 +739,9 @@ internal sealed partial class VitalsReport
         if (supply.Level != VitalsLevel.Ok)
         {
             List<MakerState> makers = MakersFor(product);
-            supply.Cause = FixRules.CauseOf(makers, "used", balance.LastMonthMade, balance.LastMonthUsed, balance.Stored);
-            supply.Fix = FixRules.Choose(makers, balance.LastMonthUsed - balance.LastMonthMade, BuildWith(product));
+            bool starved = ConsumersStarved(product, consumers);
+            supply.Cause = FixRules.CauseOf(makers, "used", balance.LastMonthMade, balance.LastMonthUsed, balance.Stored, starved);
+            supply.Fix = FixRules.Choose(makers, balance.LastMonthUsed - balance.LastMonthMade, BuildWith(product), starved);
             if (supply.Fix?.Action == VitalsFixAction.AddStorage)
             {
                 StorageFix(supply.Fix, product, consumers, consumerName);
@@ -749,6 +750,23 @@ internal sealed partial class VitalsReport
 
         supply.From = ChainOf(product);
         return (supply, runOut);
+    }
+
+    /// <summary>
+    /// Something that needs it is starved of it now: a consumer short of input whose recipe takes it, or, for vehicles
+    /// (no consumers given), a vehicle out of this fuel. When nothing is, a maker full of it is a backlog, not a cause.
+    /// </summary>
+    private bool ConsumersStarved(ProductProto product, IReadOnlyList<IEntityWithPorts> consumers)
+    {
+        if (consumers is null)
+        {
+            return _entities.GetAllEntitiesOfType<Vehicle>()
+                .Any(vehicle => vehicle.CannotWorkDueToLowFuel && vehicle.FuelTank.HasValue && vehicle.FuelTank.Value.Proto.Product == product);
+        }
+
+        return consumers.OfType<Machine>().Any(machine => !machine.IsPaused
+            && machine.CurrentState == Machine.State.NotEnoughInput
+            && Bindings(machine).Any(binding => binding.Recipe.AllInputs.AsEnumerable().Any(input => input.Product == product)));
     }
 
     /// <summary>The fix from the buildings that make it: machines with a recipe for it, and farms growing it.</summary>

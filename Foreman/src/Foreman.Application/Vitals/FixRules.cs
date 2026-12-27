@@ -81,7 +81,12 @@ public static class FixRules
     /// <param name="makers">The buildings that make it, paused ones too.</param>
     /// <param name="shortPerMonth">Used − made per game month; at least one more is built when it is not positive.</param>
     /// <param name="buildWith">For nothing making it: a building that could (id, name); null leaves no fix.</param>
-    public static VitalsSupplyFix? Choose(IReadOnlyList<MakerState> makers, double shortPerMonth, (string Id, string Name)? buildWith)
+    /// <param name="consumersStarved">
+    /// Something that needs it is starved of it. When nothing is, a maker full of it is a backlog (on demand), not a
+    /// transport problem: it counts as working (agreed 2026-12-26: blocked is fine, starved is the problem).
+    /// </param>
+    public static VitalsSupplyFix? Choose(IReadOnlyList<MakerState> makers, double shortPerMonth, (string Id, string Name)? buildWith,
+        bool consumersStarved = true)
     {
         if (makers.Count == 0)
         {
@@ -125,7 +130,7 @@ public static class FixRules
 
         // Made, but it stays in the maker: a transport problem. The caller works out which storage fix it is.
         List<MakerState> full = makers.Where(m => m.State == MakerState.MainOutputFull).ToList();
-        if (full.Count > 0)
+        if (full.Count > 0 && consumersStarved)
         {
             return Fix(VitalsFixAction.AddStorage, full[0], full.Count, all);
         }
@@ -165,7 +170,9 @@ public static class FixRules
     /// on an input; then used faster than made; then out of stock. Null when none of these holds.
     /// </summary>
     /// <param name="used">The verb for what uses it: "eaten" for food, "used" for the rest.</param>
-    public static string? CauseOf(IReadOnlyList<MakerState> makers, string used, double madePerMonth, double usedPerMonth, double stored)
+    /// <param name="consumersStarved">As in <see cref="Choose"/>: without it, a maker full of it is a backlog, not a cause.</param>
+    public static string? CauseOf(IReadOnlyList<MakerState> makers, string used, double madePerMonth, double usedPerMonth, double stored,
+        bool consumersStarved = true)
     {
         int all = makers.Count;
         List<MakerState> paused = makers.Where(m => m.Paused).ToList();
@@ -195,7 +202,7 @@ public static class FixRules
         }
 
         List<MakerState> full = makers.Where(m => m.State == MakerState.MainOutputFull).ToList();
-        if (full.Count > 0)
+        if (full.Count > 0 && consumersStarved)
         {
             string product = full[0].FullOutputName ?? "It";
             return $"{product} made but not reaching storage: {full[0].Name}{Of(full.Count, all)} is full of it";
