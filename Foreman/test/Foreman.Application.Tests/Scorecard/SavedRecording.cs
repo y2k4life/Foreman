@@ -176,8 +176,26 @@ public sealed class RecordedChainMethod : IStockMethod
 
     public string Name => "Chain (can make now)";
 
+    /// <summary>
+    /// For maintenance, recorded before the mod gave the rule its stock by month: the stock at the end of each game
+    /// month recorded before this day (the last 24), as the game's month series would give it.
+    /// </summary>
+    private IReadOnlyList<double>? RecordedMonths(VitalsStockInputs record, int day)
+    {
+        if (record.StoredMonths is not null || !record.Key.StartsWith("maintenance", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        int months = day / StockRecords.DaysPerMonth;
+        return Enumerable.Range(Math.Max(0, months - StockView.MonthsRead), Math.Min(months, StockView.MonthsRead))
+            .Select(month => _stock.Records.DayStock[(month + 1) * StockRecords.DaysPerMonth - 1])
+            .ToList();
+    }
+
     public VitalsLevel Judge(StockView view, RunOutClock clock) =>
-        _stock.Inputs[view.Day] is VitalsStockInputs record ? ChainRecord.Judge(record, new RunOutClock(_stock.Speeds[view.Day], clock.Settings)).Level
+        _stock.Inputs[view.Day] is VitalsStockInputs record
+            ? ChainRecord.Judge(record, new RunOutClock(_stock.Speeds[view.Day], clock.Settings), RecordedMonths(record, view.Day)).Level
         : _stock.EmptyNow[view.Day] ? VitalsLevel.Critical
         : VitalsLevel.Ok;
 }

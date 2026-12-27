@@ -43,6 +43,9 @@ public sealed class StockView
     /// <summary>Game months from empty to harm.</summary>
     public double HarmAfterEmptyMonths { get; init; }
 
+    /// <summary>The case's kind: "Food", "Maintenance", "Fuel" or "Supply".</summary>
+    public string Kind { get; init; } = "";
+
     public static StockView At(StockRecords records, int day)
     {
         int months = (day + 1) / StockRecords.DaysPerMonth;
@@ -63,6 +66,7 @@ public sealed class StockView
             Capacity = records.Case.Capacity,
             LeadMonths = records.Case.LeadMonths,
             HarmAfterEmptyMonths = records.Case.HarmAfterEmptyMonths,
+            Kind = records.Case.Kind,
         };
     }
 }

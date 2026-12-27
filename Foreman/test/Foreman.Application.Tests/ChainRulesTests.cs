@@ -115,7 +115,75 @@ public sealed class ChainRulesTests
             storedMonths: s_coalStored);
 
         Assert.Equal(VitalsLevel.Ok, runOut.Level);
-        Assert.Contains("keep up on demand", runOut.Text);
+        Assert.Contains("the stock held", runOut.Text);
+    }
+
+    // Diesel in normal-play (2026-12-27): crude by cargo ship, two refuels of the ship (137, 131) in the last months,
+    // the stock flat at about 1,215 for 24 months; one distillation making 36.
+    private static readonly double[] s_dieselUsed = [9, 26, 15, 25, 30, 26, 11, 19, 11, 25, 5, 10, 16, 6, 23, 37, 5, 30, 20, 29, 27, 16, 137, 131];
+    private static readonly double[] s_dieselStored = [1222, 1239, 1229, 1216, 1221, 1221, 1216, 1212, 1208, 1221, 1235, 1230, 1220, 1215, 1217, 1217, 1219, 1229, 1214, 1217, 1204, 1220, 1223, 1214];
+
+    [Fact]
+    public void AStockThatHeldWithEveryMakerMakingIsNotShortFromABatchOfUse()
+    {
+        ChainMaker[] distillation = [new ChainMaker("Distillation (stage II)", ChainMakerState.Making, 36)];
+
+        VitalsRunOut runOut = ChainRules.Stock("Diesel stock", "units", 1195, double.MaxValue, s_dieselUsed, distillation, 1, 0,
+            RunOutClock.At(3), storedMonths: s_dieselStored);
+
+        Assert.Equal(VitalsLevel.Ok, runOut.Level);
+        Assert.Contains("used 28.7; the stock held over 24 game months", runOut.Text);
+    }
+
+    [Fact]
+    public void WithoutItsStockByMonthABatchOfUseStillLooksShort()
+    {
+        // What the rule said before (empty in ~19 min at 3x): kept so the held case above is the only change.
+        ChainMaker[] distillation = [new ChainMaker("Distillation (stage II)", ChainMakerState.Making, 36)];
+
+        VitalsRunOut runOut = ChainRules.Stock("Diesel stock", "units", 1195, double.MaxValue, s_dieselUsed, distillation, 1, 0,
+            RunOutClock.At(3));
+
+        Assert.Equal(VitalsLevel.Critical, runOut.Level);
+    }
+
+    [Theory]
+    [InlineData(ChainMakerState.Starved)]
+    [InlineData(ChainMakerState.Stopped)]
+    public void AStockThatHeldIsJudgedInFullOnceAMakerStops(ChainMakerState state)
+    {
+        ChainMaker[] distillation = [new ChainMaker("Distillation (stage II)", state, 36)];
+
+        VitalsRunOut runOut = ChainRules.Stock("Diesel stock", "units", 1195, double.MaxValue, s_dieselUsed, distillation, 1, 0,
+            RunOutClock.At(3), storedMonths: s_dieselStored);
+
+        Assert.Equal(VitalsLevel.Critical, runOut.Level);
+        Assert.DoesNotContain("held", runOut.Text);
+    }
+
+    [Fact]
+    public void AStockUnderItsLowestHasNotHeld()
+    {
+        Assert.False(ChainRules.Held(1100, s_dieselStored, [new ChainMaker("Distillation (stage II)", ChainMakerState.Making, 36)]));
+        Assert.True(ChainRules.Held(1195, s_dieselStored, [new ChainMaker("Distillation (stage II)", ChainMakerState.Making, 36)]));
+    }
+
+    [Fact]
+    public void ABatchTakenAtOnceIsNotAFall()
+    {
+        // Seen in game 2026-12-27, normal-play save at 3x: the cargo ship refuelled, Diesel fell to 1,063 under the
+        // months' highest (lowest of them 1,189), and Fuel read "empty in ~15 min" again.
+        double[] used = [26, 11, 19, 11, 25, 5, 10, 16, 6, 23, 37, 5, 30, 20, 29, 27, 16, 137, 131, 11, 23, 39, 21, 20];
+        double[] stored = [1216, 1212, 1208, 1221, 1235, 1230, 1220, 1215, 1217, 1217, 1219, 1229, 1214, 1217, 1204, 1220, 1223, 1214, 1206, 1219, 1221, 1189, 1210, 1189];
+        ChainMaker[] distillation = [new ChainMaker("Distillation (stage II)", ChainMakerState.Making, 36)];
+
+        VitalsRunOut runOut = ChainRules.Stock("Diesel stock", "units", 1063, double.MaxValue, used, distillation, 1, 0,
+            RunOutClock.At(3), storedMonths: stored);
+
+        Assert.Equal(VitalsLevel.Ok, runOut.Level);
+        Assert.Contains("the stock held", runOut.Text);
+        // A fall deeper than the largest month of use is not a batch.
+        Assert.False(ChainRules.Held(1189 - 61 - 137 - 1, stored, distillation, used.Max()));
     }
 
     [Fact]

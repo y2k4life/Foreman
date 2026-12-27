@@ -151,6 +151,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   boilers give enough steam". It now adds the diesel generators ("generators up to 2.4 MW (3 Diesel generators, if
   they get Diesel)"), and the peak-over-80% warning counts them too. The Fuel row says "vehicles and diesel generators
   burn" when the generators share the vehicles' fuel, since the game counts both as fuel.
+- Vitals: a supply or maintenance stock that held for its 24 game months with every maker making is no longer called
+  short from a batch of use (a cargo ship's 210 Diesel refuel) or from growth stretched years ahead at 3x: the run-out
+  takes the lower of the use now and its mean over those months, with no growth, and still follows the chain up (a
+  shortage upstream still warns). In a recorded normal game this removed every false Critical on Diesel (145),
+  Mechanical Parts (115) and Electronics (37); the recorded run-outs warn as before.
 
 ## [0.9.4] - 2026-12-25
 
