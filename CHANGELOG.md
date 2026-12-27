@@ -44,6 +44,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Vitals: Fuel, Maintenance, Food and every stored supply now run out by what their makers can make now, not by
+  what the history says was made. A maker that is working, or idle because its output is full (a backlog), counts at
+  full rate; a paused, stopped or broken one counts nothing; a starved one counts nothing while its input sits in
+  stock (the input does not arrive), else what the input allows. Inputs are followed one link further, so Iron or
+  Rubber running out shows on the parts made from them before the parts run low. A rain-fed farm counts as uncertain:
+  Watch at most. A level now goes up at once but comes back down only after it held for the lead time (6 game months
+  for food, 1 for the rest), so a harvest landing no longer flips the row. Nothing visible makes it (bought, shipped
+  in): the trend rule as before.
 - Vitals: food is judged like any other stock, in months of food: each food's made, eaten and stored a month, turned
   into the months one unit feeds (a unit of Potato does not feed as much as one of Meat) and summed. Made is what the
   history shows, so harvests count as they came in; a farm planted but not harvested yet is a note ("farms planted will
@@ -71,6 +79,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Vitals: a supply whose use grew for a while was red while its makers stayed ahead (Electronics, 413 held, made 12
+  a month, used 6 and growing 0.2 a month, at 3x). The run-out stretched 24 months of growth over the 180 game months
+  it looks ahead at 3x; growth now counts for no longer than the 24 months it was seen over. New scorecard case:
+  "Electronics: use grows slowly, makers ahead".
+- Vitals: a machine stopped because its next batch does not fit counted as stopped, not as full: the game stops it
+  before the buffer reaches its capacity. A backlog (Assembly II full of Electronics) now counts at full rate, and no
+  longer brings a false "output full, take its output away" fix or a red Maintenance row. Maintenance depots waiting
+  for room in a near-full pool (their output has no buffer to read) count the same way, not as stopped.
+- Vitals: a maintenance pool over 90% full was always OK, even with every depot paused. The run-out now comes from
+  the depots, so paused depots turn the row red; the 90% rule stays only when there is no depot to read.
+- Vitals: each supply shows its run-out in words (`runOutText`), with why its level is held, if it is.
+- Vitals Food: paused food markets count as paused (the Food market showed them all working), and the Food market
+  count is the markets built, not the settlements. With every market paused, Food is Critical even with full storage.
 - Vitals: the Workers row no longer turns red minutes into a new game. Spare workers fall fast while you build, and
   the run-out read that as running out ("0 spare in ~18 min"). Like housing, its run-out now goes no higher than
   yellow; workers missing or held back now still make the row red.

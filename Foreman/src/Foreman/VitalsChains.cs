@@ -34,6 +34,8 @@ namespace Foreman;
 internal sealed partial class VitalsReport
 {
     private Dictionary<ProductProto, List<(Machine Machine, MachineRecipeBinding Binding)>> _makers;
+    private readonly Dictionary<ProductProto, List<(MakerState State, MachineRecipeBinding? Binding, bool RainFed)>> _makerEntries =
+        new Dictionary<ProductProto, List<(MakerState State, MachineRecipeBinding? Binding, bool RainFed)>>();
     private EntityProductFlowTracker _flow;
     private List<VitalsDemand> _demands;
     private readonly List<VitalsRunOut> _fuelRunOuts = new List<VitalsRunOut>();
@@ -380,17 +382,19 @@ internal sealed partial class VitalsReport
         }
     }
 
-    /// <summary>A maintenance tier's stock run-out, as the row works it out; null while it is near full or not used.</summary>
+    /// <summary>
+    /// A maintenance tier's stock run-out, as the row works it out; null while it is empty or not used, and while it is
+    /// near full with no depots to read (the trend of a full stock is not an alert).
+    /// </summary>
     private VitalsRunOut MaintenanceRunOut(MaintenanceKind kind)
     {
-        if (kind.Stored <= 0 || (kind.Capacity > 0 && kind.Stored >= kind.Capacity * 0.9) || (kind.NeededPerMonth <= 0 && kind.ConsumedLastMonth <= 0))
+        if (kind.Stored <= 0 || (kind.NeededPerMonth <= 0 && kind.ConsumedLastMonth <= 0))
         {
             return null;
         }
 
-        return StockRunOut($"{kind.Name} stock", "units", kind.Stored,
-            Series($"maintenance.{kind.Product}.produced"), Series($"maintenance.{kind.Product}.consumed"),
-            Series($"maintenance.{kind.Product}.stock"));
+        return MaintenanceChainRunOut(kind, $"{kind.Name} stock", Series($"maintenance.{kind.Product}.produced"),
+            Series($"maintenance.{kind.Product}.consumed"), Series($"maintenance.{kind.Product}.stock"));
     }
 
     #endregion
@@ -529,14 +533,15 @@ internal sealed partial class VitalsReport
         }
 
         List<string> groupIds = foods.Select(food => food.Category).Distinct().ToList();
+        (int markets, int open) = FoodMarkets();
         var market = new VitalsProvider
         {
             Name = "Food market",
-            Count = _settlements.Count(settlement => settlement.Population > 0),
+            Count = markets,
+            Working = open,
             Output = Math.Round(foods.Sum(food => food.Eaten), 2),
-            Note = $"feeds {_population.Population} people",
+            Note = markets > 0 && open == 0 ? $"all {markets} paused: nobody gets the food in storage" : $"feeds {_population.Population} people",
         };
-        market.Working = market.Count;
 
         foreach (IGrouping<string, FoodBalance> group in foods.GroupBy(food => food.Category))
         {
@@ -544,7 +549,7 @@ internal sealed partial class VitalsReport
         }
 
         market.Supplies = market.Supplies.OrderByDescending(s => s.Level).ThenBy(s => s.RealMinutesLeft ?? double.MaxValue).ToList();
-        market.Level = market.Supplies.Select(s => s.Level).DefaultIfEmpty(VitalsLevel.Ok).Max();
+        market.Level = markets > 0 && open == 0 ? VitalsLevel.Critical : market.Supplies.Select(s => s.Level).DefaultIfEmpty(VitalsLevel.Ok).Max();
         return new VitalsDemand
         {
             Area = "FOOD",
@@ -693,9 +698,10 @@ internal sealed partial class VitalsReport
         else
         {
             ProductMonths months = _productMonths(product);
-            runOut = StockRunOut($"{supply.Name} stock", "units", balance.Stored, months.Made, months.Used, months.Stored, max);
+            runOut = SupplyRunOut(product, $"{supply.Name} stock", balance.Stored, months, max);
             supply.Level = runOut?.Level ?? VitalsLevel.Ok;
             supply.RealMinutesLeft = runOut?.RealMinutesLeft;
+            supply.RunOutText = runOut?.Text;
         }
 
         if (supply.Level != VitalsLevel.Ok)
@@ -719,9 +725,21 @@ internal sealed partial class VitalsReport
     /// game's records), farms growing it, and whatever else the game recorded making it lately (excavators mining it,
     /// tree harvesters, ...), from the game's own per-entity records (<see cref="EntityProductFlowTracker"/>).
     /// </summary>
-    private List<MakerState> MakersFor(ProductProto product)
+    private List<MakerState> MakersFor(ProductProto product) => MakerEntries(product).Select(entry => entry.State).ToList();
+
+    /// <summary>
+    /// <see cref="MakersFor"/> with, for each machine, the recipe it makes it with (for its inputs), and for each farm
+    /// whether it is rain-fed (no irrigation tank). Kept for the report.
+    /// </summary>
+    private List<(MakerState State, MachineRecipeBinding? Binding, bool RainFed)> MakerEntries(ProductProto product)
     {
-        var makers = new List<MakerState>();
+        if (_makerEntries.TryGetValue(product, out var cached))
+        {
+            return cached;
+        }
+
+        var makers = new List<(MakerState State, MachineRecipeBinding? Binding, bool RainFed)>();
+        _makerEntries[product] = makers;
         var known = new HashSet<int>();
         foreach ((Machine machine, MachineRecipeBinding binding) in MakersOf(product))
         {
@@ -732,16 +750,18 @@ internal sealed partial class VitalsReport
             {
                 // Any full output stops the recipe. A by-product with no room is a real stop; the traced product
                 // itself full means it is made but not taken away (MainOutputFull).
+                // No full buffer found at all: the output goes where no buffer shows it (a maintenance depot into
+                // the pool), so it waits for room in the stock it fills, the same as its own product full.
                 (full, bool byProduct) = FullOutput(machine, binding.Recipe, product);
-                if (full is not null && !byProduct)
+                if (!byProduct)
                 {
                     state = MakerState.MainOutputFull;
                 }
             }
 
-            makers.Add(new MakerState(machine.Prototype.Id.Value, machine.Prototype.Strings.Name.TranslatedString, state, machine.IsPaused,
+            makers.Add((new MakerState(machine.Prototype.Id.Value, machine.Prototype.Strings.Name.TranslatedString, state, machine.IsPaused,
                 PerMonthAtFull(binding, p => p == product), starved?.Id.Value, starved?.Strings.Name.TranslatedString,
-                full?.Strings.Name.TranslatedString));
+                full?.Strings.Name.TranslatedString), binding, false));
             known.Add(machine.Id.Value);
         }
 
@@ -754,15 +774,16 @@ internal sealed partial class VitalsReport
             NuclearReactorProto proto = reactor.Prototype;
             double perMonth = proto.ProcessDuration.Ticks <= 0 ? 0
                 : (double)proto.SteamOutPerPowerLevel.Quantity.Value * proto.MaxPowerLevel * Duration.OneMonth.Ticks / proto.ProcessDuration.Ticks;
-            makers.Add(new MakerState(proto.Id.Value, proto.Strings.Name.TranslatedString, reactor.CurrentState.ToString(), reactor.IsPaused, perMonth,
-                fuel?.Id.Value, fuel?.Strings.Name.TranslatedString));
+            makers.Add((new MakerState(proto.Id.Value, proto.Strings.Name.TranslatedString, reactor.CurrentState.ToString(), reactor.IsPaused, perMonth,
+                fuel?.Id.Value, fuel?.Strings.Name.TranslatedString), (MachineRecipeBinding?)null, false));
             known.Add(reactor.Id.Value);
         }
 
         foreach (var farm in _farms.Farms.Where(f => f.Constructed && f.YieldPerYear.Any(y => y.Product == product.Id.Value)))
         {
             double perMonth = farm.YieldPerYear.Where(y => y.Product == product.Id.Value).Sum(y => y.Quantity) / 12.0;
-            makers.Add(new MakerState(farm.Building, $"{farm.Name} ({product.Strings.Name.TranslatedString})", farm.State, farm.Paused, perMonth));
+            makers.Add((new MakerState(farm.Building, $"{farm.Name} ({product.Strings.Name.TranslatedString})", farm.State, farm.Paused, perMonth),
+                (MachineRecipeBinding?)null, farm.IrrigationWaterCapacity <= 0));
             known.Add(farm.Id);
         }
 
@@ -776,7 +797,8 @@ internal sealed partial class VitalsReport
                 Machine machine => machine.CurrentState.ToString(),
                 _ => "Working",
             };
-            makers.Add(new MakerState(entity.Prototype.Id.Value, entity.Prototype.Strings.Name.TranslatedString, state, entity.IsPaused, perMonth));
+            makers.Add((new MakerState(entity.Prototype.Id.Value, entity.Prototype.Strings.Name.TranslatedString, state, entity.IsPaused, perMonth),
+                (MachineRecipeBinding?)null, false));
         }
 
         return makers;
@@ -817,11 +839,14 @@ internal sealed partial class VitalsReport
     private static (ProductProto Product, bool ByProduct) FullOutput(Machine machine, RecipeProto recipe, ProductProto traced)
     {
         ProductProto main = null;
-        foreach (ProductProto output in recipe.AllOutputs.AsEnumerable().Select(o => o.Product).Distinct())
+        foreach (var batch in recipe.AllOutputs.AsEnumerable().GroupBy(o => o.Product))
         {
-            // The same reads the game's recipe view uses; no room left means full.
+            // The game stops a machine when the next batch does not fit (all outputs must fit), not only when the
+            // buffer is at its capacity: full means less room left than one batch.
+            ProductProto output = batch.Key;
             Quantity capacity = machine.GetOutputCapacityFor(output);
-            if (capacity.IsNotPositive || machine.GetOutputQuantityFor(output) < capacity)
+            int perBatch = batch.Sum(o => o.Quantity.Value);
+            if (!OutputRules.IsFull(capacity.Value, machine.GetOutputQuantityFor(output).Value, perBatch))
             {
                 continue;
             }

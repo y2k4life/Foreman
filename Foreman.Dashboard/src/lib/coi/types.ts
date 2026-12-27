@@ -631,6 +631,7 @@ export type VitalsRunOutState =
   | "now"
   | "estimate"
   | "gap"
+  | "chain"
 
 /** When a row reaches its line at its trend: game months, and real minutes at the speed the game runs. */
 export type VitalsRunOut = {
@@ -727,6 +728,8 @@ export type VitalsSupply = {
   /** No stock: fed straight from its maker by pipe or belt. */
   fedStraight: boolean
   realMinutesLeft?: number | null
+  /** Its run-out in words, and why its level is held, if it is. */
+  runOutText?: string
   /** What stops, in order, if it runs out: ["Maintenance depot stops", "Maintenance I runs out", "Buildings break down"]. */
   impact: string[]
   /** Why it is not worse: "power still met by the other boilers". */
