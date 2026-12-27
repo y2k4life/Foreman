@@ -83,4 +83,16 @@ public sealed class PowerRulesTests
     {
         Assert.Equal(VitalsLevel.Ok, PowerRules.Judge([], 0).Level);
     }
+
+    [Theory]
+    // Coal boilers paused in game (2026-12-27): turbines short of steam 100% of last month, Power Critical.
+    [InlineData(100, VitalsLevel.Critical, VitalsLevel.Critical)]
+    // Short, but the other plants cover the peak: the Power row's note, the card stays OK.
+    [InlineData(44.5, VitalsLevel.Ok, VitalsLevel.Ok)]
+    // Power is short for another reason; turbines barely short: not this card's cause.
+    [InlineData(5, VitalsLevel.Critical, VitalsLevel.Ok)]
+    public void WhatTheTurbinesRunOnIsJudgedAtTheTurbines(double missingPct, VitalsLevel power, VitalsLevel expected)
+    {
+        Assert.Equal(expected, PowerRules.FeedLevel(missingPct, power, 10));
+    }
 }

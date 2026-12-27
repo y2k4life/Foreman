@@ -151,6 +151,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   boilers give enough steam". It now adds the diesel generators ("generators up to 2.4 MW (3 Diesel generators, if
   they get Diesel)"), and the peak-over-80% warning counts them too. The Fuel row says "vehicles and diesel generators
   burn" when the generators share the vehicles' fuel, since the game counts both as fuel.
+- Vitals: steam (and anything else the game cannot store) is no longer judged as a stock: what sits in the pipes
+  read "empty in ~8 min" whenever a boiler starved, and lifted the Power row, while the power was met. It is fed
+  straight, so it is OK while its makers keep up (95% of the use) and its fuel run-out still shows; steam really
+  running short shows at the turbines, which the Power rule judges, and the Steam card takes that level when power
+  depends on them ("turbines short of Steam (high) 100% of last month", fix: unpause the boilers). The dashboard reads "fed by pipe" and "24 in
+  pipes". In the recorded games steam had shown Critical on 277, 360 and 174 days, all false.
 - Vitals: a supply or maintenance stock that held for its 24 game months with every maker making is no longer called
   short from a batch of use (a cargo ship's 210 Diesel refuel) or from growth stretched years ahead at 3x: the run-out
   takes the lower of the use now and its mean over those months, with no growth, and still follows the chain up (a

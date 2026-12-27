@@ -76,6 +76,15 @@ public static class PowerRules
         return judgement;
     }
 
+    /// <summary>
+    /// The level of what a plant runs on (steam to its turbines), judged at the turbines: the Power level when they were
+    /// short of it for <paramref name="sporadicPct"/>% or more of last month, so power depending on them is at risk from
+    /// it; OK otherwise (short but not needed is the Power row's note). Seen 2026-12-27: coal boilers paused, Power
+    /// Critical, and the Steam card still read "fed by pipe".
+    /// </summary>
+    public static VitalsLevel FeedLevel(double turbinesMissingPct, VitalsLevel powerLevel, double sporadicPct) =>
+        turbinesMissingPct >= sporadicPct ? powerLevel : VitalsLevel.Ok;
+
     private static string Percent(double part, double whole) =>
         whole <= 0 ? "all" : (part / whole * 100).ToString("0", CultureInfo.InvariantCulture) + "%";
 

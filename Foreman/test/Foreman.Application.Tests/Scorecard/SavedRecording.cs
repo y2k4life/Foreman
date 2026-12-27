@@ -59,6 +59,24 @@ public sealed class SavedRecording
             .ToList();
     }
 
+    /// <summary>
+    /// Products the game cannot store, which recordings made before FlowRules (2026-12-27) judged as a stock: they are
+    /// fed straight, so the mod no longer gives them a run-out, and the scorecard does not score them.
+    /// </summary>
+    public static readonly IReadOnlyList<string> NotStocks = ["Product_SteamHi", "Product_SteamLP", "Product_SteamSp", "Product_SteamDepleted"];
+
+    /// <summary>The recorded keys of <see cref="NotStocks"/>, with the days the game showed each Critical.</summary>
+    public IReadOnlyList<(string Key, int CriticalDays)> Flows() => Days
+        .SelectMany(day => day.Stocks)
+        .Where(IsFlow)
+        .GroupBy(stock => stock.Key)
+        .OrderBy(group => group.Key, StringComparer.Ordinal)
+        .Select(group => (group.Key, group.Count(stock => stock.Shown == VitalsLevel.Critical)))
+        .ToList();
+
+    private static bool IsFlow(VitalsStockInputs stock) =>
+        NotStocks.Any(product => stock.Key.Contains("." + product + ".", StringComparison.Ordinal) || stock.Key.EndsWith("." + product, StringComparison.Ordinal));
+
     /// <summary>The speed the game mostly ran at (the median of the days').</summary>
     public double Speed => Days.Count == 0 ? 1 : Days.Select(day => day.Speed).OrderBy(speed => speed).ElementAt(Days.Count / 2);
 
@@ -69,7 +87,7 @@ public sealed class SavedRecording
     public IReadOnlyList<RecordedStock> Stocks()
     {
         var result = new List<RecordedStock>();
-        foreach (string key in Days.SelectMany(day => day.Stocks).Select(stock => stock.Key).Distinct().OrderBy(key => key, StringComparer.Ordinal))
+        foreach (string key in Days.SelectMany(day => day.Stocks).Where(stock => !IsFlow(stock)).Select(stock => stock.Key).Distinct().OrderBy(key => key, StringComparer.Ordinal))
         {
             VitalsStockInputs?[] inputs = Days.Select(day => day.Stocks.FirstOrDefault(stock => stock.Key == key)).ToArray();
             VitalsStockInputs first = inputs.First(stock => stock is not null)!;
