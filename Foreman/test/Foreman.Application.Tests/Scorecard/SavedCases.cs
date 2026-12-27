@@ -16,7 +16,9 @@ public sealed class SavedCase
 /// Turns a capture into records like the simulator's, so a save is scored with the same scorer. What the game did not
 /// keep is filled from the month: before the last 120 days a day is a 30th of its month's made and used, and the stock
 /// is the month's highest. Harm is the first day the stock sat empty (a month's highest at 0 means empty all month)
-/// after the warm-up, plus the kind's delay, as in <see cref="SyntheticCases"/>. A real player fixes things, so a
+/// after the warm-up, plus the kind's delay, as in <see cref="SyntheticCases"/>; for the food everyone eats (all food,
+/// or the only food), also the first month nothing was eaten with food in storage: people always eat, so nobody was
+/// fed (markets paused, deliveries stopped; found 2026-12-22 in `late-paused`). A real player fixes things, so a
 /// warning that was acted on scores as a false alarm; misses and flicker are exact.
 /// </summary>
 public static class SavedCases
@@ -36,7 +38,8 @@ public static class SavedCases
             stocks.Add(AllFood(foods));
         }
 
-        return stocks.Select(stock => Build(capture, stock)).ToList();
+        // The food everyone eats: all food together, or the only food. One food not eaten may only mean people eat others.
+        return stocks.Select(stock => Build(capture, stock, feedsEveryone: stock.Product == "all" || (foods.Count == 1 && foods[0] == stock))).ToList();
     }
 
     /// <summary>All food in people-days: each food's series times the people-days a unit feeds, summed.</summary>
@@ -60,7 +63,7 @@ public static class SavedCases
         };
     }
 
-    public static SavedCase Build(SavedCapture capture, SavedStock stock)
+    public static SavedCase Build(SavedCapture capture, SavedStock stock, bool feedsEveryone = false)
     {
         int months = Longest(stock.Months);
         double[] monthMade = AlignEnd(stock.Months.Made, months);
@@ -114,6 +117,12 @@ public static class SavedCases
         }
 
         int? harmDay = emptyDay is int at ? at + (int)Math.Round(stockCase.HarmAfterEmptyMonths * Days) : null;
+        if (feedsEveryone && firstUse >= 0 && UnfedMonth(monthUsed, monthStored, Math.Max(stockCase.WarmUpMonths, firstUse / Days + 1), empty) is int unfed
+            && (harmDay is null || unfed * Days < harmDay))
+        {
+            harmDay = unfed * Days;
+        }
+
         var records = new StockRecords
         {
             Case = stockCase,
@@ -137,6 +146,20 @@ public static class SavedCases
                 .Where(_ => kept > 0)
                 .ToList(),
         };
+    }
+
+    /// <summary>The first month from <paramref name="from"/> with nothing eaten while food was in storage; null when none.</summary>
+    private static int? UnfedMonth(double[] used, double[] stored, int from, double empty)
+    {
+        for (int month = from; month < used.Length; month++)
+        {
+            if (used[month] <= 0 && stored[month] > empty)
+            {
+                return month;
+            }
+        }
+
+        return null;
     }
 
     private static StockCase CaseOf(SavedStock stock, double start)
