@@ -141,13 +141,14 @@ internal sealed class VitalsCheck
     internal static string FixText(VitalsSupplyFix fix)
     {
         string of = fix.Of is int all && all > 1 ? $" ({fix.Count} of {all})" : "";
-        string make = fix.ProductName is null || fix.Action is not (VitalsFixAction.AddBuildings or VitalsFixAction.Build) ? "" : $"make more {fix.ProductName}. ";
+        string make = fix.ProductName is null || fix.Action is not (VitalsFixAction.AddBuildings or VitalsFixAction.Build or VitalsFixAction.FinishBuilding) ? "" : $"make more {fix.ProductName}. ";
         return make + fix.Action switch
         {
             VitalsFixAction.FeedInput => $"get more {fix.InputName ?? "of its input"} to {fix.BuildingName}{of}",
             VitalsFixAction.Unpause => $"unpause {fix.Count} {fix.BuildingName}{of}",
             VitalsFixAction.Restore => $"{fix.BuildingName}{of}: {fix.Reason ?? "start it again"}",
             VitalsFixAction.AddBuildings => $"build {fix.Count} more {fix.BuildingName}: {(fix.Of == 1 ? "the one there works" : "the ones there work")} flat out",
+            VitalsFixAction.FinishBuilding => $"finish building {fix.Count} {fix.BuildingName}: placed, not built yet{(fix.Reason is null ? "" : $"; {fix.Reason}")}",
             VitalsFixAction.AddStorage => fix.ConsumerName is null
                 ? $"build a {fix.ProductName} storage and raise its keep-full slider so trucks bring {fix.ProductName} from the {fix.BuildingName}; vehicles refuel there"
                 : $"put a {fix.ProductName} storage next to the {fix.ConsumerName}, connect it to them, and raise its keep-full slider so trucks bring {fix.ProductName} from the {fix.BuildingName}",

@@ -19,6 +19,12 @@ public enum VitalsFixAction
     Build,
 
     /// <summary>
+    /// Makers of it are placed but not built: finish them (<c>Count</c> placed, <c>Of</c> with the built ones);
+    /// <c>Reason</c> says how many more to build when they do not close the gap.
+    /// </summary>
+    FinishBuilding,
+
+    /// <summary>
     /// Made but not taken away (the maker is full of it) while it runs short where it is needed, and no storage
     /// feeds the buildings that need it: add one by them and raise its keep-full slider, so trucks bring it.
     /// </summary>

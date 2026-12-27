@@ -326,6 +326,9 @@ function FixLine({ fix, onOpenInput }: { fix: VitalsSupplyFix; onOpenInput: (id:
     case "build":
       body = `Build a ${fix.buildingName}: nothing makes it yet`
       break
+    case "finishBuilding":
+      body = `Finish building ${fix.count} ${fix.buildingName}: placed, not built yet${fix.reason ? `; ${fix.reason}` : ""}`
+      break
     // Made but stuck in its maker: get it to where it is needed, by trucks (keep-full) or a pipe/belt.
     case "addStorage":
       body = fix.consumerName
@@ -345,7 +348,7 @@ function FixLine({ fix, onOpenInput }: { fix: VitalsSupplyFix; onOpenInput: (id:
       <span>
         <span className="font-medium">Fix: </span>
         {/* Which food to make more of, when the fix is more buildings; a stopped one names its building already. */}
-        {fix.product && (fix.action === "addBuildings" || fix.action === "build") && (
+        {fix.product && (fix.action === "addBuildings" || fix.action === "build" || fix.action === "finishBuilding") && (
           <>
             make more{" "}
             <button

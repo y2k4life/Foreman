@@ -86,10 +86,15 @@ public static class FixRules
     /// transport problem: it counts as working (agreed 2026-12-26: blocked is fine, starved is the problem).
     /// </param>
     public static VitalsSupplyFix? Choose(IReadOnlyList<MakerState> makers, double shortPerMonth, (string Id, string Name)? buildWith,
-        bool consumersStarved = true)
+        bool consumersStarved = true, PlacedMakers? placed = null)
     {
         if (makers.Count == 0)
         {
+            if (placed is { Count: > 0 })
+            {
+                return Finish(placed, shortPerMonth, 0);
+            }
+
             return buildWith is (string id, string name)
                 ? new VitalsSupplyFix { Action = VitalsFixAction.Build, Building = id, BuildingName = name, Count = 1 }
                 : null;
@@ -135,7 +140,14 @@ public static class FixRules
             return Fix(VitalsFixAction.AddStorage, full[0], full.Count, all);
         }
 
-        // All of them work: how many more of the kind there is most of close the gap.
+        // All of them work. Placed but not built: finish those first (seen 2026-12-26: a second Distillation II placed,
+        // the card said "build 1 more").
+        if (placed is { Count: > 0 })
+        {
+            return Finish(placed, shortPerMonth, makers.Count(m => m.Building == placed.Building));
+        }
+
+        // How many more of the kind there is most of close the gap.
         MakerState main = makers.GroupBy(m => m.Building).OrderByDescending(g => g.Count()).First().First();
         double each = makers.Where(m => m.Building == main.Building).Select(m => m.PerMonthAtFull).DefaultIfEmpty(0).Max();
         int more = each > 0 && shortPerMonth > 0 ? (int)Math.Ceiling(shortPerMonth / each - 1e-9) : 1;
@@ -219,6 +231,29 @@ public static class FixRules
     private static string Of(int count, int all) => all > 1 ? $" ({count} of {all})" : "";
 
     private static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
+
+    /// <summary>Finish the placed ones; when they do not close the gap, the reason says how many more to build.</summary>
+    private static VitalsSupplyFix Finish(PlacedMakers placed, double shortPerMonth, int built)
+    {
+        var fix = new VitalsSupplyFix
+        {
+            Action = VitalsFixAction.FinishBuilding,
+            Building = placed.Building,
+            BuildingName = placed.Name,
+            Count = placed.Count,
+            Of = built + placed.Count,
+        };
+        if (placed.PerMonthEach > 0 && shortPerMonth > 0)
+        {
+            int more = (int)Math.Ceiling(shortPerMonth / placed.PerMonthEach - 1e-9) - placed.Count;
+            if (more > 0)
+            {
+                fix.Reason = $"then build {more} more";
+            }
+        }
+
+        return fix;
+    }
 
     private static VitalsSupplyFix Fix(VitalsFixAction action, MakerState maker, int count, int of) => new VitalsSupplyFix
     {
