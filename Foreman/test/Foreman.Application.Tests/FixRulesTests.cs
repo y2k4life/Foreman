@@ -259,6 +259,28 @@ public sealed class FixRulesTests
     }
 
     [Fact]
+    public void ARainFedFarmOutOfWaterNeedsAnIrrigatedFarm()
+    {
+        // Seen 2026-12-22, save two-farms: the rain-fed farm lost 4-5 crops in dry spells; "irrigate it" cannot be done.
+        var farms = new List<MakerState> { new MakerState("FarmT1", "Farm (Potato)", "NotEnoughWater", false, 9, rainFed: true) };
+
+        Assert.Equal("Farm (Potato) has no irrigation: crops die in dry weather", FixRules.CauseOf(farms, "eaten", 0, 3.8, 80));
+        VitalsSupplyFix fix = FixRules.Choose(farms, 3.8, null, irrigatedFarm: ("FarmT2", "Irrigated farm"))!;
+        Assert.Equal(VitalsFixAction.Restore, fix.Action);
+        Assert.Equal("no irrigation, so build an irrigated farm (Irrigated farm) and grow the same crop there", fix.Reason);
+        Assert.Equal("no irrigation, so wait for rain, or research an irrigated farm", FixRules.Choose(farms, 3.8, null)!.Reason);
+    }
+
+    [Fact]
+    public void AnIrrigatedFarmOutOfWaterIsIrrigated()
+    {
+        var farms = new List<MakerState> { new MakerState("FarmT2", "Irrigated farm (Potato)", "NotEnoughWater", false, 9) };
+
+        Assert.Equal("Irrigated farm (Potato) out of water", FixRules.CauseOf(farms, "eaten", 0, 3.8, 80));
+        Assert.Equal("irrigate it or wait for rain", FixRules.Choose(farms, 3.8, null, irrigatedFarm: ("FarmT2", "Irrigated farm"))!.Reason);
+    }
+
+    [Fact]
     public void ByProductFullStopsTheRecipe()
     {
         var distiller = new List<MakerState> { new MakerState("BasicDieselDistiller", "Basic distiller", "OutputFull", false, 81, fullOutputName: "Waste water") };

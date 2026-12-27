@@ -12,8 +12,9 @@ public sealed class MakerState
     public const string MainOutputFull = "MainOutputFull";
 
     public MakerState(string building, string name, string state, bool paused, double perMonthAtFull, string? starvedOn = null,
-        string? starvedOnName = null, string? fullOutputName = null)
+        string? starvedOnName = null, string? fullOutputName = null, bool rainFed = false)
     {
+        RainFed = rainFed;
         FullOutputName = fullOutputName;
         Building = building;
         Name = name;
@@ -43,6 +44,9 @@ public sealed class MakerState
 
     /// <summary>For one with its output full: the product with no room left.</summary>
     public string? FullOutputName { get; }
+
+    /// <summary>A farm with no irrigation: out of water, it can only wait for rain.</summary>
+    public bool RainFed { get; }
 }
 
 /// <summary>
@@ -85,8 +89,9 @@ public static class FixRules
     /// Something that needs it is starved of it. When nothing is, a maker full of it is a backlog (on demand), not a
     /// transport problem: it counts as working (agreed 2026-12-26: blocked is fine, starved is the problem).
     /// </param>
+    /// <param name="irrigatedFarm">An irrigated farm the player can build now, for rain-fed farms out of water; null when none is unlocked.</param>
     public static VitalsSupplyFix? Choose(IReadOnlyList<MakerState> makers, double shortPerMonth, (string Id, string Name)? buildWith,
-        bool consumersStarved = true, PlacedMakers? placed = null)
+        bool consumersStarved = true, PlacedMakers? placed = null, (string Id, string Name)? irrigatedFarm = null)
     {
         if (makers.Count == 0)
         {
@@ -119,7 +124,11 @@ public static class FixRules
             VitalsSupplyFix fix = Fix(VitalsFixAction.Restore, first, stopped.Count(), all);
             fix.Reason = stopped.Key == "OutputFull" && first.FullOutputName is string by
                 ? $"move {by} away: pipe it to a dump, a treatment plant or a tank"
-                : s_stopped[stopped.Key].ToDo;
+                : RainFedOutOfWater(stopped)
+                    ? irrigatedFarm is (string _, string farm)
+                        ? $"no irrigation, so build an irrigated farm ({farm}) and grow the same crop there"
+                        : "no irrigation, so wait for rain, or research an irrigated farm"
+                    : s_stopped[stopped.Key].ToDo;
             return fix;
         }
 
@@ -203,7 +212,9 @@ public static class FixRules
             MakerState first = stopped.First();
             return stopped.Key == "OutputFull" && first.FullOutputName is string by
                 ? $"{first.Name}{Of(stopped.Count(), all)} blocked: {by} has nowhere to go"
-                : $"{first.Name}{Of(stopped.Count(), all)} {s_stopped[stopped.Key].Cause}";
+                : RainFedOutOfWater(stopped)
+                    ? $"{first.Name}{Of(stopped.Count(), all)} has no irrigation: crops die in dry weather"
+                    : $"{first.Name}{Of(stopped.Count(), all)} {s_stopped[stopped.Key].Cause}";
         }
 
         List<MakerState> starved = makers.Where(m => m.State == "NotEnoughInput").ToList();
@@ -229,6 +240,13 @@ public static class FixRules
     }
 
     private static string Of(int count, int all) => all > 1 ? $" ({count} of {all})" : "";
+
+    /// <summary>
+    /// Farms out of water that have no irrigation: "irrigate it" cannot be done (seen 2026-12-22, save two-farms: the
+    /// rain-fed farm lost 4-5 crops in dry spells, the irrigated one beside it none).
+    /// </summary>
+    private static bool RainFedOutOfWater(IGrouping<string, MakerState> stopped) =>
+        stopped.Key == "NotEnoughWater" && stopped.All(m => m.RainFed);
 
     private static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1);
 
