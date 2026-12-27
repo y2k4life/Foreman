@@ -99,6 +99,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Vitals: a maintenance depot starved of an input nothing makes read "can make 220 a game month now"; a starved
+  maker the chain cannot follow up now counts as making 0. A supply card read "Mechanical Parts stock: empty in
+  ~14 min" months after its only user stopped; a stock nothing has used for 6 game months now holds. Scorecard: a new
+  case for it (today's trend: 60 false Criticals at 3x; now none); every other case unchanged.
 - Vitals: Coal mined by excavators read "empty in ~20 min" while the stock held at about 2400 for two years.
   Excavators are counted at what they dug lately, and on demand that is the use, not their limit. While the stock held
   (it did not fall by more than 5% over the months), such makers now keep up with the use; when it falls, what they
