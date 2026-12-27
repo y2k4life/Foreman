@@ -44,6 +44,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Vitals Food: with every Food market paused (Critical: the food is in storage, nobody can get it), the market card
+  now says why ("Food market (2 of 2) paused: people cannot get the food") and gives the fix "Unpause 2 Food market
+  (2 of 2)". With only some paused, its note says how many; the level does not change.
 - Vitals fix cards: when the makers work flat out and more of them are placed but not built, the fix is "Finish
   building 1 Distillation (stage II): placed, not built yet" (with "then build N more" when those do not close the
   gap), not "build 1 more". "Nothing makes it yet: build X" names only a building that is unlocked, never a locked
