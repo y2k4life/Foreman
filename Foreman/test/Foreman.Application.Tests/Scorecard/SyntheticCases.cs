@@ -124,6 +124,12 @@ public static class SyntheticCases
         Parts("Parts: backlog, Iron runs out", Iron(start: 300, rate: 70, working: day => day < 60 * Days), cause: 60 * Days),
         Parts("Parts: starved, Iron in stock", Iron(start: 2000, rate: 150, reachable: day => day < 60 * Days), cause: 60 * Days),
         Parts("Parts: starved, Iron gone", Iron(start: 50, rate: 60, working: day => day < 60 * Days), cause: 60 * Days),
+        // One judgment per chain (planned 2026-12-26): three links, the pool ← depots ← Mechanical Parts ← Iron, with
+        // the save's numbers: pool 2514 of 2640, used 263 a month, depots make 440; Parts 36 a month, 15 of them per
+        // 263 points, 5.7 a month to other users; Iron made 40.7, 31.8 a month to other users (1 Iron a part assumed).
+        Maintenance("Maintenance: Iron short upstream", parts: 419, iron: 503),
+        Maintenance("Maintenance: Iron short, large Parts stock", parts: 3000, iron: 503),
+        Maintenance("Maintenance: the Parts makers stop, Iron plenty", parts: 419, iron: 2000, partsStop: 40 * Days),
         new StockCase
         {
             // Electronics from Rubber 2 + Copper 12 → 12. Rubber's makers fall from 7 to 2 a month at month 40: the
@@ -235,6 +241,43 @@ public static class SyntheticCases
             Rate = _ => rate,
             Working = working ?? (_ => true),
             Reachable = reachable ?? (_ => true),
+        };
+
+    private static StockCase Maintenance(string name, double parts, double iron, int? partsStop = null) =>
+        new StockCase
+        {
+            Name = name,
+            Kind = "Maintenance",
+            Start = 2514,
+            Capacity = 2640,
+            WaitsForRoom = true,
+            Used = _ => 263.0 / Days,
+            Makers =
+            [
+                new MakerCase
+                {
+                    Name = "Maintenance depots",
+                    Made = _ => 440.0 / Days,
+                    Rate = 440,
+                    Inputs =
+                    [
+                        new InputCase
+                        {
+                            Name = "Mechanical Parts",
+                            PerUnit = 15.0 / 263,
+                            Start = parts,
+                            Capacity = Math.Max(parts, 450),
+                            Rate = _ => 36,
+                            OtherUse = _ => 5.7,
+                            Working = day => partsStop is not int stop || day < stop,
+                            Inputs = [new InputCase { Name = "Iron", PerUnit = 1, Start = iron, Rate = _ => 40.7, OtherUse = _ => 31.8 }],
+                        },
+                    ],
+                },
+            ],
+            CauseDay = partsStop,
+            HarmAfterEmptyMonths = MaintenanceCushion,
+            LeadMonths = ShortLead,
         };
 
     private static StockCase Parts(string name, InputCase iron, int? cause = null) =>

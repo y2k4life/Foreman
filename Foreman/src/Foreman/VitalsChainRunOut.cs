@@ -149,25 +149,59 @@ internal sealed partial class VitalsReport
     }
 
     /// <summary>
-    /// An input as the second link: its stock, and what its own makers can make now beyond its other uses (what it was
-    /// used for last month, less what these makers drew). Null when nothing visible makes it (bought, shipped in):
-    /// its supply is not known, so it does not limit.
+    /// An input as the next link (one judgment per chain): its stock, what its own makers can make now, what its other
+    /// users take (what it was used for last month, less what these makers drew), and, up to
+    /// <see cref="ChainRules.MaxDepth"/> links, what its makers run on in turn. Makers short of an input that is
+    /// followed count at full rate: that input limits them. Null when nothing visible makes it (bought, shipped in):
+    /// its supply is not known, so it does not limit. A product already being followed (a loop) is not followed again.
     /// </summary>
-    private ChainInput InputOf(ProductProto product, double drawnLastMonth, Dictionary<ProductProto, ChainInput> inputs)
+    private ChainInput InputOf(ProductProto product, double drawnLastMonth, Dictionary<ProductProto, ChainInput> inputs, int depth = 1)
     {
         if (inputs.TryGetValue(product, out ChainInput known))
         {
             return known;
         }
 
+        // Marks it as being followed: a loop back to it finds null and stops.
+        inputs[product] = null;
         List<(MakerState State, MachineRecipeBinding? Binding, bool RainFed, bool Observed)> makers = MakerEntries(product);
         ChainInput input = null;
         if (makers.Count > 0)
         {
-            double canMake = makers.Where(maker => ChainStateOf(maker.State, maker.RainFed) == ChainMakerState.Making).Sum(maker => maker.State.PerMonthAtFull);
             ProductBalance balance = BalanceOf(product);
+            var uses = new List<ChainUse>();
+            if (depth < ChainRules.MaxDepth)
+            {
+                foreach ((MachineRecipeBinding binding, double outputs) in makers
+                    .Where(maker => maker.Binding.HasValue && ChainStateOf(maker.State, maker.RainFed) != ChainMakerState.Stopped)
+                    .Select(maker => (maker.Binding.Value, maker.Binding.Value.Recipe.AllOutputs.AsEnumerable().Where(o => o.Product == product).Sum(o => o.Quantity.Value)))
+                    .Where(entry => entry.Item2 > 0)
+                    .GroupBy(entry => entry.Item1.Recipe)
+                    .Select(group => group.First()))
+                {
+                    foreach (RecipeInput recipeInput in binding.Recipe.AllInputs.AsEnumerable())
+                    {
+                        if (!recipeInput.Product.IsStorable || recipeInput.Product.Id.Value == "Product_Water" || uses.Any(use => use.Input.Name == recipeInput.Product.Strings.Name.TranslatedString))
+                        {
+                            continue;
+                        }
+
+                        double perUnit = recipeInput.Quantity.Value / outputs;
+                        if (InputOf(recipeInput.Product, balance.LastMonthMade * perUnit, inputs, depth + 1) is ChainInput next)
+                        {
+                            uses.Add(new ChainUse(next, perUnit));
+                        }
+                    }
+                }
+            }
+
+            // Short of an input that is followed: that input limits them, so they count at full rate.
+            double canMake = makers
+                .Where(maker => ChainStateOf(maker.State, maker.RainFed) == ChainMakerState.Making
+                    || (uses.Count > 0 && ChainStateOf(maker.State, maker.RainFed) == ChainMakerState.Starved && !maker.RainFed))
+                .Sum(maker => maker.State.PerMonthAtFull);
             double others = Math.Max(0, balance.LastMonthUsed - drawnLastMonth);
-            input = new ChainInput(product.Strings.Name.TranslatedString, balance.Stored, Math.Max(0, canMake - others));
+            input = new ChainInput(product.Strings.Name.TranslatedString, balance.Stored, canMake, others, uses);
         }
 
         inputs[product] = input;

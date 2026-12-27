@@ -163,6 +163,28 @@ public sealed class ScorecardTests
     }
 
     [Fact]
+    public void ChainFollowsTheShortageUpToIron()
+    {
+        // One judgment per chain (2026-12-26): the pool's run-out follows Mechanical Parts up to Iron. Before, it saw
+        // the Parts makers at full rate (OK for 15 minutes), then nothing once they starved (202 false Criticals).
+        CaseScore score = Scorer.Score(StockSimulator.Run(Case("Maintenance: Iron short upstream")), new ChainMethod(), 1);
+
+        Assert.Equal(0, score.FalseCriticalReadings);
+        Assert.True(score.SteadyWarningMinutes >= 60, $"steady warning {score.SteadyWarningMinutes} min before harm");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void ChainHoldsWhileALargePartsStockCoversTheIron(double speed)
+    {
+        CaseScore score = Scorer.Score(StockSimulator.Run(Case("Maintenance: Iron short, large Parts stock")), new ChainMethod(), speed);
+
+        Assert.Equal(0, score.CriticalReadings);
+        Assert.Equal(0, score.Changes);
+    }
+
+    [Fact]
     public void ChainIsCriticalWhenThePeopleCannotReachTheFood()
     {
         StockRecords records = StockSimulator.Run(Case("Food: stocked, markets paused"));

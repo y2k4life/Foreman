@@ -55,9 +55,10 @@ public static class ChainRules
         double horizon = Math.Max(clock.Settings.YellowMinutes * clock.Speed, HoldsMonths(clock)) + leadMonths;
         // The growth was seen over the history only: it is not stretched further ahead than that.
         double growthMonths = usedMonths.Count;
-        double? hoped = MonthsToEmpty(stored, capacity, used, growth, makers, horizon, countUncertain: true, growthMonths);
+        double? hoped = Run(stored, capacity, used, growth, makers, horizon, countUncertain: true, growthMonths, out (string Name, double Months)? hopedLimit);
+        (string Name, double Months)? sureLimit = hopedLimit;
         double? sure = makers.Any(maker => maker.Uncertain)
-            ? MonthsToEmpty(stored, capacity, used, growth, makers, horizon, countUncertain: false, growthMonths)
+            ? Run(stored, capacity, used, growth, makers, horizon, countUncertain: false, growthMonths, out sureLimit)
             : hoped;
         VitalsLevel Level(double? months) => months is double left
             ? clock.LevelOf(clock.RealMinutes(Math.Max(0, left + harmAfterMonths - leadMonths)), max)
@@ -80,6 +81,12 @@ public static class ChainRules
         }
 
         double minutes = clock.RealMinutes(left);
+        (string Name, double Months)? limit = weather ? sureLimit : hopedLimit;
+        if (limit is { } start)
+        {
+            basis += $"; it starts at {start.Name}, empty in {Number(start.Months)} game months";
+        }
+
         runOut.GameMonthsLeft = Round(left);
         runOut.RealMinutesLeft = Round(minutes);
         runOut.Text = $"{measure}: empty in {RunOutRules.FormatMinutes(minutes)} ({Number(left)} game months at "
@@ -172,13 +179,23 @@ public static class ChainRules
     /// seen over), then stays there.
     /// </summary>
     public static double? MonthsToEmpty(double stored, double capacity, double used, double growth, IReadOnlyList<ChainMaker> makers,
-        double horizonMonths, bool countUncertain, double growthMonths = double.MaxValue)
+        double horizonMonths, bool countUncertain, double growthMonths = double.MaxValue) =>
+        Run(stored, capacity, used, growth, makers, horizonMonths, countUncertain, growthMonths, out _);
+
+    /// <summary>
+    /// <see cref="MonthsToEmpty"/>, and where the shortage starts (one judgment per chain): the input up the chain that
+    /// ran dry first before the stock did, with its game months to empty; null when none did (the makers' rate is the
+    /// limit, or it holds).
+    /// </summary>
+    private static double? Run(double stored, double capacity, double used, double growth, IReadOnlyList<ChainMaker> makers,
+        double horizonMonths, bool countUncertain, double growthMonths, out (string Name, double Months)? limit)
     {
+        limit = null;
         double[] rates = makers.Select(maker => Counts(maker, countUncertain) ? maker.PerMonth / DaysPerMonth : 0).ToArray();
         var inputs = new Dictionary<ChainInput, double>();
         foreach (ChainUse use in makers.SelectMany(maker => maker.Inputs))
         {
-            inputs[use.Input] = use.Input.Stock;
+            AddInput(use.Input, inputs, 1);
         }
 
         // A day a step; a horizon over 3000 days takes longer steps, so it stays cheap.
@@ -187,9 +204,10 @@ public static class ChainRules
         int step = Math.Max(1, (int)Math.Ceiling((double)horizon / MaxSteps));
         for (int day = step; day <= horizon; day += step)
         {
-            foreach (ChainInput input in inputs.Keys.ToList())
+            var supplied = new HashSet<ChainInput>();
+            foreach (ChainUse first in makers.SelectMany(maker => maker.Inputs))
             {
-                inputs[input] += input.PerMonth * step / DaysPerMonth;
+                Supply(first.Input, inputs, supplied, step);
             }
 
             double use = (used + growth * Math.Min((double)day / DaysPerMonth, growthMonths)) * step / DaysPerMonth;
@@ -212,13 +230,80 @@ public static class ChainRules
             }
 
             stock = Math.Min(capacity, stock - use);
+            if (limit is null)
+            {
+                foreach (KeyValuePair<ChainInput, double> input in inputs)
+                {
+                    if (input.Value <= DryStock && input.Key.Stock > DryStock)
+                    {
+                        limit = (input.Key.Name, (double)day / DaysPerMonth);
+                        break;
+                    }
+                }
+            }
+
             if (stock <= 0)
             {
                 return (double)day / DaysPerMonth;
             }
         }
 
+        limit = null;
         return null;
+    }
+
+    /// <summary>An input's stock at or under this has run dry.</summary>
+    private const double DryStock = 1e-6;
+
+    /// <summary>The deepest link of the chain followed: inputs of inputs, as far as this (a loop stops there too).</summary>
+    public const int MaxDepth = 4;
+
+    private static void AddInput(ChainInput input, Dictionary<ChainInput, double> stocks, int depth)
+    {
+        if (stocks.ContainsKey(input))
+        {
+            return;
+        }
+
+        stocks[input] = input.Stock;
+        if (depth < MaxDepth)
+        {
+            foreach (ChainUse use in input.Inputs)
+            {
+                AddInput(use.Input, stocks, depth + 1);
+            }
+        }
+    }
+
+    /// <summary>
+    /// One step of an input: its own inputs first, then its makers make their rate as far as those allow (taking
+    /// them), then its other users take theirs. Each input once a step, however many makers share it.
+    /// </summary>
+    private static void Supply(ChainInput input, Dictionary<ChainInput, double> stocks, HashSet<ChainInput> supplied, int step)
+    {
+        if (!supplied.Add(input))
+        {
+            return;
+        }
+
+        List<ChainUse> uses = input.Inputs.Where(use => stocks.ContainsKey(use.Input)).ToList();
+        foreach (ChainUse use in uses)
+        {
+            Supply(use.Input, stocks, supplied, step);
+        }
+
+        double can = input.PerMonth * step / DaysPerMonth;
+        foreach (ChainUse use in uses)
+        {
+            can = Math.Min(can, Math.Max(0, stocks[use.Input]) / use.PerUnit);
+        }
+
+        foreach (ChainUse use in uses)
+        {
+            stocks[use.Input] -= can * use.PerUnit;
+        }
+
+        stocks[input] = Math.Max(0, stocks[input] + can - input.OthersPerMonth * step / DaysPerMonth);
     }
 
     /// <summary>What the makers that count make a game month at full rate, before their inputs.</summary>
