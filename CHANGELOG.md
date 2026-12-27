@@ -93,6 +93,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Vitals: Coal mined by excavators read "empty in ~20 min" while the stock held at about 2400 for two years.
+  Excavators are counted at what they dug lately, and on demand that is the use, not their limit. While the stock held
+  (it did not fall by more than 5% over the months), such makers now keep up with the use; when it falls, what they
+  dug is all they can, and the decline shows.
+- Vitals Power: paused generators that are not needed (the others cover demand) are a note with their fix, not
+  Watch; they are still Critical while demand is not met.
 - Vitals: a maker full of its own product was given as the cause of a shortage ("Diesel made but not reaching
   storage: Distillation (stage II) is full of it") while its tanks and the fuel station were full too. A backlog is
   not a cause: it is now one only when something that needs the product is starved of it (a consumer short of it, a

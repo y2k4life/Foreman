@@ -36,8 +36,8 @@ namespace Foreman;
 internal sealed partial class VitalsReport
 {
     private Dictionary<ProductProto, List<(Machine Machine, MachineRecipeBinding Binding)>> _makers;
-    private readonly Dictionary<ProductProto, List<(MakerState State, MachineRecipeBinding? Binding, bool RainFed)>> _makerEntries =
-        new Dictionary<ProductProto, List<(MakerState State, MachineRecipeBinding? Binding, bool RainFed)>>();
+    private readonly Dictionary<ProductProto, List<(MakerState State, MachineRecipeBinding? Binding, bool RainFed, bool Observed)>> _makerEntries =
+        new Dictionary<ProductProto, List<(MakerState State, MachineRecipeBinding? Binding, bool RainFed, bool Observed)>>();
     private EntityProductFlowTracker _flow;
     private List<VitalsDemand> _demands;
     private readonly List<VitalsRunOut> _fuelRunOuts = new List<VitalsRunOut>();
@@ -180,9 +180,13 @@ internal sealed partial class VitalsReport
             provider.Level = provider.Supplies.Select(s => s.Level).DefaultIfEmpty(VitalsLevel.Ok).Max();
             if (provider.Working < provider.Count)
             {
-                // Generators standing still: red while demand is not met, otherwise worth a look. Their own card says
-                // why and what to do, as a supply's does, so a red Power row is never left without a reason.
-                provider.Level = Worse(provider.Level, unmet ? VitalsLevel.Critical : VitalsLevel.Watch);
+                // Generators standing still: red while demand is not met. Otherwise the Power rule's total decides
+                // (agreed 2026-12-26): they are not needed, so a note with why and what to do, not a warning.
+                if (unmet)
+                {
+                    provider.Level = Worse(provider.Level, VitalsLevel.Critical);
+                }
+
                 provider.Cause = FixRules.CauseOf(generators, "used", 0, 0, 1);
                 provider.Fix = FixRules.Choose(generators, 0, null);
                 double missing = Math.Max(peak, grid.DemandKw) - available;
@@ -781,14 +785,14 @@ internal sealed partial class VitalsReport
     /// <see cref="MakersFor"/> with, for each machine, the recipe it makes it with (for its inputs), and for each farm
     /// whether it is rain-fed (no irrigation tank). Kept for the report.
     /// </summary>
-    private List<(MakerState State, MachineRecipeBinding? Binding, bool RainFed)> MakerEntries(ProductProto product)
+    private List<(MakerState State, MachineRecipeBinding? Binding, bool RainFed, bool Observed)> MakerEntries(ProductProto product)
     {
         if (_makerEntries.TryGetValue(product, out var cached))
         {
             return cached;
         }
 
-        var makers = new List<(MakerState State, MachineRecipeBinding? Binding, bool RainFed)>();
+        var makers = new List<(MakerState State, MachineRecipeBinding? Binding, bool RainFed, bool Observed)>();
         _makerEntries[product] = makers;
         var known = new HashSet<int>();
         foreach ((Machine machine, MachineRecipeBinding binding) in MakersOf(product))
@@ -811,7 +815,7 @@ internal sealed partial class VitalsReport
 
             makers.Add((new MakerState(machine.Prototype.Id.Value, machine.Prototype.Strings.Name.TranslatedString, state, machine.IsPaused,
                 PerMonthAtFull(binding, p => p == product), starved?.Id.Value, starved?.Strings.Name.TranslatedString,
-                full?.Strings.Name.TranslatedString), binding, false));
+                full?.Strings.Name.TranslatedString), binding, false, false));
             known.Add(machine.Id.Value);
         }
 
@@ -825,7 +829,7 @@ internal sealed partial class VitalsReport
             double perMonth = proto.ProcessDuration.Ticks <= 0 ? 0
                 : (double)proto.SteamOutPerPowerLevel.Quantity.Value * proto.MaxPowerLevel * Duration.OneMonth.Ticks / proto.ProcessDuration.Ticks;
             makers.Add((new MakerState(proto.Id.Value, proto.Strings.Name.TranslatedString, reactor.CurrentState.ToString(), reactor.IsPaused, perMonth,
-                fuel?.Id.Value, fuel?.Strings.Name.TranslatedString), (MachineRecipeBinding?)null, false));
+                fuel?.Id.Value, fuel?.Strings.Name.TranslatedString), (MachineRecipeBinding?)null, false, false));
             known.Add(reactor.Id.Value);
         }
 
@@ -833,7 +837,7 @@ internal sealed partial class VitalsReport
         {
             double perMonth = farm.YieldPerYear.Where(y => y.Product == product.Id.Value).Sum(y => y.Quantity) / 12.0;
             makers.Add((new MakerState(farm.Building, $"{farm.Name} ({product.Strings.Name.TranslatedString})", farm.State, farm.Paused, perMonth),
-                (MachineRecipeBinding?)null, farm.IrrigationWaterCapacity <= 0));
+                (MachineRecipeBinding?)null, farm.IrrigationWaterCapacity <= 0, false));
             known.Add(farm.Id);
         }
 
@@ -847,8 +851,9 @@ internal sealed partial class VitalsReport
                 Machine machine => machine.CurrentState.ToString(),
                 _ => "Working",
             };
+            // Counted at what the game recorded it making lately: on demand, that is the use, not its limit.
             makers.Add((new MakerState(entity.Prototype.Id.Value, entity.Prototype.Strings.Name.TranslatedString, state, entity.IsPaused, perMonth),
-                (MachineRecipeBinding?)null, false));
+                (MachineRecipeBinding?)null, false, true));
         }
 
         return makers;
