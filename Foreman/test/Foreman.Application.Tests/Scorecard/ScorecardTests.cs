@@ -68,6 +68,7 @@ public sealed class ScorecardTests
     [InlineData("Maintenance: depots wait on a full pool")]
     [InlineData("Parts: backlog, Iron in stock")]
     [InlineData("Food: rain-fed farm beside an irrigated one")]
+    [InlineData("Electronics: use grows slowly, makers ahead")]
     public void KeepUpCasesNeverRunOut(string name)
     {
         Assert.Null(StockSimulator.Run(Case(name)).HarmDay);
@@ -121,6 +122,22 @@ public sealed class ScorecardTests
 
         Assert.Equal(0, score.CriticalReadings);
         Assert.Equal(0, score.Changes);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void ChainDoesNotStretchGrowthPastWhatItSaw(double speed)
+    {
+        // The makers stay ahead of a use that grew for a while: never Watch or Critical, at any speed.
+        StockRecords records = StockSimulator.Run(Case("Electronics: use grows slowly, makers ahead"));
+        var method = new ChainMethod();
+
+        List<int> warned = Enumerable.Range(24 * 30, records.DayStock.Length - 24 * 30)
+            .Where(day => method.Judge(StockView.At(records, day), RunOutClock.At(speed)) != VitalsLevel.Ok)
+            .ToList();
+
+        Assert.True(warned.Count == 0, $"warned on {warned.Count} days, first at month {(warned.Count > 0 ? warned[0] / 30 : 0)}");
     }
 
     [Fact]
@@ -335,7 +352,7 @@ public sealed class ScorecardTests
         StockRecords records = StockSimulator.Run(Case("Food: harvests keep up"));
         VitalsLevel At(int day) => method.Judge(StockView.At(records, day), RunOutClock.At(1));
 
-        method.Start();
+
         Assert.Equal(VitalsLevel.Ok, At(0));
         Assert.Equal(VitalsLevel.Critical, At(1));
         Assert.Equal(VitalsLevel.Critical, At(2));

@@ -153,6 +153,20 @@ public static class SyntheticCases
         },
         new StockCase
         {
+            // Seen in game 2026-12-25 at 3x: Electronics 413 held, the assembly full of it (a backlog), can make 12 a
+            // month; use grew 0.2 a month to about 6. Here use grows from 4 to 10 over 30 months, then stays: the
+            // makers stay ahead, so it never runs out.
+            Name = "Electronics: use grows slowly, makers ahead",
+            Kind = "Parts",
+            Start = 413,
+            Capacity = 450,
+            WaitsForRoom = true,
+            Used = day => Math.Min(10, 4 + 0.2 * day / Days) / Days,
+            Makers = [Maker("Assembly", day => day % 15 == 14 ? 6 : 0, 12)],
+            LeadMonths = ShortLead,
+        },
+        new StockCase
+        {
             // Like the two-farms save: an irrigated farm harvests 28 every 3 months; the rain-fed one beside it waits on
             // rain, 13 to 32 when it comes, and loses a crop now and then. Both show a yield of 110 a year. Eaten 12.4
             // a month: the stock rises.

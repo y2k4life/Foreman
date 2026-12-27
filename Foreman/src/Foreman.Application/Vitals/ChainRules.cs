@@ -13,9 +13,9 @@ namespace Foreman.Application.Vitals;
 /// stock (the input is there but does not arrive), else what its inputs allow. Inputs run down as they are used and
 /// fill at what their own makers make now: the weakest one sets the pace, two links deep. The stock is run forward a
 /// day at a time against the use (the last 6 game months, growing as the last 24 grew when the growth is clear of
-/// the noise) until it is empty. The level counts the harm delay (maintenance: buildings hold their own points) and
-/// the lead time (a fix takes that long to work). A rain-fed farm is counted both ways: if only it keeps the stock
-/// up, the level is watch at most.
+/// the noise, for no longer than those 24 months) until it is empty. The level counts the harm delay (maintenance:
+/// buildings hold their own points) and the lead time (a fix takes that long to work). A rain-fed farm is counted
+/// both ways: if only it keeps the stock up, the level is watch at most.
 /// </summary>
 public static class ChainRules
 {
@@ -49,9 +49,11 @@ public static class ChainRules
         };
 
         double horizon = Math.Max(clock.Settings.YellowMinutes * clock.Speed, HoldsMonths(clock)) + leadMonths;
-        double? hoped = MonthsToEmpty(stored, capacity, used, growth, makers, horizon, countUncertain: true);
+        // The growth was seen over the history only: it is not stretched further ahead than that.
+        double growthMonths = usedMonths.Count;
+        double? hoped = MonthsToEmpty(stored, capacity, used, growth, makers, horizon, countUncertain: true, growthMonths);
         double? sure = makers.Any(maker => maker.Uncertain)
-            ? MonthsToEmpty(stored, capacity, used, growth, makers, horizon, countUncertain: false)
+            ? MonthsToEmpty(stored, capacity, used, growth, makers, horizon, countUncertain: false, growthMonths)
             : hoped;
         VitalsLevel Level(double? months) => months is double left
             ? clock.LevelOf(clock.RealMinutes(Math.Max(0, left + harmAfterMonths - leadMonths)), max)
@@ -102,9 +104,13 @@ public static class ChainRules
         return (used, slope > 2 * error ? slope : 0);
     }
 
-    /// <summary>Game months until the stock is empty, run forward a day at a time; null when it holds past the horizon.</summary>
+    /// <summary>
+    /// Game months until the stock is empty, run forward a day at a time; null when it holds past the horizon. Use grows
+    /// by <paramref name="growth"/> a month for <paramref name="growthMonths"/> months (as long as the history it was
+    /// seen over), then stays there.
+    /// </summary>
     public static double? MonthsToEmpty(double stored, double capacity, double used, double growth, IReadOnlyList<ChainMaker> makers,
-        double horizonMonths, bool countUncertain)
+        double horizonMonths, bool countUncertain, double growthMonths = double.MaxValue)
     {
         double[] rates = makers.Select(maker => Counts(maker, countUncertain) ? maker.PerMonth / DaysPerMonth : 0).ToArray();
         var inputs = new Dictionary<ChainInput, double>();
@@ -124,7 +130,7 @@ public static class ChainRules
                 inputs[input] += input.PerMonth * step / DaysPerMonth;
             }
 
-            double use = (used + growth * day / DaysPerMonth) * step / DaysPerMonth;
+            double use = (used + growth * Math.Min((double)day / DaysPerMonth, growthMonths)) * step / DaysPerMonth;
             double room = Math.Max(0, capacity - stock) + use;
             for (int m = 0; m < makers.Count; m++)
             {

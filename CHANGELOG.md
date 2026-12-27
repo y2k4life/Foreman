@@ -79,6 +79,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Vitals: a supply whose use grew for a while was red while its makers stayed ahead (Electronics, 413 held, made 12
+  a month, used 6 and growing 0.2 a month, at 3x). The run-out stretched 24 months of growth over the 180 game months
+  it looks ahead at 3x; growth now counts for no longer than the 24 months it was seen over. New scorecard case:
+  "Electronics: use grows slowly, makers ahead".
 - Vitals: a machine stopped because its next batch does not fit counted as stopped, not as full: the game stops it
   before the buffer reaches its capacity. A backlog (Assembly II full of Electronics) now counts at full rate, and no
   longer brings a false "output full, take its output away" fix or a red Maintenance row. Maintenance depots waiting

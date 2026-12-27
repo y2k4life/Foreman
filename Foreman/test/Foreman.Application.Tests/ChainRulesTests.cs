@@ -87,6 +87,18 @@ public sealed class ChainRulesTests
         Assert.Equal(VitalsLevel.Ok, runOut.Level);
     }
 
+    [Fact]
+    public void GrowthIsNotStretchedPastTheHistoryItWasSeenOver()
+    {
+        // Seen in game 2026-12-25 at 3x: Electronics 413, can make 12, used 5.8 growing 0.2 a month; 180 game months ahead.
+        ChainMaker[] assembly = [new ChainMaker("Assembly", ChainMakerState.Making, 12)];
+
+        // Stretched 180 months, use passes 12 after 31: empty within the horizon.
+        Assert.NotNull(ChainRules.MonthsToEmpty(413, 450, 5.8, 0.2, assembly, 180, countUncertain: true));
+        // Grown for the 24 months seen, it stays at 10.6: under 12, so it holds.
+        Assert.Null(ChainRules.MonthsToEmpty(413, 450, 5.8, 0.2, assembly, 180, countUncertain: true, growthMonths: 24));
+    }
+
     [Theory]
     [InlineData(10, 10, 2, true)] // at capacity
     [InlineData(10, 9, 2, true)] // the next batch of 2 does not fit: the game stops it here
