@@ -9,6 +9,7 @@ using Foreman.Application.Vitals;
 using Mafi;
 using Mafi.Base;
 using Mafi.Base.Prototypes.Machines.PowerGenerators;
+using Mafi.Core.Buildings.Farms;
 using Mafi.Core.Buildings.FuelStations;
 using Mafi.Core.Buildings.Settlements;
 using Mafi.Core.Buildings.Storages;
@@ -692,7 +693,7 @@ internal sealed partial class VitalsReport
             {
                 supply.Cause = (supply.Cause is null ? "" : supply.Cause + "; ") + $"farms planted will add {Format(coming)}/month once they harvest";
             }
-            VitalsSupplyFix fix = product is null ? null : FixRules.Choose(makers, eaten - made, BuildWith(product));
+            VitalsSupplyFix fix = product is null ? null : FixRules.Choose(makers, eaten - made, BuildWith(product), irrigatedFarm: IrrigatedFarm());
             if (fix is not null)
             {
                 fix.Product = target.Product;
@@ -850,7 +851,8 @@ internal sealed partial class VitalsReport
         foreach (var farm in _farms.Farms.Where(f => f.Constructed && f.YieldPerYear.Any(y => y.Product == product.Id.Value)))
         {
             double perMonth = farm.YieldPerYear.Where(y => y.Product == product.Id.Value).Sum(y => y.Quantity) / 12.0;
-            makers.Add((new MakerState(farm.Building, $"{farm.Name} ({product.Strings.Name.TranslatedString})", farm.State, farm.Paused, perMonth),
+            makers.Add((new MakerState(farm.Building, $"{farm.Name} ({product.Strings.Name.TranslatedString})", farm.State, farm.Paused, perMonth,
+                rainFed: farm.IrrigationWaterCapacity <= 0),
                 (MachineRecipeBinding?)null, farm.IrrigationWaterCapacity <= 0, false));
             known.Add(farm.Id);
         }
@@ -998,6 +1000,16 @@ internal sealed partial class VitalsReport
             .Where(machine => machine.IsUnlockedAndAvailable)
             .FirstOrDefault(machine => machine.Recipes.AsEnumerable().Any(recipe => recipe.AllOutputs.AsEnumerable().Any(o => o.Product == product)));
         return proto is null ? null : (proto.Id.Value, proto.Strings.Name.TranslatedString);
+    }
+
+    /// <summary>An irrigated farm the player can build now (a field before a greenhouse); null when none is unlocked.</summary>
+    private (string Id, string Name)? IrrigatedFarm()
+    {
+        FarmProto farm = _protos?.All<FarmProto>()
+            .Where(proto => proto.HasIrrigationAndFertilizerSupport && proto.IsUnlockedAndAvailable)
+            .OrderBy(proto => proto.IsGreenhouse)
+            .FirstOrDefault();
+        return farm is null ? null : (farm.Id.Value, farm.Strings.Name.TranslatedString);
     }
 
     /// <summary>
