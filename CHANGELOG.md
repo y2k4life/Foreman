@@ -44,6 +44,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Vitals fix cards: when the makers work flat out and more of them are placed but not built, the fix is "Finish
+  building 1 Distillation (stage II): placed, not built yet" (with "then build N more" when those do not close the
+  gap), not "build 1 more". "Nothing makes it yet: build X" names only a building that is unlocked, never a locked
+  one ("Assembly V" early on).
 - Vitals: one judgment per chain. The Maintenance row said its pool "holds" while its Mechanical Parts card said
   "empty in ~74 min": the pool's run-out looked two links deep, the card three. The run-out now follows the chain up
   through inputs of inputs (up to 4 links: the pool, the depots, Mechanical Parts, Iron), with what other buildings

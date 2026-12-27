@@ -745,7 +745,7 @@ internal sealed partial class VitalsReport
             List<MakerState> makers = MakersFor(product);
             bool starved = ConsumersStarved(product, consumers);
             supply.Cause = FixRules.CauseOf(makers, "used", balance.LastMonthMade, balance.LastMonthUsed, balance.Stored, starved);
-            supply.Fix = FixRules.Choose(makers, balance.LastMonthUsed - balance.LastMonthMade, BuildWith(product), starved);
+            supply.Fix = FixRules.Choose(makers, balance.LastMonthUsed - balance.LastMonthMade, BuildWith(product), starved, PlacedFor(product));
             if (supply.Fix?.Action == VitalsFixAction.AddStorage)
             {
                 StorageFix(supply.Fix, product, consumers, consumerName);
@@ -979,9 +979,31 @@ internal sealed partial class VitalsReport
             return null;
         }
 
+        // Only one the player can build now: never a locked one (seen 2026-12-27: "build 1 Assembly V" early on).
         MachineProto proto = _protos?.All<MachineProto>()
+            .Where(machine => machine.IsUnlockedAndAvailable)
             .FirstOrDefault(machine => machine.Recipes.AsEnumerable().Any(recipe => recipe.AllOutputs.AsEnumerable().Any(o => o.Product == product)));
         return proto is null ? null : (proto.Id.Value, proto.Strings.Name.TranslatedString);
+    }
+
+    /// <summary>
+    /// Machines that make it placed but not built yet (waiting for materials or being built), the kind there are most
+    /// of; null when there are none.
+    /// </summary>
+    private PlacedMakers PlacedFor(ProductProto product)
+    {
+        var placed = _entities.GetAllEntitiesOfType<Machine>()
+            .Where(machine => machine.ConstructionState == ConstructionState.NotInitialized || machine.ConstructionState == ConstructionState.InConstruction)
+            .Select(machine => (Machine: machine, Binding: Bindings(machine).Concat(machine.Prototype.RecipeBindings.AsEnumerable())
+                .Where(binding => binding.Recipe.AllOutputs.AsEnumerable().Any(o => o.Product == product))
+                .Select(binding => (MachineRecipeBinding?)binding)
+                .FirstOrDefault()))
+            .Where(entry => entry.Binding.HasValue)
+            .GroupBy(entry => entry.Machine.Prototype)
+            .OrderByDescending(group => group.Count())
+            .FirstOrDefault();
+        return placed is null ? null : new PlacedMakers(placed.Key.Id.Value, placed.Key.Strings.Name.TranslatedString, placed.Count(),
+            PerMonthAtFull(placed.First().Binding.Value, p => p == product));
     }
 
     /// <summary>The input a starved machine is shortest of: the one with the least in stock.</summary>

@@ -689,11 +689,12 @@ export type VitalsFood = {
 /**
  * What would fix a supply that runs short, worked out from the machines that make it:
  * feedInput (they are starved on `input`), unpause, restore (no power, workers or maintenance: `reason`),
- * addBuildings (they work flat out: `count` more close the gap), build (nothing makes it).
+ * addBuildings (they work flat out: `count` more close the gap), build (nothing makes it), finishBuilding (`count`
+ * makers placed but not built, `of` with the built ones; `reason` says how many more to build when they do not close the gap).
  */
 export type VitalsSupplyFix = {
   /** addStorage / raiseKeepFull / storageFull: made but stuck in its maker while it runs short where it is needed. */
-  action: "feedInput" | "unpause" | "restore" | "addBuildings" | "build" | "addStorage" | "raiseKeepFull" | "storageFull"
+  action: "feedInput" | "unpause" | "restore" | "addBuildings" | "build" | "finishBuilding" | "addStorage" | "raiseKeepFull" | "storageFull"
   building: string
   buildingName: string
   /** The machines it is about: starved, paused or stopped ones, or how many to add. */

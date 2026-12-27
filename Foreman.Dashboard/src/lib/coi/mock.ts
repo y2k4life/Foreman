@@ -1090,7 +1090,7 @@ function demoVitals(): Vitals {
     madePerMonth: 24, usedPerMonth: 38, stored: 1412, fedStraight: false, realMinutesLeft: dieselRun.realMinutesLeft,
     impact: [],
     cause: "Used faster than it is made",
-    fix: { action: "addBuildings", building: "DistillationTowerT2", buildingName: "Distillation (stage II)", count: 1, of: 1 },
+    fix: { action: "finishBuilding", building: "DistillationTowerT2", buildingName: "Distillation (stage II)", count: 1, of: 2 },
     from: [
       { id: "Product_CrudeOil", name: "Crude oil", kind: "product" },
       { id: "DistillationTowerT2", name: "Distillation (stage II)", kind: "building" },

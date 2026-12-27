@@ -193,6 +193,53 @@ public sealed class FixRulesTests
     }
 
     [Fact]
+    public void PlacedMakersAreFinishedBeforeMoreAreBuilt()
+    {
+        // Seen 2026-12-26: Distillation II 1 of 2 built, working flat out, 36 made, 50 used; the card said "build 1 more".
+        var distillers = new List<MakerState> { new MakerState("DistillationT2", "Distillation (stage II)", "Working", false, 36) };
+        var placed = new PlacedMakers("DistillationT2", "Distillation (stage II)", 1, 36);
+
+        VitalsSupplyFix fix = FixRules.Choose(distillers, 50 - 36, null, placed: placed)!;
+
+        Assert.Equal(VitalsFixAction.FinishBuilding, fix.Action);
+        Assert.Equal(1, fix.Count);
+        Assert.Equal(2, fix.Of);
+        Assert.Null(fix.Reason);
+    }
+
+    [Fact]
+    public void PlacedMakersShortOfTheGapSayHowManyMore()
+    {
+        var distillers = new List<MakerState> { new MakerState("DistillationT2", "Distillation (stage II)", "Working", false, 36) };
+        var placed = new PlacedMakers("DistillationT2", "Distillation (stage II)", 1, 36);
+
+        VitalsSupplyFix fix = FixRules.Choose(distillers, 100 - 36, null, placed: placed)!;
+
+        Assert.Equal(VitalsFixAction.FinishBuilding, fix.Action);
+        Assert.Equal("then build 1 more", fix.Reason);
+    }
+
+    [Fact]
+    public void APausedMakerIsFixedBeforeAPlacedOneIsFinished()
+    {
+        var distillers = new List<MakerState> { new MakerState("DistillationT2", "Distillation (stage II)", "Paused", true, 36) };
+        var placed = new PlacedMakers("DistillationT2", "Distillation (stage II)", 1, 36);
+
+        Assert.Equal(VitalsFixAction.Unpause, FixRules.Choose(distillers, 36, null, placed: placed)!.Action);
+    }
+
+    [Fact]
+    public void OnlyPlacedMakersAreFinished()
+    {
+        var placed = new PlacedMakers("AssemblyManual", "Assembly (manual)", 1, 12);
+
+        VitalsSupplyFix fix = FixRules.Choose([], 12, ("AssemblyManual", "Assembly (manual)"), placed: placed)!;
+
+        Assert.Equal(VitalsFixAction.FinishBuilding, fix.Action);
+        Assert.Equal(1, fix.Of);
+    }
+
+    [Fact]
     public void ByProductFullStopsTheRecipe()
     {
         var distiller = new List<MakerState> { new MakerState("BasicDieselDistiller", "Basic distiller", "OutputFull", false, 81, fullOutputName: "Waste water") };
