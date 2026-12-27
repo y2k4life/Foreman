@@ -42,6 +42,7 @@ namespace Foreman.Application.Json;
     typeof(ShipsResponse),
     typeof(TerrainResponse),
     typeof(UnityResponse),
+    typeof(VitalsInputsResponse),
     typeof(VitalsResponse),
     typeof(WellsResponse),
     typeof(WorldResponse))]

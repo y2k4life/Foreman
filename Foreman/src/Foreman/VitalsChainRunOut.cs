@@ -31,6 +31,32 @@ internal sealed partial class VitalsReport
     private LevelMemory _memory;
     private int _gameDay;
 
+    // What the chain run-out was given on this read, by key, when recording (the /vitals/inputs route).
+    private Dictionary<string, VitalsStockInputs> _recorded;
+
+    /// <summary>Keeps what the chain run-out is given, for <see cref="Recorded"/>.</summary>
+    public VitalsReport WithRecording()
+    {
+        _recorded = new Dictionary<string, VitalsStockInputs>();
+        return this;
+    }
+
+    /// <summary>What the chain run-out was given on this read, with the levels given and shown; empty unless recording.</summary>
+    public List<VitalsStockInputs> Recorded => _recorded?.Values.ToList() ?? new List<VitalsStockInputs>();
+
+    /// <summary><see cref="ChainRules.Stock"/>, recording what it was given when recording.</summary>
+    private VitalsRunOut ChainStock(string key, string measure, string unit, double stored, double capacity, List<double> used,
+        List<ChainMaker> makers, double leadMonths, double harmAfterMonths, VitalsLevel max = VitalsLevel.Critical, List<double> storedMonths = null)
+    {
+        VitalsRunOut runOut = ChainRules.Stock(measure, unit, stored, capacity, used, makers, leadMonths, harmAfterMonths, _clock, max, storedMonths);
+        if (_recorded is not null)
+        {
+            _recorded[key] = ChainRecord.Of(key, measure, unit, stored, capacity, used, makers, leadMonths, harmAfterMonths, max, storedMonths, runOut);
+        }
+
+        return runOut;
+    }
+
     /// <summary>Keeps the levels across reads for hysteresis; <paramref name="gameDay"/> is days since the game started.</summary>
     public VitalsReport WithMemory(LevelMemory memory, int gameDay)
     {
@@ -48,7 +74,7 @@ internal sealed partial class VitalsReport
         List<ChainMaker> makers = ChainMakersFor(product, 1, new Dictionary<ProductProto, ChainInput>());
         // Nothing uses it now: it holds (the chain rule with no makers says so, from the use alone).
         VitalsRunOut runOut = makers.Count > 0 || ChainRules.NotUsedNow(months.Used)
-            ? ChainRules.Stock(measure, "units", stored, double.MaxValue, months.Used, makers, ShortLeadMonths, 0, _clock, max, months.Stored)
+            ? ChainStock($"supply.{product.Id.Value}.{max}", measure, "units", stored, double.MaxValue, months.Used, makers, ShortLeadMonths, 0, max, months.Stored)
             : StockRunOut(measure, "units", stored, months.Made, months.Used, months.Stored, max);
         return Held($"supply.{product.Id.Value}.{max}", runOut, ShortLeadMonths);
     }
@@ -65,8 +91,8 @@ internal sealed partial class VitalsReport
         }
 
         VitalsRunOut runOut = makers.Count > 0
-            ? ChainRules.Stock(measure, "units", kind.Stored, kind.Capacity > 0 ? kind.Capacity : double.MaxValue, used, makers,
-                ShortLeadMonths, MaintenanceHarmMonths, _clock)
+            ? ChainStock($"maintenance.{kind.Product}", measure, "units", kind.Stored, kind.Capacity > 0 ? kind.Capacity : double.MaxValue, used, makers,
+                ShortLeadMonths, MaintenanceHarmMonths)
             : StockRunOut(measure, "units", kind.Stored, made, used, stored);
         return Held($"maintenance.{kind.Product}", runOut, ShortLeadMonths);
     }
@@ -101,7 +127,7 @@ internal sealed partial class VitalsReport
             .SelectMany(food => ChainMakersFor(_foodProducts[food.Food.Product], food.PerUnit, inputs))
             .ToList();
         VitalsRunOut runOut = makers.Count > 0
-            ? ChainRules.Stock("food", "months of food", now, double.MaxValue, used, makers, FoodLeadMonths, 0, _clock)
+            ? ChainStock("food", "food", "months of food", now, double.MaxValue, used, makers, FoodLeadMonths, 0)
             : StockRunOut("food", "months of food", now, made, used, stored);
         return Held("food", runOut, FoodLeadMonths);
     }
@@ -238,6 +264,11 @@ internal sealed partial class VitalsReport
         }
 
         VitalsLevel held = _memory.Hold(key, runOut.Level, _gameDay, leadMonths);
+        if (_recorded is not null && _recorded.TryGetValue(key, out VitalsStockInputs record))
+        {
+            record.Shown = held;
+        }
+
         if (held > runOut.Level)
         {
             runOut.Text += $"; kept at {held.ToString().ToLowerInvariant()} until it is better for {leadMonths:0} game month{(leadMonths == 1 ? "" : "s")}";

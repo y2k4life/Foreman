@@ -37,7 +37,7 @@ public sealed class SavedCapture
             .ToList();
     }
 
-    private static string Folder()
+    internal static string Folder()
     {
         for (DirectoryInfo? dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {

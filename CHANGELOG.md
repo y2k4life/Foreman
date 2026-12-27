@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `/api/v1/mod/foreman/vitals/inputs`: what the vitals' chain run-out was given on this read (each maintenance tier,
+  all food and each supply: stock, use, makers, every input up the chain, the level given and the level shown).
+  `shared/vitals-cases/record.mjs <name>` saves it once a game day while you play, and the scorecard replays each
+  recording with the same rule and with what the game showed, so a real game is scored, not only synthetic cases.
 - Tests: the scorecard's replayed saves count food harm when nobody is fed, not only when the stock is empty: a
   month with nothing eaten while food is in storage (markets paused, deliveries stopped), for all food together or
   the only food. In the `late-paused` save, today's trend rule was scored as never missing; it now shows the miss.
