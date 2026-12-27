@@ -21,13 +21,14 @@ public sealed class ChainMethod : IStockMethod
             return VitalsLevel.Critical;
         }
 
-        if (view.Chain is null)
+        IReadOnlyList<double> used = view.MonthUsed.Count > 0 ? view.MonthUsed : [view.DayUsed.TakeLast(StockRecords.DaysPerMonth).Sum()];
+        // As the mod's SupplyRunOut: without a chain, today's method, unless nothing uses it now.
+        if (view.Chain is null && !ChainRules.NotUsedNow(view.MonthUsed))
         {
             return s_history.Judge(view, clock);
         }
 
-        IReadOnlyList<double> used = view.MonthUsed.Count > 0 ? view.MonthUsed : [view.DayUsed.TakeLast(StockRecords.DaysPerMonth).Sum()];
-        return ChainRules.Stock("stock", "units", view.StoredNow, view.Capacity, used, view.Chain.Select(Maker).ToList(),
+        return ChainRules.Stock("stock", "units", view.StoredNow, view.Capacity, used, (view.Chain ?? []).Select(Maker).ToList(),
             view.LeadMonths, view.HarmAfterEmptyMonths, clock).Level;
     }
 

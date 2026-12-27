@@ -46,7 +46,8 @@ internal sealed partial class VitalsReport
     private VitalsRunOut SupplyRunOut(ProductProto product, string measure, double stored, ProductMonths months, VitalsLevel max)
     {
         List<ChainMaker> makers = ChainMakersFor(product, 1, new Dictionary<ProductProto, ChainInput>());
-        VitalsRunOut runOut = makers.Count > 0
+        // Nothing uses it now: it holds (the chain rule with no makers says so, from the use alone).
+        VitalsRunOut runOut = makers.Count > 0 || ChainRules.NotUsedNow(months.Used)
             ? ChainRules.Stock(measure, "units", stored, double.MaxValue, months.Used, makers, ShortLeadMonths, 0, _clock, max, months.Stored)
             : StockRunOut(measure, "units", stored, months.Made, months.Used, months.Stored, max);
         return Held($"supply.{product.Id.Value}.{max}", runOut, ShortLeadMonths);

@@ -114,6 +114,13 @@ public static class ChainRules
     }
 
     /// <summary>
+    /// Nothing has used it for the last <see cref="RecentMonths"/> game months: it holds, whatever the trend of the
+    /// months before says (seen 2026-12-27: Mechanical Parts "empty in ~14 min" months after its only user stopped).
+    /// </summary>
+    public static bool NotUsedNow(IReadOnlyList<double> usedMonths) =>
+        usedMonths.Count >= RecentMonths && usedMonths.Skip(usedMonths.Count - RecentMonths).All(used => used <= 0);
+
+    /// <summary>
     /// The stock fell over the months: clear of the noise (its slope under minus twice its standard error) and by more
     /// than <see cref="FellShare"/> of its mean over them (a stock that held near full falls a little, and that is not
     /// a decline).
@@ -312,12 +319,14 @@ public static class ChainRules
 
     /// <summary>
     /// Whether a maker counts at its full rate (its inputs still limit it): not when stopped, not when starved with a
-    /// month of every input in stock (it is there but does not arrive: the route is the fix), not a rain-fed farm when
-    /// only the sure supply is counted.
+    /// month of every input in stock (it is there but does not arrive: the route is the fix), not when starved of
+    /// inputs the chain does not follow (nothing visible makes them: nothing says when they come; seen 2026-12-27, a
+    /// depot with its input turned off read "can make 220"), not a rain-fed farm when only the sure supply is counted.
     /// </summary>
     private static bool Counts(ChainMaker maker, bool countUncertain)
     {
-        if (maker.State == ChainMakerState.Stopped || (maker.Uncertain && !countUncertain))
+        if (maker.State == ChainMakerState.Stopped || (maker.Uncertain && !countUncertain)
+            || (maker.State == ChainMakerState.Starved && maker.Inputs.Count == 0))
         {
             return false;
         }

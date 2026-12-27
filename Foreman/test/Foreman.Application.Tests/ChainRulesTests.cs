@@ -151,6 +151,26 @@ public sealed class ChainRulesTests
         Assert.Equal(speed == 1 ? VitalsLevel.Ok : VitalsLevel.Watch, runOut.Level);
     }
 
+    [Fact]
+    public void AStarvedMakerWhoseInputIsNotFollowedMakesNothing()
+    {
+        // Seen 2026-12-27: the depot's input turned off, nothing makes Mechanical Parts; it read "can make 220".
+        ChainMaker[] depot = [new ChainMaker("Maintenance depot", ChainMakerState.Starved, 220)];
+
+        VitalsRunOut runOut = ChainRules.Stock("Maintenance I stock", "units", 880, 1320, Enumerable.Repeat(0.0, 24).ToArray(), depot, 1, 6, RunOutClock.At(1));
+
+        Assert.Contains("can make 0 a game month now", runOut.Text);
+        Assert.Equal(VitalsLevel.Ok, runOut.Level);
+    }
+
+    [Fact]
+    public void AStockNobodyUsesNowHolds()
+    {
+        Assert.True(ChainRules.NotUsedNow([12, 12, 12, 12, 0, 0, 0, 0, 0, 0]));
+        Assert.False(ChainRules.NotUsedNow([0, 0, 0, 0, 0, 1]));
+        Assert.False(ChainRules.NotUsedNow([0, 0, 0]));
+    }
+
     [Theory]
     [InlineData(10, 10, 2, true)] // at capacity
     [InlineData(10, 9, 2, true)] // the next batch of 2 does not fit: the game stops it here

@@ -127,6 +127,16 @@ public static class SyntheticCases
         // One judgment per chain (planned 2026-12-26): three links, the pool ← depots ← Mechanical Parts ← Iron, with
         // the save's numbers: pool 2514 of 2640, used 263 a month, depots make 440; Parts 36 a month, 15 of them per
         // 263 points, 5.7 a month to other users; Iron made 40.7, 31.8 a month to other users (1 Iron a part assumed).
+        new StockCase
+        {
+            // Seen 2026-12-27: Mechanical Parts nobody makes, used 12 a month by a depot until its input was turned
+            // off; what is left is used by nothing since. It never runs out.
+            Name = "Parts: nothing makes them, the only user stops",
+            Kind = "Parts",
+            Start = 80,
+            Used = day => day < 4 * Days ? 12.0 / Days : 0,
+            LeadMonths = ShortLead,
+        },
         Maintenance("Maintenance: Iron short upstream", parts: 419, iron: 503),
         Maintenance("Maintenance: Iron short, large Parts stock", parts: 3000, iron: 503),
         Maintenance("Maintenance: the Parts makers stop, Iron plenty", parts: 419, iron: 2000, partsStop: 40 * Days),
