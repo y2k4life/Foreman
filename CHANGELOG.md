@@ -50,7 +50,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (one that burns oil by-products) is not steady: Power is worked out without it. Not needed, it is a note; needed for
   headroom, Watch; needed to meet the peak, or the only one, Critical, with "stabilize it, or add a steady plant". The
   status says "can give 8 MW now (+8 MW not steady) of 16 MW on paper". A by-product shaft running dry no longer
-  turns the row yellow while the main shaft covers demand.
+  turns the row yellow while the main shaft covers demand. The same test for boilers: the fuel of boilers short of
+  input 10%+ of last month (gas boilers on Light oil) no longer sets the steam level ("Light oil for 2 Boiler (gas)s:
+  empty" made the row red); the coal boilers' fuel still does.
 - Vitals Food: a rain-fed farm is no longer "Watch at most". When the food relies on it, the level is what it would
   be without it, and the text says to irrigate it or add an irrigated farm. The scorecard counts such a warning as
   right (harm would come without the rain), not as a false alarm. Known trade-off: with hysteresis, a stock that

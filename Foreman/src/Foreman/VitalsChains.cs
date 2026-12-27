@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Foreman.Application.Domain;
 using Foreman.Application.Domain.Maintenance;
 using Foreman.Application.Domain.Power;
 using Foreman.Application.Domain.Vitals;
@@ -14,6 +15,7 @@ using Mafi.Collections;
 using Mafi.Core.Entities;
 using Mafi.Core.Entities.Dynamic;
 using Mafi.Core.Entities.Static;
+using Mafi.Core.Factory;
 using Mafi.Core.Factory.ElectricPower;
 using Mafi.Core.Factory.Machines;
 using Mafi.Core.Factory.NuclearReactors;
@@ -217,6 +219,13 @@ internal sealed partial class VitalsReport
         string makersText = null;
         foreach ((ProductProto input, List<IEntityWithPorts> makers) in MakerInputs(product))
         {
+            // Sporadic makers (boilers that burn by-products as they come) are not relied on: the Power rule judges
+            // them (a note when not needed, Critical when it depends on them), so their fuel does not set the level.
+            if (makers.All(IsSporadic))
+            {
+                continue;
+            }
+
             VitalsSupply inputSupply = SupplyOf(input, supply.UsedBy, supply.Impact, null, max, makers, Plural(makers)).Supply;
             if (worst is null || inputSupply.Level > worst.Level
                 || (inputSupply.Level == worst.Level && (inputSupply.RealMinutesLeft ?? double.MaxValue) < (worst.RealMinutesLeft ?? double.MaxValue)))
@@ -242,6 +251,24 @@ internal sealed partial class VitalsReport
             supply.Fix.Product = worst.Product;
             supply.Fix.ProductName = worst.Name;
         }
+    }
+
+    /// <summary>
+    /// A machine that was short of input for <see cref="SporadicMissingPct"/>% or more of last month: it runs as its
+    /// input comes, so it cannot be relied on (the same test as for a shaft's turbines).
+    /// </summary>
+    private static bool IsSporadic(IEntityWithPorts maker)
+    {
+        if (maker is not Machine machine)
+        {
+            return false;
+        }
+
+        ProductivityCounterHistory history = machine.ProductivityCounterHistory;
+        Productivity lastMonth = history.FullMonthlyRecordsCount > 0
+            ? history.MonthlyRecordsBuffer[history.MonthlyRecordsBufferIndex].ToProductivity()
+            : null;
+        return lastMonth is not null && lastMonth.MissingInput >= SporadicMissingPct;
     }
 
     /// <summary>What the buildings that make it burn, each with the makers that take it in: stored inputs only, water left out (it does not run out).</summary>
