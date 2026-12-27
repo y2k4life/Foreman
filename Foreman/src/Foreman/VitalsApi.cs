@@ -98,7 +98,60 @@ internal sealed class VitalsApi
         double? measured = _speed?.Measured;
         double speedUsed = measured ?? chosen;
         VitalsSettings settings = _settings();
+        VitalsResponse response = Report(speedUsed, settings).Build();
+        response.Speed = chosen;
+        response.MeasuredSpeed = measured;
+        response.SpeedUsed = speedUsed;
+        response.Paused = _speed?.Paused ?? false;
+        response.Settings = settings;
+        return RouteJson.Response(response, timer);
+    }
 
+    [WebRoute("/api/v1/mod/foreman/vitals/inputs", WebRouteStage.Sim, "GET",
+        "Foreman: what the vitals' chain run-out was given on this read, for recording a game (repo/shared/vitals-cases/record.mjs): " +
+        "each stock judged from its makers now (maintenance tiers, food, supplies) with its stock, use and stock by game month, the " +
+        "makers (state, full rate, uncertain, observed) and every input up the chain (stock, rate, what others take, its own inputs), " +
+        "the level the rule gave and the level shown after the hold. Building and product names only: no player text.")]
+    private WebRouteResponse Inputs(WebRouteRequest request)
+    {
+        RouteTimer timer = RouteTimer.Start();
+
+        if (!request.TryCheckParameters(ImmutableArray<string>.Empty, out WebRouteResponse error))
+        {
+            return error;
+        }
+
+        double speedUsed = _speed?.Measured ?? _speed?.Chosen ?? 1;
+        VitalsSettings settings = _settings();
+        VitalsReport report = Report(speedUsed, settings).WithRecording();
+        report.Build();
+        var response = new VitalsInputsResponse
+        {
+            Note = "What the chain run-out was given on this read. Months are oldest first; inputs are named by id.",
+            Speed = speedUsed,
+            Paused = _speed?.Paused ?? false,
+            YellowMinutes = settings.YellowMinutes,
+            RedMinutes = settings.RedMinutes,
+            Stocks = report.Recorded,
+        };
+        if (_calendar.HasValue)
+        {
+            GameDate date = _calendar.Value.CurrentDate;
+            response.Year = date.Year;
+            response.Month = date.Month;
+            response.Day = date.Day;
+            response.GameDay = GameDay(date);
+        }
+
+        return RouteJson.Response(response, timer);
+    }
+
+    /// <summary>Days since the game started, 30 a month: what the levels are kept by.</summary>
+    private static int GameDay(GameDate date) => (date.Year * 12 + date.Month) * 30 + date.Day;
+
+    /// <summary>The report for one read, with the level memory when the game has a calendar.</summary>
+    private VitalsReport Report(double speedUsed, VitalsSettings settings)
+    {
         var report = new VitalsReport(
             _entities,
             _products,
@@ -114,17 +167,10 @@ internal sealed class VitalsApi
             new RunOutClock(speedUsed, settings));
         if (_calendar.HasValue)
         {
-            GameDate date = _calendar.Value.CurrentDate;
-            report.WithMemory(_memory, (date.Year * 12 + date.Month) * 30 + date.Day);
+            report.WithMemory(_memory, GameDay(_calendar.Value.CurrentDate));
         }
 
-        VitalsResponse response = report.Build();
-        response.Speed = chosen;
-        response.MeasuredSpeed = measured;
-        response.SpeedUsed = speedUsed;
-        response.Paused = _speed?.Paused ?? false;
-        response.Settings = settings;
-        return RouteJson.Response(response, timer);
+        return report;
     }
 
     /// <summary>The monthly history, read again only when the game month changes.</summary>

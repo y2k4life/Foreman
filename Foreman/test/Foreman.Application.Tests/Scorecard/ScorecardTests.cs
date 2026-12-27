@@ -383,13 +383,75 @@ public sealed class ScorecardTests
             }
         }
 
-        string markdown = ScorecardReport.ToMarkdown(scores, saves);
+        var recorded = new List<CaseScore>();
+        foreach (SavedRecording recording in SavedRecording.All())
+        {
+            foreach (RecordedStock stock in recording.Stocks())
+            {
+                foreach (IStockMethod method in RecordedMethods(stock))
+                {
+                    recorded.Add(Scorer.Score(stock.Records, method, recording.Speed));
+                }
+            }
+        }
+
+        string markdown = ScorecardReport.ToMarkdown(scores, saves, recorded);
         string path = ScorecardReport.Write(markdown);
         _output.WriteLine(path);
         _output.WriteLine(markdown);
 
         Assert.Equal(SyntheticCases.All.Count * SyntheticCases.Speeds.Count * s_methods.Count, scores.Count);
         Assert.All(scores, score => Assert.True(score.Readings > 0, score.Case));
+    }
+
+    /// <summary>The methods a recording is scored with: the rule again, with its hold, and what the game showed.</summary>
+    private static IReadOnlyList<IStockMethod> RecordedMethods(RecordedStock stock) =>
+        [new RecordedChainMethod(stock), new HysteresisMethod(new RecordedChainMethod(stock)), new ShownInGameMethod(stock)];
+
+    [Fact]
+    public void ARecordingIsScoredByTheRuleAgainAndAsShown()
+    {
+        // Three game days: Maintenance I falls to empty with both depots stopped; the game showed Critical throughout.
+        static VitalsInputsResponse Day(int day, double stored) => new()
+        {
+            GameDay = day,
+            Speed = 3,
+            Stocks =
+            [
+                new VitalsStockInputs
+                {
+                    Key = "maintenance.T1", Measure = "Maintenance I stock", Unit = "units", Stored = stored, Capacity = 2640,
+                    UsedMonths = day == 0 ? Enumerable.Repeat(263.0, 24).ToList() : [], LeadMonths = 1, HarmAfterMonths = 0,
+                    MaxLevel = VitalsLevel.Critical, Shown = VitalsLevel.Critical,
+                    Makers = [new VitalsMakerInputs { Name = "Maintenance depot", State = "stopped", PerMonth = 440 }],
+                },
+            ],
+        };
+
+        var recording = new SavedRecording { Name = "test", Days = [Day(0, 400), Day(1, 200), Day(2, 0)] };
+        using var file = new MemoryStream();
+        using (var zip = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Compress, leaveOpen: true))
+        {
+            System.Text.Json.JsonSerializer.Serialize(zip, recording, new System.Text.Json.JsonSerializerOptions
+            {
+                PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+                Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase) },
+            });
+        }
+
+        file.Position = 0;
+        SavedRecording read = SavedRecording.Parse("test", file);
+        RecordedStock stock = Assert.Single(read.Stocks());
+        (StockRecords records, IReadOnlyList<VitalsStockInputs?> inputs) = (stock.Records, stock.Inputs);
+
+        // The months left out on later days are carried forward.
+        Assert.Equal(24, inputs[2]!.UsedMonths.Count);
+        Assert.Equal(3, read.Speed);
+        Assert.Equal(2, records.HarmDay);
+        Assert.Equal(VitalsLevel.Critical, new RecordedChainMethod(stock).Judge(StockView.At(records, 1), RunOutClock.At(3)));
+        CaseScore shown = Scorer.Score(records, new ShownInGameMethod(stock), read.Speed);
+        Assert.Equal(2, shown.Readings);
+        Assert.Equal(2, shown.CriticalReadings);
     }
 
     [Fact]

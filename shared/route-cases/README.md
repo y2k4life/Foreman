@@ -9,6 +9,8 @@ and written with both the Foreman writer and Newtonsoft, which must give the sam
   one node in `network.json` has a made-up name with characters that need escaping (quote, backslash, tab, a control
   character, emoji, U+2028, accented and CJK letters).
 - `alerts.json` is made up: no alert was showing when the answers were taken.
+- `vitals_inputs.json` is made up from numbers seen in game (the Maintenance I chain up to Iron, a rain-fed food, Coal
+  dug by excavators): the route was added after the answers were taken.
 - `settings.json` is made up from `config.json` (all 15 settings, `redMinutes` and `mutedRows` changed) plus a decimal setting (`zScale`) Foreman does
   not have, so every kind is covered.
 

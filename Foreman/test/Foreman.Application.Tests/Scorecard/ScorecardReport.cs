@@ -6,7 +6,7 @@ namespace Foreman.Application.Tests.Scorecard;
 /// <summary>The scorecard as Markdown tables, written to <c>artifacts/scorecard.md</c> (git-ignored).</summary>
 public static class ScorecardReport
 {
-    public static string ToMarkdown(IEnumerable<CaseScore> synthetic, IEnumerable<CaseScore> saves)
+    public static string ToMarkdown(IEnumerable<CaseScore> synthetic, IEnumerable<CaseScore> saves, IEnumerable<CaseScore>? recordings = null)
     {
         var text = new StringBuilder();
         text.AppendLine("# Vitals scorecard");
@@ -35,6 +35,23 @@ public static class ScorecardReport
         else
         {
             Table(text, saved);
+        }
+
+        text.AppendLine();
+        text.AppendLine("## Recorded games");
+        text.AppendLine();
+        text.AppendLine("Recorded with `shared/vitals-cases/record.mjs`: what the chain run-out was given each game day, at the speed the "
+            + "game mostly ran. \"Chain\" gives the rule the same again; \"Shown in game\" is what the game showed (after its hold). "
+            + "A player fixes things, so a warning that was acted on counts as a false alarm here.");
+        text.AppendLine();
+        List<CaseScore> recorded = recordings?.ToList() ?? [];
+        if (recorded.Count == 0)
+        {
+            text.AppendLine("No recordings yet.");
+        }
+        else
+        {
+            Table(text, recorded);
         }
 
         return text.ToString();
