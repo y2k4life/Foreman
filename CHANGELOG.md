@@ -44,6 +44,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Vitals Power: judged by the total the plants can really give now against the peak, not by each shaft's charge or
+  the capacity on paper. A shaft counts what its generators can give with the turbines that are not starved (idle
+  turbines are on demand and count in full). A shaft whose turbines were short of input for 10% or more of last month
+  (one that burns oil by-products) is not steady: Power is worked out without it. Not needed, it is a note; needed for
+  headroom, Watch; needed to meet the peak, or the only one, Critical, with "stabilize it, or add a steady plant". The
+  status says "can give 8 MW now (+8 MW not steady) of 16 MW on paper". A by-product shaft running dry no longer
+  turns the row yellow while the main shaft covers demand.
+- Vitals Food: a rain-fed farm is no longer "Watch at most". When the food relies on it, the level is what it would
+  be without it, and the text says to irrigate it or add an irrigated farm. The scorecard counts such a warning as
+  right (harm would come without the rain), not as a false alarm. Known trade-off: with hysteresis, a stock that
+  hovers at the red line stays Critical up to one lead time after it is past it.
+- Vitals: the steam line now carries its fuel's run-out text (Coal for the boilers), so its level can be read.
 - Vitals: Fuel, Maintenance, Food and every stored supply now run out by what their makers can make now, not by
   what the history says was made. A maker that is working, or idle because its output is full (a backlog), counts at
   full rate; a paused, stopped or broken one counts nothing; a starved one counts nothing while its input sits in

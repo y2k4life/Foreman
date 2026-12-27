@@ -63,7 +63,46 @@ public static class StockSimulator
             HarmDay = harmDay is int harm && harm < days ? harm : null,
             DayChain = dayChain,
             DayReaches = dayReaches,
+            SureHarmDay = SureHarm(stockCase, dayStock),
         };
+    }
+
+    /// <summary>
+    /// For each day: the stock run on with only the makers that are not uncertain, from that day's stock, until it is
+    /// empty (plus the harm delay). Inputs and room are left out: the steady makers make what they made that day.
+    /// </summary>
+    private static int?[]? SureHarm(StockCase stockCase, double[] dayStock)
+    {
+        if (stockCase.Makers is not { } makers || !makers.Any(maker => maker.Uncertain))
+        {
+            return null;
+        }
+
+        // Run on past the end of the case (the makers and the use are functions of the day), so a reading near the end
+        // is judged by when the harm would come, not by the case being over.
+        int days = dayStock.Length;
+        int until = days + 240 * StockRecords.DaysPerMonth;
+        var steady = makers.Where(maker => !maker.Uncertain).ToList();
+        var net = Enumerable.Range(0, until)
+            .Select(day => steady.Where(m => m.State(day) != MakerState.Stopped).Sum(m => m.Made(day)) - (stockCase.Reaches(day) ? stockCase.Used(day) : 0))
+            .ToArray();
+        int harmAfter = (int)Math.Round(stockCase.HarmAfterEmptyMonths * StockRecords.DaysPerMonth);
+        var harm = new int?[days];
+        for (int from = 0; from < days; from++)
+        {
+            double stock = dayStock[from];
+            for (int day = from + 1; day < until; day++)
+            {
+                stock = Math.Min(stockCase.Capacity, stock + net[day]);
+                if (stock < -Empty)
+                {
+                    harm[from] = day + harmAfter;
+                    break;
+                }
+            }
+        }
+
+        return harm;
     }
 
     /// <summary>

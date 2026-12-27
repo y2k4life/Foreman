@@ -233,6 +233,7 @@ internal sealed partial class VitalsReport
 
         supply.Level = worst.Level;
         supply.RealMinutesLeft = worst.RealMinutesLeft;
+        supply.RunOutText = worst.RunOutText;
         string left = worst.RealMinutesLeft is double minutes ? $"empty in {RunOutRules.FormatMinutes(minutes)}" : worst.Stored <= 0 ? "empty" : null;
         supply.Cause = $"{worst.Name} for {makersText}: {JoinWith(", ", Uncapital(worst.Cause), left) ?? "running short"}";
         supply.Fix = worst.Fix;
@@ -306,6 +307,10 @@ internal sealed partial class VitalsReport
     /// <summary>A generator driven by a turbine shaft (the power generators), not one that burns a product or the sun.</summary>
     private bool IsSteamGenerator(string building) =>
         _protos is not null && _protos.All<ElectricityGeneratorFromMechPowerProto>().Any(proto => proto.Id.Value == building);
+
+    /// <summary>A generator that burns a product (diesel generators), as <see cref="FuelGenerators"/> counts them.</summary>
+    private bool IsFuelGenerator(string building) =>
+        _entities.GetAllEntitiesOfType<ElectricityGeneratorFromProduct>().Any(generator => generator.Prototype.Id.Value == building);
 
     #endregion
 

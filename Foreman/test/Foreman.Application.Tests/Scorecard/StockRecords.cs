@@ -29,6 +29,12 @@ public sealed class StockRecords
     /// <summary>The day harm starts: empty plus <see cref="StockCase.HarmAfterEmptyMonths"/>; null when it never does.</summary>
     public int? HarmDay { get; init; }
 
+    /// <summary>
+    /// Per day, when harm would come if the uncertain makers (a rain-fed farm) brought nothing from that day on; null
+    /// when it would not within the case, or the case has no uncertain maker. A warning for relying on them is not false.
+    /// </summary>
+    public int?[]? SureHarmDay { get; init; }
+
     /// <summary>The makers at the end of each day; null without a chain (and for saves, which hold no states).</summary>
     public IReadOnlyList<MakerNow>[]? DayChain { get; init; }
 

@@ -36,10 +36,14 @@ public static class Scorer
         int changes = levels.Skip(1).Where((level, i) => level != levels[i]).Count();
         double hours = days.Count == 0 ? 0 : (days[^1] - days[0] + 1) * minutesPerDay / 60;
         int criticals = levels.Count(level => level == VitalsLevel.Critical);
+        // Harm within the red line (and lead) of a reading makes it right; so does the harm that would come if the
+        // uncertain makers brought nothing from then on (the stock relies on them).
+        double? SureMinutesToHarm(int index) => records.SureHarmDay?[days[index]] is int harm ? (harm - days[index]) * minutesPerDay : null;
+        bool Justified(double? minutes) => minutes is double m && m <= clock.Settings.RedMinutes + leadMinutes;
         int falseCriticals = levels
             .Select((level, index) => (level, index))
             .Count(reading => reading.level == VitalsLevel.Critical
-                && (MinutesToHarm(reading.index) is not double minutes || minutes > clock.Settings.RedMinutes + leadMinutes));
+                && !Justified(MinutesToHarm(reading.index)) && !Justified(SureMinutesToHarm(reading.index)));
 
         int firstWarning = levels.FindIndex(level => level != VitalsLevel.Ok);
         int lastOk = levels.FindLastIndex(level => level == VitalsLevel.Ok);

@@ -176,7 +176,7 @@ public static class SyntheticCases
             Used = _ => 12.4 / Days,
             Makers =
             [
-                Maker("Irrigated farm", day => day % (3 * Days) == 3 * Days - 1 ? 28 : 0, 110.0 / 12),
+                Maker("Irrigated farm", day => day % (3 * Days) == 3 * Days - 1 ? 28 : 0, 28.0 / 3),
                 new MakerCase { Name = "Rain-fed farm", Made = RainFed, Rate = 110.0 / 12, Uncertain = true },
             ],
             LeadMonths = FoodLead,

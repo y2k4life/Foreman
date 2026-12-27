@@ -14,8 +14,8 @@ namespace Foreman.Application.Vitals;
 /// fill at what their own makers make now: the weakest one sets the pace, two links deep. The stock is run forward a
 /// day at a time against the use (the last 6 game months, growing as the last 24 grew when the growth is clear of
 /// the noise, for no longer than those 24 months) until it is empty. The level counts the harm delay (maintenance:
-/// buildings hold their own points) and the lead time (a fix takes that long to work). A rain-fed farm is counted
-/// both ways: if only it keeps the stock up, the level is watch at most.
+/// buildings hold their own points) and the lead time (a fix takes that long to work). A rain-fed farm is uncertain:
+/// when the stock relies on it, the level is what it would be without it, and the text says to make it steady.
 /// </summary>
 public static class ChainRules
 {
@@ -63,7 +63,9 @@ public static class ChainRules
         VitalsLevel sureLevel = Level(sure);
         bool weather = sureLevel > hopedLevel;
         double? months = weather ? sure : hoped;
-        runOut.Level = weather ? (VitalsLevel)Math.Max((int)hopedLevel, Math.Min((int)sureLevel, (int)VitalsLevel.Watch)) : hopedLevel;
+        // Uncertain is not ignored (agreed 2026-12-26): when the stock relies on the uncertain makers, the level is what
+        // it would be without them, and the text says they need to be made steady.
+        runOut.Level = weather ? sureLevel : hopedLevel;
         string basis = $"can make {Number(CanMake(makers, countUncertain: !weather))} a game month now, used {Number(used)}"
             + (growth > 0 ? $" and growing {Number(growth)} a month" : "");
         if (months is not double left || clock.RealMinutes(left) >= RunOutRules.HoldsMinutes)
@@ -76,7 +78,8 @@ public static class ChainRules
         runOut.GameMonthsLeft = Round(left);
         runOut.RealMinutesLeft = Round(minutes);
         runOut.Text = $"{measure}: empty in {RunOutRules.FormatMinutes(minutes)} ({Number(left)} game months at "
-            + $"{RunOutRules.FormatSpeed(clock.Speed)}), {basis}" + (weather ? ", if the rain-fed farms bring nothing" : "");
+            + $"{RunOutRules.FormatSpeed(clock.Speed)}), {basis}"
+            + (weather ? ", if the rain-fed farms bring nothing: it relies on them, so irrigate them or add an irrigated farm" : "");
         return runOut;
     }
 
