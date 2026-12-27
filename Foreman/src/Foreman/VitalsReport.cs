@@ -266,7 +266,6 @@ internal sealed partial class VitalsReport
 
         List<ShaftInfo> generatorShafts = _power.Shafts.Where(shaft => shaft.GeneratorsMaxKw > 0).ToList();
         List<ShaftInfo> idleShafts = _power.Shafts.Where(shaft => shaft.GeneratorsMaxKw <= 0 && shaft.TurbinesMaxKw > 0).ToList();
-        double minCharge = generatorShafts.Count > 0 ? generatorShafts.Min(shaft => shaft.ChargePct) : 100;
         double steamLimit = Math.Min(generatorShafts.Sum(shaft => shaft.TurbinesMaxKw), generatorShafts.Sum(shaft => shaft.GeneratorsMaxKw));
         (double fuelKw, List<string> fuelParts) = FuelGenerators();
         double limit = steamLimit + fuelKw;
@@ -287,17 +286,12 @@ internal sealed partial class VitalsReport
                 $"up to {FormatPower(recent.MissingMaxKw)} missing)");
         }
 
-        if (minCharge < 25)
-        {
-            level = Worse(level, VitalsLevel.Watch);
-            why.Add($"a generator shaft is down to {Format(minCharge)}% charge: the turbines are not keeping up");
-        }
-
-        if ((generatorShafts.Count > 0 || fuelKw > 0) && recent.DemandMaxKw > limit * 0.8)
-        {
-            level = Worse(level, VitalsLevel.Watch);
-            why.Add($"peak demand {FormatPower(recent.DemandMaxKw)} is over 80% of what the generators can give ({FormatPower(limit)})");
-        }
+        // The total the plants can really give now against the peak (agreed 2026-12-26), not each shaft's charge:
+        // a sporadic shaft is not relied on, and relying on it is what the row reports.
+        PowerJudgement judgement = PowerRules.Judge(PowerPlants(generatorShafts, fuelKw, fuelParts), recent.DemandMaxKw);
+        level = Worse(level, judgement.Level);
+        why.AddRange(judgement.Why);
+        why.AddRange(judgement.Notes);
 
         if (idleShafts.Count > 0)
         {
@@ -312,8 +306,12 @@ internal sealed partial class VitalsReport
         }
 
         parts.AddRange(fuelParts);
+        double notSteady = judgement.AllKw - judgement.SteadyKw;
         string status = $"demand {FormatPower(grid.DemandKw)} (peak {FormatPower(recent.DemandMaxKw)} in {recent.Seconds} s)" +
-            (parts.Count > 0 ? $", generators up to {FormatPower(limit)} ({string.Join("; ", parts)})" : "");
+            (parts.Count > 0
+                ? $", generators can give {FormatPower(judgement.SteadyKw)} now" + (notSteady > 0 ? $" (+{FormatPower(notSteady)} not steady)" : "")
+                    + $" of {FormatPower(limit)} on paper ({string.Join("; ", parts)})"
+                : "");
         var row = new VitalsRow("POWER", level, status, JoinOr(why, "met every step; see the power page for each plant"));
 
         // "On paper": the game's capacity counts generators that may lack steam or fuel, and a month's use hides the
@@ -328,6 +326,50 @@ internal sealed partial class VitalsReport
         List<double> headroom = Minus(Series("power.capacity"), used);
         return RunOutRules.Apply(row, LevelRunOut("power headroom on paper", "kW", headroom.LastOrDefault(), headroom, 0, "0 kW"));
     }
+
+    /// <summary>A shaft is sporadic when a turbine on it was short of input for this share of last month, in percent.</summary>
+    private const double SporadicMissingPct = 10;
+
+    /// <summary>
+    /// The plants for the Power rule: each generator shaft at what its generators can give with the turbines that are
+    /// not starved (idle turbines are on demand and count in full); a shaft whose turbines were short of input for part
+    /// of last month is uncertain, counted at what it gives when it gets its input. Then the fuel generators that run,
+    /// and any other producer (solar) at its capacity.
+    /// </summary>
+    private List<PowerPlant> PowerPlants(List<ShaftInfo> shafts, double fuelKw, List<string> fuelParts)
+    {
+        var plants = new List<PowerPlant>();
+        foreach (ShaftInfo shaft in shafts)
+        {
+            List<TurbineInfo> running = shaft.Turbines.Where(turbine => !turbine.Paused).ToList();
+            // Turbines give mechanical power; the generators turn it into electricity at their own ratio.
+            double ratio = shaft.GeneratorsMechKw > 0 ? (double)shaft.GeneratorsMaxKw / shaft.GeneratorsMechKw : 1;
+            double fed = running.Where(turbine => turbine.State != "NotEnoughInput").Sum(turbine => turbine.MaxPowerKw) * ratio;
+            double all = running.Sum(turbine => turbine.MaxPowerKw) * ratio;
+            TurbineInfo shortest = running.OrderByDescending(turbine => turbine.LastMonth?.MissingInput ?? 0).FirstOrDefault();
+            double missing = shortest?.LastMonth?.MissingInput ?? 0;
+            string name = $"shaft {shaft.Id} (turbines {string.Join(", ", shaft.Turbines.Select(turbine => turbine.Id))})";
+            plants.Add(missing >= SporadicMissingPct
+                ? new PowerPlant(name, Math.Min(shaft.GeneratorsMaxKw, all), uncertain: true,
+                    $"its turbines were short of {ProductName(shortest.Input)} {Format(missing)}% of last month")
+                : new PowerPlant(name, Math.Min(shaft.GeneratorsMaxKw, fed)));
+        }
+
+        if (fuelKw > 0)
+        {
+            plants.Add(new PowerPlant(string.Join("; ", fuelParts), fuelKw));
+        }
+
+        foreach (ProducerInfo producer in _power.Producers.Where(p => p.CapacityKw > 0 && !IsSteamGenerator(p.Building) && !IsFuelGenerator(p.Building)))
+        {
+            plants.Add(new PowerPlant($"{producer.Count} {producer.Name}", producer.CapacityKw));
+        }
+
+        return plants;
+    }
+
+    private string ProductName(string id) =>
+        _protos is not null && _protos.TryGetProto(new Proto.ID(id), out ProductProto product) ? product.Strings.Name.TranslatedString : id;
 
     private VitalsRow Maintenance()
     {

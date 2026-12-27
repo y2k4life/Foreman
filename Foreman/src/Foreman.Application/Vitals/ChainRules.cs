@@ -14,8 +14,8 @@ namespace Foreman.Application.Vitals;
 /// fill at what their own makers make now: the weakest one sets the pace, two links deep. The stock is run forward a
 /// day at a time against the use (the last 6 game months, growing as the last 24 grew when the growth is clear of
 /// the noise, for no longer than those 24 months) until it is empty. The level counts the harm delay (maintenance:
-/// buildings hold their own points) and the lead time (a fix takes that long to work). A rain-fed farm is counted
-/// both ways: if only it keeps the stock up, the level is watch at most.
+/// buildings hold their own points) and the lead time (a fix takes that long to work). A rain-fed farm is uncertain:
+/// when the stock relies on it, the level is what it would be without it, and the text says to make it steady.
 /// </summary>
 public static class ChainRules
 {
@@ -30,10 +30,14 @@ public static class ChainRules
     /// <param name="usedMonths">Used each game month, oldest first (the last 24).</param>
     /// <param name="leadMonths">Game months from a fix to supply being back (food 6, others 1).</param>
     /// <param name="harmAfterMonths">Game months from empty to harm (maintenance 6, others 0).</param>
+    /// <param name="storedMonths">The stock each game month, oldest first; with it, makers counted at their observed rate
+    /// keep up while the stock held (they work on demand).</param>
     public static VitalsRunOut Stock(string measure, string unit, double stored, double capacity, IReadOnlyList<double> usedMonths,
-        IReadOnlyList<ChainMaker> makers, double leadMonths, double harmAfterMonths, RunOutClock clock, VitalsLevel max = VitalsLevel.Critical)
+        IReadOnlyList<ChainMaker> makers, double leadMonths, double harmAfterMonths, RunOutClock clock, VitalsLevel max = VitalsLevel.Critical,
+        IReadOnlyList<double>? storedMonths = null)
     {
         (double used, double growth) = Use(usedMonths);
+        (makers, bool onDemand) = OnDemand(makers, storedMonths, used + growth * usedMonths.Count);
         var runOut = new VitalsRunOut
         {
             Measure = measure,
@@ -63,9 +67,12 @@ public static class ChainRules
         VitalsLevel sureLevel = Level(sure);
         bool weather = sureLevel > hopedLevel;
         double? months = weather ? sure : hoped;
-        runOut.Level = weather ? (VitalsLevel)Math.Max((int)hopedLevel, Math.Min((int)sureLevel, (int)VitalsLevel.Watch)) : hopedLevel;
+        // Uncertain is not ignored (agreed 2026-12-26): when the stock relies on the uncertain makers, the level is what
+        // it would be without them, and the text says they need to be made steady.
+        runOut.Level = weather ? sureLevel : hopedLevel;
         string basis = $"can make {Number(CanMake(makers, countUncertain: !weather))} a game month now, used {Number(used)}"
-            + (growth > 0 ? $" and growing {Number(growth)} a month" : "");
+            + (growth > 0 ? $" and growing {Number(growth)} a month" : "")
+            + (onDemand ? "; the stock held, so the makers counted by what they made keep up on demand" : "");
         if (months is not double left || clock.RealMinutes(left) >= RunOutRules.HoldsMinutes)
         {
             runOut.Text = $"{measure}: holds ({basis})";
@@ -76,7 +83,8 @@ public static class ChainRules
         runOut.GameMonthsLeft = Round(left);
         runOut.RealMinutesLeft = Round(minutes);
         runOut.Text = $"{measure}: empty in {RunOutRules.FormatMinutes(minutes)} ({Number(left)} game months at "
-            + $"{RunOutRules.FormatSpeed(clock.Speed)}), {basis}" + (weather ? ", if the rain-fed farms bring nothing" : "");
+            + $"{RunOutRules.FormatSpeed(clock.Speed)}), {basis}"
+            + (weather ? ", if the rain-fed farms bring nothing: it relies on them, so irrigate them or add an irrigated farm" : "");
         return runOut;
     }
 
@@ -94,14 +102,68 @@ public static class ChainRules
             return (used, 0);
         }
 
+        (double slope, double error) = Slope(months);
+        return (used, slope > 2 * error ? slope : 0);
+    }
+
+    /// <summary>
+    /// The stock fell over the months: clear of the noise (its slope under minus twice its standard error) and by more
+    /// than <see cref="FellShare"/> of its mean over them (a stock that held near full falls a little, and that is not
+    /// a decline).
+    /// </summary>
+    public static bool Fell(IReadOnlyList<double> storedMonths)
+    {
+        if (storedMonths.Count < RecentMonths)
+        {
+            return false;
+        }
+
+        (double slope, double error) = Slope(storedMonths);
+        double mean = storedMonths.Average();
+        return slope < -2 * error && -slope * storedMonths.Count > FellShare * Math.Max(1, mean);
+    }
+
+    /// <summary>A fall over the months smaller than this share of the mean stock is a stock that held.</summary>
+    private const double FellShare = 0.05;
+
+    /// <summary>
+    /// Makers counted at their observed rate work on demand while the stock held: they made what was used, so their
+    /// rate is the use, not their limit. They are raised to cover the use (and its growth) the others leave; when the
+    /// stock fell, what they made is all they can, and a real decline shows.
+    /// </summary>
+    private static (IReadOnlyList<ChainMaker> Makers, bool OnDemand) OnDemand(IReadOnlyList<ChainMaker> makers, IReadOnlyList<double>? storedMonths, double useAtMost)
+    {
+        List<ChainMaker> observed = makers.Where(maker => maker.Observed && maker.State == ChainMakerState.Making).ToList();
+        double observedRate = observed.Sum(maker => maker.PerMonth);
+        if (observed.Count == 0 || observedRate <= 0 || storedMonths is null || storedMonths.Count < RecentMonths || Fell(storedMonths))
+        {
+            return (makers, false);
+        }
+
+        double others = makers.Where(maker => !observed.Contains(maker) && Counts(maker, countUncertain: false)).Sum(maker => maker.PerMonth);
+        double need = useAtMost - others;
+        if (need <= observedRate)
+        {
+            return (makers, false);
+        }
+
+        double scale = need / observedRate;
+        return (makers
+            .Select(maker => observed.Contains(maker)
+                ? new ChainMaker(maker.Name, maker.State, maker.PerMonth * scale, maker.Uncertain, maker.Inputs, observed: true)
+                : maker)
+            .ToList(), true);
+    }
+
+    private static (double Slope, double Error) Slope(IReadOnlyList<double> months)
+    {
         int n = months.Count;
         double meanX = (n - 1) / 2.0;
         double meanY = months.Average();
         double sxx = months.Select((_, x) => (x - meanX) * (x - meanX)).Sum();
         double slope = months.Select((y, x) => (x - meanX) * (y - meanY)).Sum() / sxx;
         double residuals = months.Select((y, x) => Math.Pow(y - meanY - slope * (x - meanX), 2)).Sum();
-        double error = Math.Sqrt(residuals / (n - 2) / sxx);
-        return (used, slope > 2 * error ? slope : 0);
+        return (slope, Math.Sqrt(residuals / Math.Max(1, n - 2) / sxx));
     }
 
     /// <summary>

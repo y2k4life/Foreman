@@ -99,6 +99,39 @@ public sealed class ChainRulesTests
         Assert.Null(ChainRules.MonthsToEmpty(413, 450, 5.8, 0.2, assembly, 180, countUncertain: true, growthMonths: 24));
     }
 
+    // Seen in game 2026-12-26: Coal mined by excavators on demand, the stock flat at about 2400 for 24 months, used 30 to
+    // 90 a month (the last 24 months from the game's history).
+    private static readonly double[] s_coalUsed = [50, 36, 49, 59, 44, 53, 31, 45, 43, 50, 36, 52, 49, 53, 55, 46, 77, 42, 76, 64, 80, 52, 77, 54];
+
+    private static readonly double[] s_coalStored = [2421, 2414, 2413, 2398, 2407, 2412, 2407, 2406, 2411, 2416, 2406, 2402, 2415, 2400, 2403, 2405, 2408, 2387, 2382, 2401, 2401, 2400, 2394, 2378];
+
+    [Fact]
+    public void ExcavatorsOnDemandKeepUpWhileTheStockHeld()
+    {
+        // Counted at what they dug lately (49.5), under the use (about 64 and growing): read as a shortage before.
+        ChainMaker[] excavators = [new ChainMaker("Small excavator", ChainMakerState.Making, 49.5, observed: true)];
+
+        VitalsRunOut runOut = ChainRules.Stock("Coal stock", "units", 2378, 2400, s_coalUsed, excavators, 1, 0, RunOutClock.At(3),
+            storedMonths: s_coalStored);
+
+        Assert.Equal(VitalsLevel.Ok, runOut.Level);
+        Assert.Contains("keep up on demand", runOut.Text);
+    }
+
+    [Fact]
+    public void ExcavatorsCountWhatTheyDugWhenTheStockFell()
+    {
+        // The same use, but the stock fell 20 a month: what they dug is all they can; the decline shows.
+        double[] falling = Enumerable.Range(0, 24).Select(month => 2400.0 - 20 * month).ToArray();
+        ChainMaker[] excavators = [new ChainMaker("Small excavator", ChainMakerState.Making, 49.5, observed: true)];
+
+        VitalsRunOut runOut = ChainRules.Stock("Coal stock", "units", falling[^1], 2400, s_coalUsed, excavators, 1, 0, RunOutClock.At(3),
+            storedMonths: falling);
+
+        Assert.NotEqual(VitalsLevel.Ok, runOut.Level);
+        Assert.DoesNotContain("on demand", runOut.Text);
+    }
+
     [Theory]
     [InlineData(10, 10, 2, true)] // at capacity
     [InlineData(10, 9, 2, true)] // the next batch of 2 does not fit: the game stops it here

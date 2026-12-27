@@ -18,14 +18,22 @@ public enum ChainMakerState
 /// <summary>A maker of a stock as it is now: the first link of the chain (<see cref="ChainRules"/>).</summary>
 public sealed class ChainMaker
 {
-    public ChainMaker(string name, ChainMakerState state, double perMonth, bool uncertain = false, IReadOnlyList<ChainUse>? inputs = null)
+    public ChainMaker(string name, ChainMakerState state, double perMonth, bool uncertain = false, IReadOnlyList<ChainUse>? inputs = null,
+        bool observed = false)
     {
         Name = name;
         State = state;
         PerMonth = perMonth;
         Uncertain = uncertain;
         Inputs = inputs ?? new List<ChainUse>();
+        Observed = observed;
     }
+
+    /// <summary>
+    /// Its rate is what it made lately (an excavator, the game's flow records), not what it could: when it works on
+    /// demand (it waits while the stock is full), that is the use, not its limit.
+    /// </summary>
+    public bool Observed { get; }
 
     public string Name { get; }
 

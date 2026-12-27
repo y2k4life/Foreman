@@ -44,6 +44,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Vitals Power: judged by the total the plants can really give now against the peak, not by each shaft's charge or
+  the capacity on paper. A shaft counts what its generators can give with the turbines that are not starved (idle
+  turbines are on demand and count in full). A shaft whose turbines were short of input for 10% or more of last month
+  (one that burns oil by-products) is not steady: Power is worked out without it. Not needed, it is a note; needed for
+  headroom, Watch; needed to meet the peak, or the only one, Critical, with "stabilize it, or add a steady plant". The
+  status says "can give 8 MW now (+8 MW not steady) of 16 MW on paper". A by-product shaft running dry no longer
+  turns the row yellow while the main shaft covers demand. The same test for boilers: the fuel of boilers short of
+  input 10%+ of last month (gas boilers on Light oil) no longer sets the steam level ("Light oil for 2 Boiler (gas)s:
+  empty" made the row red); the coal boilers' fuel still does.
+- Vitals Food: a rain-fed farm is no longer "Watch at most". When the food relies on it, the level is what it would
+  be without it, and the text says to irrigate it or add an irrigated farm. The scorecard counts such a warning as
+  right (harm would come without the rain), not as a false alarm. Known trade-off: with hysteresis, a stock that
+  hovers at the red line stays Critical up to one lead time after it is past it.
+- Vitals: the steam line now carries its fuel's run-out text (Coal for the boilers), so its level can be read.
 - Vitals: Fuel, Maintenance, Food and every stored supply now run out by what their makers can make now, not by
   what the history says was made. A maker that is working, or idle because its output is full (a backlog), counts at
   full rate; a paused, stopped or broken one counts nothing; a starved one counts nothing while its input sits in
@@ -79,6 +93,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Vitals: Coal mined by excavators read "empty in ~20 min" while the stock held at about 2400 for two years.
+  Excavators are counted at what they dug lately, and on demand that is the use, not their limit. While the stock held
+  (it did not fall by more than 5% over the months), such makers now keep up with the use; when it falls, what they
+  dug is all they can, and the decline shows.
+- Vitals Power: paused generators that are not needed (the others cover demand) are a note with their fix, not
+  Watch; they are still Critical while demand is not met.
+- Vitals: a maker full of its own product was given as the cause of a shortage ("Diesel made but not reaching
+  storage: Distillation (stage II) is full of it") while its tanks and the fuel station were full too. A backlog is
+  not a cause: it is now one only when something that needs the product is starved of it (a consumer short of it, a
+  vehicle out of that fuel). Otherwise the cause is the use ("Used faster than it is made") and the fix more makers.
 - Vitals: a supply whose use grew for a while was red while its makers stayed ahead (Electronics, 413 held, made 12
   a month, used 6 and growing 0.2 a month, at 3x). The run-out stretched 24 months of growth over the 180 game months
   it looks ahead at 3x; growth now counts for no longer than the 24 months it was seen over. New scorecard case:

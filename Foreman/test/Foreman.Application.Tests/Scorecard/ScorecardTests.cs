@@ -151,11 +151,15 @@ public sealed class ScorecardTests
     }
 
     [Fact]
-    public void ChainHoldsARainFedFarmAtWatchAtMost()
+    public void ChainWarnsInFullWhenTheFoodReliesOnARainFedFarm()
     {
+        // Agreed 2026-12-26: uncertain is not ignored. The irrigated farm alone (9.2 a month) does not feed the 12.4
+        // eaten: without the rain, the food runs out, so at 3x the level is what it would be without the rain-fed farm
+        // (Critical while that is under the red line), and every such Critical is right, not a false alarm.
         CaseScore score = Scorer.Score(StockSimulator.Run(Case("Food: rain-fed farm beside an irrigated one")), new ChainMethod(), 3);
 
-        Assert.Equal(0, score.CriticalReadings);
+        Assert.True(score.CriticalReadings > 0);
+        Assert.Equal(0, score.FalseCriticalReadings);
     }
 
     [Fact]

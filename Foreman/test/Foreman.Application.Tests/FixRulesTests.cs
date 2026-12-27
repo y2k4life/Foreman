@@ -180,6 +180,19 @@ public sealed class FixRulesTests
     }
 
     [Fact]
+    public void MainProductFullWithNobodyStarvedIsABacklogNotACause()
+    {
+        // Seen in game 2026-12-26: Distillation II full of Diesel, its tanks and the fuel station full, nothing short of
+        // Diesel; used 50 a month against 36 it can make. The cause is the use, the fix one more distiller.
+        var distillers = new List<MakerState> { new MakerState("DistillationT2", "Distillation (stage II)", MakerState.MainOutputFull, false, 36, fullOutputName: "Diesel") };
+
+        Assert.Equal("Used faster than it is made", FixRules.CauseOf(distillers, "used", 36, 50, 829, consumersStarved: false));
+        VitalsSupplyFix fix = FixRules.Choose(distillers, 50 - 36, null, consumersStarved: false)!;
+        Assert.Equal(VitalsFixAction.AddBuildings, fix.Action);
+        Assert.Equal(1, fix.Count);
+    }
+
+    [Fact]
     public void ByProductFullStopsTheRecipe()
     {
         var distiller = new List<MakerState> { new MakerState("BasicDieselDistiller", "Basic distiller", "OutputFull", false, 81, fullOutputName: "Waste water") };

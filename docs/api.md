@@ -83,8 +83,8 @@ Real responses from a game in progress, shortened (`...` marks what was cut).
     {
       "area": "POWER",
       "level": "watch",
-      "status": "demand 3.34 MW (peak 5.46 MW in 60 s), generators up to 32 MW if the boilers give enough steam",
-      "why": "a generator shaft is down to 22.3% charge: the turbines are not keeping up"
+      "status": "demand 3.34 MW (peak 5.46 MW in 60 s), generators can give 6 MW now (+8 MW not steady) of 16 MW on paper (16 MW from steam, if the boilers give enough)",
+      "why": "peak demand 5.46 MW is over 80% of what the generators can give (6 MW)"
     },
     {
       "area": "MAINTENANCE",

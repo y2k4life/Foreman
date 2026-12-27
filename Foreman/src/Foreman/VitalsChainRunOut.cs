@@ -47,7 +47,7 @@ internal sealed partial class VitalsReport
     {
         List<ChainMaker> makers = ChainMakersFor(product, 1, new Dictionary<ProductProto, ChainInput>());
         VitalsRunOut runOut = makers.Count > 0
-            ? ChainRules.Stock(measure, "units", stored, double.MaxValue, months.Used, makers, ShortLeadMonths, 0, _clock, max)
+            ? ChainRules.Stock(measure, "units", stored, double.MaxValue, months.Used, makers, ShortLeadMonths, 0, _clock, max, months.Stored)
             : StockRunOut(measure, "units", stored, months.Made, months.Used, months.Stored, max);
         return Held($"supply.{product.Id.Value}.{max}", runOut, ShortLeadMonths);
     }
@@ -121,7 +121,7 @@ internal sealed partial class VitalsReport
     {
         var makers = new List<ChainMaker>();
         double madeLastMonth = BalanceOf(product).LastMonthMade;
-        foreach ((MakerState state, MachineRecipeBinding? binding, bool rainFed) in MakerEntries(product))
+        foreach ((MakerState state, MachineRecipeBinding? binding, bool rainFed, bool observed) in MakerEntries(product))
         {
             var uses = new List<ChainUse>();
             double outputs = binding?.Recipe.AllOutputs.AsEnumerable().Where(o => o.Product == product).Sum(o => o.Quantity.Value) ?? 0;
@@ -142,7 +142,7 @@ internal sealed partial class VitalsReport
                 }
             }
 
-            makers.Add(new ChainMaker(state.Name, ChainStateOf(state, rainFed), state.PerMonthAtFull * scale, rainFed, uses));
+            makers.Add(new ChainMaker(state.Name, ChainStateOf(state, rainFed), state.PerMonthAtFull * scale, rainFed, uses, observed));
         }
 
         return makers;
@@ -160,7 +160,7 @@ internal sealed partial class VitalsReport
             return known;
         }
 
-        List<(MakerState State, MachineRecipeBinding? Binding, bool RainFed)> makers = MakerEntries(product);
+        List<(MakerState State, MachineRecipeBinding? Binding, bool RainFed, bool Observed)> makers = MakerEntries(product);
         ChainInput input = null;
         if (makers.Count > 0)
         {
