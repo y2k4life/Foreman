@@ -267,7 +267,7 @@ public sealed class FixRulesTests
         Assert.Equal("Farm (Potato) has no irrigation: crops die in dry weather", FixRules.CauseOf(farms, "eaten", 0, 3.8, 80));
         VitalsSupplyFix fix = FixRules.Choose(farms, 3.8, null, irrigatedFarm: ("FarmT2", "Irrigated farm"))!;
         Assert.Equal(VitalsFixAction.Restore, fix.Action);
-        Assert.Equal("no irrigation, so build an irrigated farm (Irrigated farm) and grow the same crop there", fix.Reason);
+        Assert.Equal("no irrigation, so build a new Irrigated farm and grow the same crop there", fix.Reason);
         Assert.Equal("no irrigation, so wait for rain, or research an irrigated farm", FixRules.Choose(farms, 3.8, null)!.Reason);
     }
 

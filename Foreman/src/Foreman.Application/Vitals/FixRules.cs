@@ -126,7 +126,7 @@ public static class FixRules
                 ? $"move {by} away: pipe it to a dump, a treatment plant or a tank"
                 : RainFedOutOfWater(stopped)
                     ? irrigatedFarm is (string _, string farm)
-                        ? $"no irrigation, so build an irrigated farm ({farm}) and grow the same crop there"
+                        ? $"no irrigation, so build a new {farm} and grow the same crop there"
                         : "no irrigation, so wait for rain, or research an irrigated farm"
                     : s_stopped[stopped.Key].ToDo;
             return fix;

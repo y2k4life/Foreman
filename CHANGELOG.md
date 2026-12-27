@@ -49,7 +49,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Vitals Food: a farm with no irrigation out of water was "out of water: irrigate it or wait for rain", but it cannot
   be irrigated. Now the cause is "Farm (Potato) has no irrigation: crops die in dry weather" and the fix "no
-  irrigation, so build an irrigated farm and grow the same crop there" (only when one is unlocked; else "wait for
+  irrigation, so build a new Irrigated farm and grow the same crop there" (only when one is unlocked; else "wait for
   rain, or research an irrigated farm"). An irrigated farm out of water keeps "irrigate it".
 - Vitals Food: with every Food market paused (Critical: the food is in storage, nobody can get it), the market card
   now says why ("Food market (2 of 2) paused: people cannot get the food") and gives the fix "Unpause 2 Food market

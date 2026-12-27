@@ -1136,8 +1136,8 @@ function demoVitals(): Vitals {
     {
       id: "FoodCategory_Carbs", name: "Carbs",
       impact: ["No Carbs on sale", "−4% health a month", "Its people eat Protein and Vitamins instead"],
-      cause: "Farm (Corn) (1 of 2) fertility too low",
-      fix: { action: "restore", building: "FarmT1", buildingName: "Farm (Corn)", count: 1, of: 2, reason: "feed it fertilizer", product: "Product_Corn", productName: "Corn" },
+      cause: "Farm (Potato) has no irrigation: crops die in dry weather",
+      fix: { action: "restore", building: "FarmT1", buildingName: "Farm (Potato)", count: 1, of: 1, reason: "no irrigation, so build a new Irrigated farm and grow the same crop there", product: "Product_Potato", productName: "Potato" },
     },
     { id: "FoodCategory_Vitamins", name: "Vitamins", impact: ["No Vitamins on sale", "−4% health a month"] },
   ]
