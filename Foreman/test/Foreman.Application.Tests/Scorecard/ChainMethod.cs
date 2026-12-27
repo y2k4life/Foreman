@@ -41,5 +41,15 @@ public sealed class ChainMethod : IStockMethod
         },
         maker.Rate,
         maker.Uncertain,
-        maker.Inputs.Select(input => new ChainUse(new ChainInput(input.Name, input.Stock, input.Rate), input.PerUnit)).ToList());
+        maker.Inputs.Select(Use).ToList());
+
+    /// <summary>
+    /// An input with its own inputs, as far as the case goes (one judgment per chain): its makers at full rate unless
+    /// stopped, limited by what they run on; without inputs of its own, what they make now.
+    /// </summary>
+    private static ChainUse Use(InputNow input) => new(
+        input.Inputs.Count > 0
+            ? new ChainInput(input.Name, input.Stock, input.FullRate, input.OtherUse, input.Inputs.Select(Use).ToList())
+            : new ChainInput(input.Name, input.Stock, input.Rate, input.OtherUse),
+        input.PerUnit);
 }

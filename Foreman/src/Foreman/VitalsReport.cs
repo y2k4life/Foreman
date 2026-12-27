@@ -112,6 +112,38 @@ internal sealed partial class VitalsReport
 
     }
 
+    /// <summary>Rows whose own run-out is the chain's: the stock followed up through its makers' inputs.</summary>
+    private static readonly HashSet<string> s_ownChainRows = new HashSet<string> { "MAINTENANCE", "FOOD" };
+
+    /// <summary>
+    /// The supply cards of a row judged by its own chain run-out show no worse than the row. A provider worse than its
+    /// supplies for a reason of its own (every food market paused) still raises the row: that is now, not a run-out.
+    /// </summary>
+    private static void CapSupplies(List<VitalsDemand> demands, VitalsRow row)
+    {
+        List<VitalsProvider> providers = demands.Where(demand => demand.Area == row.Area).SelectMany(demand => demand.Providers).ToList();
+        foreach (VitalsProvider provider in providers)
+        {
+            VitalsLevel supplies = provider.Supplies.Select(supply => supply.Level).DefaultIfEmpty(VitalsLevel.Ok).Max();
+            if (provider.Level > supplies)
+            {
+                row.Level = Worse(row.Level, provider.Level);
+            }
+        }
+
+        foreach (VitalsProvider provider in providers)
+        {
+            VitalsLevel supplies = provider.Supplies.Select(supply => supply.Level).DefaultIfEmpty(VitalsLevel.Ok).Max();
+            VitalsLevel own = provider.Level > supplies ? provider.Level : VitalsLevel.Ok;
+            foreach (VitalsSupply supply in provider.Supplies)
+            {
+                supply.Level = supply.Level > row.Level ? row.Level : supply.Level;
+            }
+
+            provider.Level = Worse(own, provider.Supplies.Select(supply => supply.Level).DefaultIfEmpty(VitalsLevel.Ok).Max());
+        }
+    }
+
     public VitalsResponse Build()
     {
         List<VitalsDemand> demands = Demands();
@@ -129,10 +161,19 @@ internal sealed partial class VitalsReport
             Waste(),
         };
 
-        // A row is at least as bad as what it runs on: diesel for the generators, Mechanical Parts for the depots.
+        // A row is at least as bad as what it runs on: diesel for the generators. One judgment per chain (2026-12-26):
+        // a row whose own run-out follows its chain up (the maintenance pools, food) is not raised by its supply cards
+        // again; they explain it, so none of them shows worse than the row.
         foreach (VitalsRow row in rows)
         {
-            row.Level = Worse(row.Level, ChainLevel(row.Area));
+            if (s_ownChainRows.Contains(row.Area))
+            {
+                CapSupplies(demands, row);
+            }
+            else
+            {
+                row.Level = Worse(row.Level, ChainLevel(row.Area));
+            }
         }
 
         List<string> attention = rows

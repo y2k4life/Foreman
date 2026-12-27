@@ -133,6 +133,25 @@ public sealed class ChainRulesTests
     }
 
     [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void MaintenanceFollowsMechanicalPartsUpToIron(double speed)
+    {
+        // Seen in game 2026-12-26: the pool said "holds" while Mechanical Parts said "empty in ~74 min". Iron is used
+        // faster than made (40.7 made, 31.8 to others); the Parts makers starve once it is gone, then the depots.
+        var iron = new ChainInput("Iron", 503, 40.7, othersPerMonth: 31.8);
+        var parts = new ChainInput("Mechanical Parts", 419, 36, othersPerMonth: 5.7, inputs: [new ChainUse(iron, 1)]);
+        ChainMaker[] depots = [new ChainMaker("Maintenance depot", ChainMakerState.Making, 440, inputs: [new ChainUse(parts, 15.0 / 263)])];
+        double[] used = Enumerable.Repeat(263.0, 24).ToArray();
+
+        VitalsRunOut runOut = ChainRules.Stock("Maintenance I", "points", 2514, 2640, used, depots, 1, 6, RunOutClock.At(speed));
+
+        Assert.NotNull(runOut.GameMonthsLeft);
+        Assert.Contains("it starts at Iron", runOut.Text);
+        Assert.Equal(speed == 1 ? VitalsLevel.Ok : VitalsLevel.Watch, runOut.Level);
+    }
+
+    [Theory]
     [InlineData(10, 10, 2, true)] // at capacity
     [InlineData(10, 9, 2, true)] // the next batch of 2 does not fit: the game stops it here
     [InlineData(10, 8, 2, false)] // room for one more batch

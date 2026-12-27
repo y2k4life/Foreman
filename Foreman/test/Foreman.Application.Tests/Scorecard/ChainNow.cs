@@ -26,4 +26,13 @@ public sealed class InputNow
 
     /// <summary>What its makers make in a game month now: 0 when they are stopped.</summary>
     public required double Rate { get; init; }
+
+    /// <summary>What its makers make in a game month while not stopped (short of their own inputs too).</summary>
+    public double FullRate { get; init; }
+
+    /// <summary>What the other users of it take in a game month now.</summary>
+    public double OtherUse { get; init; }
+
+    /// <summary>What its makers run on, as the reading sees them now: the next link.</summary>
+    public IReadOnlyList<InputNow> Inputs { get; init; } = [];
 }

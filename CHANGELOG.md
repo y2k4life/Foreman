@@ -44,6 +44,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Vitals: one judgment per chain. The Maintenance row said its pool "holds" while its Mechanical Parts card said
+  "empty in ~74 min": the pool's run-out looked two links deep, the card three. The run-out now follows the chain up
+  through inputs of inputs (up to 4 links: the pool, the depots, Mechanical Parts, Iron), with what other buildings
+  take of each, and names where the shortage starts ("it starts at Iron, empty in N game months"). The Maintenance and
+  Food rows take only that run-out; their supply cards explain it and show no worse. Scorecard: a three-link case from
+  the save went from OK for 15 minutes then 202 false Criticals to a Watch 61 minutes before harm and no false ones.
 - Vitals Power: judged by the total the plants can really give now against the peak, not by each shaft's charge or
   the capacity on paper. A shaft counts what its generators can give with the turbines that are not starved (idle
   turbines are on demand and count in full). A shaft whose turbines were short of input for 10% or more of last month

@@ -55,19 +55,30 @@ public sealed class ChainMaker
 /// </summary>
 public sealed class ChainInput
 {
-    public ChainInput(string name, double stock, double perMonth)
+    public ChainInput(string name, double stock, double perMonth, double othersPerMonth = 0, IReadOnlyList<ChainUse>? inputs = null)
     {
         Name = name;
         Stock = stock;
         PerMonth = perMonth;
+        OthersPerMonth = othersPerMonth;
+        Inputs = inputs ?? new List<ChainUse>();
     }
 
     public string Name { get; }
 
     public double Stock { get; }
 
-    /// <summary>What its makers make for these makers a game month now (after its other uses); 0 when they are stopped.</summary>
+    /// <summary>
+    /// What its makers make a game month now; 0 when they are stopped. Without <see cref="OthersPerMonth"/> it is what
+    /// they make for these makers (after its other uses).
+    /// </summary>
     public double PerMonth { get; }
+
+    /// <summary>What its other users take a game month: taken from its stock before these makers draw on it.</summary>
+    public double OthersPerMonth { get; }
+
+    /// <summary>What its own makers run on, each per unit of it: the next link up the chain (one judgment per chain).</summary>
+    public IReadOnlyList<ChainUse> Inputs { get; }
 }
 
 /// <summary>An input as one maker takes it: the input and how much of it one unit made takes.</summary>

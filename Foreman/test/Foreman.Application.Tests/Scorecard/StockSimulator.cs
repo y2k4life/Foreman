@@ -13,7 +13,7 @@ public static class StockSimulator
         var dayStock = new double[days];
         var dayReaches = new bool[days];
         IReadOnlyList<MakerNow>[]? dayChain = stockCase.Makers is null ? null : new IReadOnlyList<MakerNow>[days];
-        double[][] inputs = (stockCase.Makers ?? []).Select(maker => maker.Inputs.Select(input => input.Start).ToArray()).ToArray();
+        InputStock[][] inputs = (stockCase.Makers ?? []).Select(maker => maker.Inputs.Select(InputStock.Of).ToArray()).ToArray();
         double stock = stockCase.Start;
         int? emptyDay = null;
         for (int day = 0; day < days; day++)
@@ -109,18 +109,17 @@ public static class StockSimulator
     /// One day of the chain: the inputs' makers add to their stocks, then each maker makes what its inputs and the room
     /// allow, and takes its inputs for it. Returns what was made and the makers as they ended the day.
     /// </summary>
-    private static (double Made, IReadOnlyList<MakerNow> Chain) Make(StockCase stockCase, int day, double room, double[][] inputs)
+    private static (double Made, IReadOnlyList<MakerNow> Chain) Make(StockCase stockCase, int day, double room, InputStock[][] inputs)
     {
         double made = 0;
         var chain = new List<MakerNow>();
         for (int m = 0; m < stockCase.Makers!.Count; m++)
         {
             MakerCase maker = stockCase.Makers[m];
-            double[] stocks = inputs[m];
-            for (int i = 0; i < maker.Inputs.Count; i++)
+            InputStock[] stocks = inputs[m];
+            foreach (InputStock input in stocks)
             {
-                InputCase input = maker.Inputs[i];
-                stocks[i] += input.Working(day) ? input.Rate(day) / StockRecords.DaysPerMonth : 0;
+                input.Day(day);
             }
 
             MakerState state = maker.State(day);
@@ -129,13 +128,13 @@ public static class StockSimulator
                 double want = maker.Made(day);
                 double need = want > 0 ? want : maker.Rate / StockRecords.DaysPerMonth;
                 bool starved = maker.Inputs
-                    .Select((input, i) => !input.Reachable(day) || stocks[i] < input.PerUnit * need - Empty)
+                    .Select((input, i) => !input.Reachable(day) || stocks[i].Stock < input.PerUnit * need - Empty)
                     .Any(missing => missing);
                 double can = want;
                 for (int i = 0; i < maker.Inputs.Count; i++)
                 {
                     InputCase input = maker.Inputs[i];
-                    can = Math.Min(can, input.Reachable(day) ? stocks[i] / input.PerUnit : 0);
+                    can = Math.Min(can, input.Reachable(day) ? stocks[i].Stock / input.PerUnit : 0);
                 }
 
                 if (can > room)
@@ -150,7 +149,7 @@ public static class StockSimulator
 
                 for (int i = 0; i < maker.Inputs.Count; i++)
                 {
-                    stocks[i] -= can * maker.Inputs[i].PerUnit;
+                    stocks[i].Stock -= can * maker.Inputs[i].PerUnit;
                 }
 
                 made += can;
@@ -163,17 +162,74 @@ public static class StockSimulator
                 State = state,
                 Rate = maker.Rate,
                 Uncertain = maker.Uncertain,
-                Inputs = maker.Inputs.Select((input, i) => new InputNow
-                {
-                    Name = input.Name,
-                    PerUnit = input.PerUnit,
-                    Stock = stocks[i],
-                    Rate = input.Working(day) ? input.Rate(day) : 0,
-                }).ToList(),
+                Inputs = stocks.Select(input => input.Now(day)).ToList(),
             });
         }
 
         return (made, chain);
+    }
+
+    /// <summary>
+    /// An input's stock as the days go: its makers make their rate, as far as their own inputs allow (taking them),
+    /// then the other users take theirs; what is left is there for the maker above.
+    /// </summary>
+    private sealed class InputStock
+    {
+        private InputStock(InputCase input)
+        {
+            Case = input;
+            Stock = input.Start;
+            Inputs = input.Inputs.Select(Of).ToArray();
+        }
+
+        public InputCase Case { get; }
+
+        public double Stock { get; set; }
+
+        public InputStock[] Inputs { get; }
+
+        /// <summary>Its makers were short of their own inputs today.</summary>
+        public bool Starved { get; private set; }
+
+        public static InputStock Of(InputCase input) => new(input);
+
+        public void Day(int day)
+        {
+            foreach (InputStock input in Inputs)
+            {
+                input.Day(day);
+            }
+
+            double full = Case.Working(day) ? Case.Rate(day) / StockRecords.DaysPerMonth : 0;
+            double can = full;
+            foreach (InputStock input in Inputs)
+            {
+                can = Math.Min(can, input.Case.Reachable(day) ? input.Stock / input.Case.PerUnit : 0);
+            }
+
+            // Short of its own inputs it is starved, as the game shows it; short of room it waits (a backlog).
+            Starved = can < full - Empty;
+            can = Math.Min(can, Math.Max(0, Case.Capacity - Stock));
+
+            foreach (InputStock input in Inputs)
+            {
+                input.Stock -= can * input.Case.PerUnit;
+            }
+
+            Stock += can;
+            Stock = Math.Max(0, Stock - Case.OtherUse(day) / StockRecords.DaysPerMonth);
+        }
+
+        public InputNow Now(int day) => new()
+        {
+            Name = Case.Name,
+            PerUnit = Case.PerUnit,
+            Stock = Stock,
+            Rate = Case.Working(day) && !Starved ? Case.Rate(day) : 0,
+            FullRate = Case.Working(day) ? Case.Rate(day) : 0,
+            OtherUse = Case.OtherUse(day),
+            Inputs = Inputs.Select(input => input.Now(day)).ToList(),
+        };
     }
 
     private static IEnumerable<double> Month(double[] values, int month) =>
