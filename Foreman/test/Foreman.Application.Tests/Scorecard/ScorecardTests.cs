@@ -304,6 +304,28 @@ public sealed class ScorecardTests
     }
 
     [Fact]
+    public void SavedFoodNotEatenWithFoodInStorageIsHarm()
+    {
+        // Found 2026-12-22 in late-paused: the markets paused, nothing eaten for months while food sat in storage.
+        SavedStock food = Stock("food", 40, peopleDays: 1);
+        var used = food.Months.Used.ToList();
+        for (int month = 30; month < 40; month++)
+        {
+            used[month] = 0;
+        }
+
+        var unfed = new SavedStock
+        {
+            Product = food.Product, Kind = food.Kind, PeopleDaysPerUnit = 1, Capacity = 0, Days = food.Days,
+            Months = new SavedSeries { Made = food.Months.Made, Used = used, Stored = food.Months.Stored },
+        };
+
+        Assert.Equal(30 * 30, SavedCases.Build(Capture(1), unfed, feedsEveryone: true).Records.HarmDay);
+        // One food among others not eaten: people may eat the others; not harm.
+        Assert.Null(SavedCases.Build(Capture(1), unfed).Records.HarmDay);
+    }
+
+    [Fact]
     public void SavedEmptinessBeforeTheWarmUpIsNotHarm()
     {
         // Empty in month 10, refilled after: only empties after 24 months of history count.
