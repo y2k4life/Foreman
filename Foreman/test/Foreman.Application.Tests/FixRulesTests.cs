@@ -240,6 +240,25 @@ public sealed class FixRulesTests
     }
 
     [Fact]
+    public void EveryFoodMarketPausedIsUnpaused()
+    {
+        // The Food row is Critical with every market paused (the food is in storage, nobody can get it): the market
+        // card gets the same fix as paused makers.
+        var markets = new List<MakerState>
+        {
+            new MakerState("SettlementFoodModule", "Food market", "Paused", true, 0),
+            new MakerState("SettlementFoodModule", "Food market", "Paused", true, 0),
+        };
+
+        VitalsSupplyFix fix = FixRules.Choose(markets, 0, null)!;
+
+        Assert.Equal(VitalsFixAction.Unpause, fix.Action);
+        Assert.Equal("Food market", fix.BuildingName);
+        Assert.Equal(2, fix.Count);
+        Assert.Equal(2, fix.Of);
+    }
+
+    [Fact]
     public void ByProductFullStopsTheRecipe()
     {
         var distiller = new List<MakerState> { new MakerState("BasicDieselDistiller", "Basic distiller", "OutputFull", false, 81, fullOutputName: "Waste water") };

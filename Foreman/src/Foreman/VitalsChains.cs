@@ -10,6 +10,7 @@ using Mafi;
 using Mafi.Base;
 using Mafi.Base.Prototypes.Machines.PowerGenerators;
 using Mafi.Core.Buildings.FuelStations;
+using Mafi.Core.Buildings.Settlements;
 using Mafi.Core.Buildings.Storages;
 using Mafi.Collections;
 using Mafi.Core.Entities;
@@ -576,8 +577,21 @@ internal sealed partial class VitalsReport
             Count = markets,
             Working = open,
             Output = Math.Round(foods.Sum(food => food.Eaten), 2),
-            Note = markets > 0 && open == 0 ? $"all {markets} paused: nobody gets the food in storage" : $"feeds {_population.Population} people",
+            Note = markets > 0 && open == 0 ? $"all {markets} paused: nobody gets the food in storage"
+                : open < markets ? $"{markets - open} of {markets} paused; feeds {_population.Population} people"
+                : $"feeds {_population.Population} people",
         };
+        if (markets > 0 && open == 0)
+        {
+            // Every market paused: the food is there but nobody can get it. The fix is the same rule as paused makers.
+            List<MakerState> states = _entities.GetAllEntitiesOfType<SettlementFoodModule>().Where(m => m.IsConstructed)
+                .Select(m => new MakerState(m.Prototype.Id.Value, m.Prototype.Strings.Name.TranslatedString, "Paused", m.IsPaused, 0))
+                .ToList();
+            market.Building = states.Count > 0 ? states[0].Building : "";
+            market.Name = states.Count > 0 ? states[0].Name : market.Name;
+            market.Cause = $"{market.Name} ({markets} of {markets}) paused: people cannot get the food";
+            market.Fix = FixRules.Choose(states, 0, null);
+        }
 
         foreach (IGrouping<string, FoodBalance> group in foods.GroupBy(food => food.Category))
         {
