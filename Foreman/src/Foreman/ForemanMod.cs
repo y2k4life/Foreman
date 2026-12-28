@@ -108,15 +108,15 @@ public sealed class ForemanMod : DataOnlyMod, IMod
     }
 
     /// <summary>
-    /// Serves the dashboard from the mod's <c>dashboard</c> folder at <see cref="DashboardApi.BasePath"/>. Read on the
-    /// first game and kept, since the mod stays loaded until the game exits.
+    /// Serves the dashboard embedded in Foreman.dll at <see cref="DashboardApi.BasePath"/>. Read on the first game and
+    /// kept, since the mod stays loaded until the game exits.
     /// </summary>
     private void RegisterDashboard(WebApiServer server)
     {
-        _dashboard ??= DashboardApi.Load(System.IO.Path.Combine(Manifest.RootDirectoryPath, "dashboard"));
+        _dashboard ??= DashboardApi.Load(typeof(DashboardApi).Assembly);
         if (_dashboard == null)
         {
-            Log.Info("Foreman: no dashboard folder, the dashboard is not served");
+            Log.Info("Foreman: built without the dashboard, the dashboard is not served");
             return;
         }
 

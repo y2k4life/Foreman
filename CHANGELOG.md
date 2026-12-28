@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The dashboard is now inside the mod's `Foreman.dll`, not in a `dashboard` folder beside it: Foreman serves only
+  what it was built with, never a file someone puts in its mod folder, and reads nothing from disk (the Mod Hub flagged
+  "Accesses filesystem" for reading that folder). One file also means the dashboard and the mod are always the same
+  version. A `dashboard` folder left from an earlier version is no longer read and can be deleted.
+
 ## [0.9.5] - 2026-12-28
 
 Vitals you can trust. Each vital follows its whole chain (demand, the makers, their inputs and where those come from),

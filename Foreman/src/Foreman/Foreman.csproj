@@ -330,16 +330,19 @@
 		<Copy SourceFiles="$(TargetDir)$(TargetName).xml" DestinationFolder="$(ProjectDir)..\$(UnityProjectName)\Assets\Dlls\" Condition="$(Configuration)==Release" />
 	</Target>
 
-	<!-- The dashboard's static export (Foreman.Dashboard: npm run export), served by DashboardApi from the mod's
-	dashboard folder. Missing export: the mod builds and runs without the dashboard, with a warning. -->
+	<!-- The dashboard's static export (Foreman.Dashboard: npm run export) is embedded in Foreman.dll, each file a
+	resource named dashboard/<path>, and DashboardApi serves it from there: nothing is read from disk, and only what was
+	built is served. Missing export: a Release build fails (the release zip must have the dashboard); a Debug build
+	warns and the mod runs without it. -->
 	<PropertyGroup>
-		<DashboardExport>$(ProjectDir)..\..\..\Foreman.Dashboard\out\</DashboardExport>
+		<DashboardExport>$(MSBuildThisFileDirectory)..\..\..\Foreman.Dashboard\out\</DashboardExport>
 	</PropertyGroup>
-	<Target Name="CollectDashboard" BeforeTargets="DeployToModsFolder;PackageRelease">
-		<ItemGroup>
-			<DashboardFiles Include="$(DashboardExport)**\*" />
-		</ItemGroup>
-		<Warning Condition="'@(DashboardFiles)' == ''" Text="No dashboard export in $(DashboardExport): run 'npm run export' in Foreman.Dashboard. The mod is built without the dashboard." />
+	<ItemGroup>
+		<EmbeddedResource Include="$(DashboardExport)**\*" LogicalName="dashboard/%(RecursiveDir)%(Filename)%(Extension)" Visible="false" />
+	</ItemGroup>
+	<Target Name="CheckDashboard" BeforeTargets="CoreCompile">
+		<Error Condition="'$(Configuration)' == 'Release' AND !Exists('$(DashboardExport)index.html')" Text="No dashboard export in $(DashboardExport): run 'npm run export' in Foreman.Dashboard first. A Release build must embed the dashboard." />
+		<Warning Condition="'$(Configuration)' != 'Release' AND !Exists('$(DashboardExport)index.html')" Text="No dashboard export in $(DashboardExport): run 'npm run export' in Foreman.Dashboard. The mod is built without the dashboard." />
 	</Target>
 	<!-- Coppies data to mod release folder. For skipping the part, comment out the full target
 	element -->
@@ -355,8 +358,8 @@
 		<!-- Newtonsoft.Json.dll is no longer used (the Foreman JSON writer replaced it): remove the copy older builds left. -->
 		<Delete Files="$(COI_MODS)\$(TargetName)\Newtonsoft.Json.dll" />
 		<Copy SourceFiles="$(TargetDir)$(TargetName).pdb" DestinationFolder="$(COI_MODS)\$(TargetName)\" Condition="'$(Configuration)' == 'Debug'" />
+		<!-- The dashboard is inside Foreman.dll now: remove the dashboard folder older builds left behind. -->
 		<RemoveDir Directories="$(COI_MODS)\$(TargetName)\dashboard" />
-		<Copy SourceFiles="@(DashboardFiles)" DestinationFiles="@(DashboardFiles->'$(COI_MODS)\$(TargetName)\dashboard\%(RecursiveDir)%(Filename)%(Extension)')" />
 		<Copy SourceFiles="@(AssetBundles)" DestinationFolder="$(COI_MODS)\$(TargetName)\AssetBundles" />
 	</Target>
 
@@ -369,7 +372,6 @@
 		<RemoveDir Directories="$(PackageStage)" />
 		<Copy SourceFiles="$(ProjectDir)manifest.json;$(ProjectDir)config.json;$(ProjectDir)readme.txt;$(TargetPath);$(TargetDir)Foreman.Application.dll;$(ThirdPartyNotices)" DestinationFolder="$(PackageStage)$(TargetName)\" />
 		<Copy SourceFiles="@(AssetBundles)" DestinationFolder="$(PackageStage)$(TargetName)\AssetBundles" />
-		<Copy SourceFiles="@(DashboardFiles)" DestinationFiles="@(DashboardFiles->'$(PackageStage)$(TargetName)\dashboard\%(RecursiveDir)%(Filename)%(Extension)')" />
 		<MakeDir Directories="$(ArtifactsDir)" />
 		<ZipDirectory SourceDirectory="$(PackageStage)" DestinationFile="$(ArtifactsDir)$(TargetName)_$(ManifestVersion).zip" Overwrite="true" />
 	</Target>
