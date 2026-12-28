@@ -36,6 +36,29 @@ public class VitalsCheckTests
     }
 
     [Fact]
+    public void SteamIsFedByPipeNotAStock()
+    {
+        var supply = new VitalsSupply
+        {
+            Name = "Steam (high)",
+            UsedBy = "turbines",
+            Level = VitalsLevel.Critical,
+            MadePerMonth = 16,
+            UsedPerMonth = 39,
+            Stored = 24,
+            FedStraight = true,
+            Cause = "turbines short of Steam (high) 100% of last month, and power depends on them",
+        };
+
+        string text = VitalsCheck.SupplyText(supply);
+
+        Assert.Contains("made 16/month, used 39/month, fed by pipe, 24 in pipes", text);
+        Assert.DoesNotContain("stock", text);
+        Assert.DoesNotContain("EMPTY", text);
+        Assert.DoesNotContain("empty in", text);
+    }
+
+    [Fact]
     public void SupplyInTroubleGivesNumbersImpactAndFix()
     {
         var supply = new VitalsSupply
