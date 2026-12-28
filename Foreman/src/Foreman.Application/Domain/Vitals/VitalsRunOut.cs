@@ -57,6 +57,9 @@ public sealed class VitalsRunOut
 
     public int? ChangedMonthsAgo { get; set; }
 
+    /// <summary>For a chain run-out that counts down: the input up the chain where the shortage starts, when it is not the stock itself.</summary>
+    public string? StartsAt { get; set; }
+
     /// <summary>One line for people, real time first.</summary>
     public string Text { get; set; } = "";
 }

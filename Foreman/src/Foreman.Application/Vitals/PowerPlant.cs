@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Foreman.Application.Vitals;
 
 /// <summary>
@@ -7,8 +9,9 @@ namespace Foreman.Application.Vitals;
 /// </summary>
 public sealed class PowerPlant
 {
-    public PowerPlant(string name, double kw, bool uncertain = false, string? why = null)
+    public PowerPlant(string name, double kw, bool uncertain = false, string? why = null, IReadOnlyList<IReadOnlyCollection<string>>? fuels = null)
     {
+        Fuels = fuels;
         Name = name;
         Kw = kw;
         Uncertain = uncertain;
@@ -25,4 +28,10 @@ public sealed class PowerPlant
 
     /// <summary>Why it is uncertain: "its turbines were short of Steam (high) 67% of last month".</summary>
     public string? Why { get; }
+
+    /// <summary>
+    /// What it burns: one entry per boiler (or generator) feeding it, each with the fuels that one can burn. Null when it
+    /// burns nothing (solar, wind). Empty when it runs on steam but no boiler was found: it is not counted on.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyCollection<string>>? Fuels { get; }
 }

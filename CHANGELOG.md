@@ -125,6 +125,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Vitals: the Power row went CRITICAL when one boiler fuel ran short even though other plants met the peak: every
+  shaft is the same kind of generator, so "without it" left nothing. A fuel running out now takes the plants whose
+  boilers burn only it, and the fuels that come from the same place (Crude oil takes Light and Heavy oil); when the
+  steady plants left still meet the peak, its card stops at WATCH. Run-outs name where the shortage starts (`startsAt`).
 - Vitals: a stock whose makers switch on and off (blocked, starved, working in turn) was judged by the few working at
   that second: 14 distillations, 2 working, read "Heavy oil empty in ~4 min" and turned Power CRITICAL while the stock
   rose for 14 months. While the stock has not fallen, such a maker now counts at the share of last month it worked

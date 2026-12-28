@@ -98,6 +98,7 @@ public static class ChainRules
         if (limit is { } start)
         {
             basis += $"; it starts at {start.Name}, empty in {Number(start.Months)} game months";
+            runOut.StartsAt = start.Name;
         }
 
         runOut.GameMonthsLeft = Round(left);

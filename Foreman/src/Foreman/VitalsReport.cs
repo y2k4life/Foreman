@@ -13,6 +13,7 @@ using Foreman.Application.Trends;
 using Foreman.Application.Vitals;
 using Mafi;
 using Mafi.Base;
+using Mafi.Base.Prototypes.Machines.PowerGenerators;
 using Mafi.Core.Buildings.Farms;
 using Mafi.Core.Buildings.Settlements;
 using Mafi.Core.Entities;
@@ -379,6 +380,9 @@ internal sealed partial class VitalsReport
     /// </summary>
     private PowerJudgement _powerJudgement;
 
+    // The plants the Power rule judged, with what they burn, for the fuel cover.
+    private List<PowerPlant> _powerPlants;
+
     /// <summary>The Power rule's judgment on this read (once): the plants that can really give power now against the peak.</summary>
     private PowerJudgement PowerJudgementNow()
     {
@@ -386,7 +390,8 @@ internal sealed partial class VitalsReport
         {
             List<ShaftInfo> generatorShafts = (_power.Shafts ?? new List<ShaftInfo>()).Where(shaft => shaft.GeneratorsMaxKw > 0).ToList();
             (double fuelKw, List<string> fuelParts) = FuelGenerators();
-            _powerJudgement = PowerRules.Judge(PowerPlants(generatorShafts, fuelKw, fuelParts), _power.Recent.DemandMaxKw);
+            _powerPlants = PowerPlants(generatorShafts, fuelKw, fuelParts);
+            _powerJudgement = PowerRules.Judge(_powerPlants, _power.Recent.DemandMaxKw);
         }
 
         return _powerJudgement;
@@ -408,12 +413,19 @@ internal sealed partial class VitalsReport
             plants.Add(missing >= SporadicMissingPct
                 ? new PowerPlant(name, Math.Min(shaft.GeneratorsMaxKw, all), uncertain: true,
                     $"its turbines were short of {ProductName(shortest.Input)} {Format(missing)}% of last month")
-                : new PowerPlant(name, Math.Min(shaft.GeneratorsMaxKw, fed)));
+                : new PowerPlant(name, Math.Min(shaft.GeneratorsMaxKw, fed), fuels: ShaftFuels(shaft)));
         }
 
         if (fuelKw > 0)
         {
-            plants.Add(new PowerPlant(string.Join("; ", fuelParts), fuelKw));
+            // Each kind of fuel generator burns its own fuel.
+            List<IReadOnlyCollection<string>> burned = _entities.GetAllEntitiesOfType<ElectricityGeneratorFromProduct>()
+                .Where(generator => generator.IsConstructed)
+                .Select(generator => generator.Prototype.InputProduct.Product)
+                .Distinct()
+                .Select(product => (IReadOnlyCollection<string>)FuelNames(new[] { product }))
+                .ToList();
+            plants.Add(new PowerPlant(string.Join("; ", fuelParts), fuelKw, fuels: burned));
         }
 
         foreach (ProducerInfo producer in _power.Producers.Where(p => p.CapacityKw > 0 && !IsSteamGenerator(p.Building) && !IsFuelGenerator(p.Building)))

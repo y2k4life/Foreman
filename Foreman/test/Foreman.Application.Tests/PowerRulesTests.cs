@@ -95,4 +95,85 @@ public sealed class PowerRulesTests
     {
         Assert.Equal(expected, PowerRules.FeedLevel(missingPct, power, 10));
     }
+
+    // Sandbox 2026-12-27: three steady shafts, each fed by a light-oil Boiler (gas) and a "Both Boiler" (heavy or light
+    // oil), 16 MW together; five by-product shafts never relied on; peak 435 kW.
+    private static readonly string[] s_lightOnly = ["Light oil"];
+
+    private static readonly string[] s_both = ["Heavy oil", "Light oil"];
+
+    private static readonly PowerPlant[] s_oilPlants =
+    [
+        new("shaft 128", 5520, fuels: [s_lightOnly, s_both]),
+        new("shaft 766", 8000, fuels: [s_lightOnly, s_both]),
+        new("shaft 4285", 2480, fuels: [s_lightOnly, s_lightOnly, s_both, s_both]),
+        new("shaft 1269", 8000, uncertain: true, why: "its turbines were short of Steam (high) 100% of last month", fuels: [s_lightOnly, s_both]),
+    ];
+
+    private static readonly Dictionary<string, IReadOnlyCollection<string>> s_oilUpstream = new()
+    {
+        ["Light oil"] = ["Medium oil", "Crude oil"],
+        ["Heavy oil"] = ["Crude oil"],
+    };
+
+    [Fact]
+    public void LightOilRunningOutLeavesTheHeavyOilBoilers()
+    {
+        // Light oil short at its own makers (distillation stage II): the Both Boilers keep every steady shaft going.
+        HashSet<string> lost = PowerRules.LostTogether("Light oil", "Medium oil", s_oilUpstream);
+
+        Assert.Equal(["Light oil"], lost);
+        Assert.Equal(16000, PowerRules.KeepsGoingKw(s_oilPlants, lost));
+        Assert.Equal(VitalsLevel.Watch, PowerRules.FuelMax(s_oilPlants, lost, 435));
+    }
+
+    [Fact]
+    public void HeavyOilRunningOutLeavesTheLightOilBoilers()
+    {
+        HashSet<string> lost = PowerRules.LostTogether("Heavy oil", null, s_oilUpstream);
+
+        Assert.Equal(VitalsLevel.Watch, PowerRules.FuelMax(s_oilPlants, lost, 435));
+    }
+
+    [Fact]
+    public void CrudeOilRunningOutTakesBothOils()
+    {
+        // Both oils come from Crude oil: every steady shaft stops, 0 kW against 435 kW.
+        HashSet<string> lost = PowerRules.LostTogether("Light oil", "Crude oil", s_oilUpstream);
+
+        Assert.Equal(["Heavy oil", "Light oil"], lost.OrderBy(name => name));
+        Assert.Equal(0, PowerRules.KeepsGoingKw(s_oilPlants, lost));
+        Assert.Equal(VitalsLevel.Critical, PowerRules.FuelMax(s_oilPlants, lost, 435));
+    }
+
+    [Fact]
+    public void CoalRunningOutOnACoalOnlyBaseIsCritical()
+    {
+        string[] coal = ["Coal"];
+        PowerPlant[] plants = [new("main shaft 1643", 8000, fuels: [coal, coal]), new("2 Solar panels", 200)];
+        HashSet<string> lost = PowerRules.LostTogether("Coal", null, new Dictionary<string, IReadOnlyCollection<string>> { ["Coal"] = [] });
+
+        // Only the solar panels keep going: 200 kW against 4.7 MW.
+        Assert.Equal(200, PowerRules.KeepsGoingKw(plants, lost));
+        Assert.Equal(VitalsLevel.Critical, PowerRules.FuelMax(plants, lost, Peak));
+    }
+
+    [Fact]
+    public void ASecondFuelTooSmallForThePeakIsCritical()
+    {
+        // The diesel generators keep going without coal, but 1 MW does not meet a 4.7 MW peak.
+        string[] coal = ["Coal"];
+        PowerPlant[] plants = [new("main shaft 1643", 8000, fuels: [coal]), new("2 Diesel generators", 1000, fuels: [["Diesel"]])];
+        HashSet<string> lost = PowerRules.LostTogether("Coal", null, new Dictionary<string, IReadOnlyCollection<string>> { ["Coal"] = [], ["Diesel"] = ["Crude oil"] });
+
+        Assert.Equal(VitalsLevel.Critical, PowerRules.FuelMax(plants, lost, Peak));
+    }
+
+    [Fact]
+    public void ASteamShaftWithNoBoilerFoundIsNotCountedOn()
+    {
+        PowerPlant[] plants = [new("shaft 9", 8000, fuels: [])];
+
+        Assert.Equal(VitalsLevel.Critical, PowerRules.FuelMax(plants, ["Coal"], Peak));
+    }
 }
