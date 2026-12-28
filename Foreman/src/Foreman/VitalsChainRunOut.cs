@@ -169,7 +169,7 @@ internal sealed partial class VitalsReport
                 }
             }
 
-            makers.Add(new ChainMaker(state.Name, ChainStateOf(state, rainFed), state.PerMonthAtFull * scale, rainFed, uses, observed));
+            makers.Add(new ChainMaker(state.Name, ChainStateOf(state, rainFed), state.PerMonthAtFull * scale, rainFed, uses, observed, state.WorkedShare));
         }
 
         return makers;

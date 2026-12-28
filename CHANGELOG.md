@@ -117,6 +117,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Vitals: a stock whose makers switch on and off (blocked, starved, working in turn) was judged by the few working at
+  that second: 14 distillations, 2 working, read "Heavy oil empty in ~4 min" and turned Power CRITICAL while the stock
+  rose for 14 months. While the stock has not fallen, such a maker now counts at the share of last month it worked
+  (`/vitals/inputs` gives it as `workedShare`).
 - Foreman Advisor: `check_base` called a building's input "running out" from the totals alone (Water with its tanks
   full, while RUNNING OUT said nothing); it now says "running out" only for what RUNNING OUT lists. Steam in the
   VITALS supply lines reads "fed by pipe, N in pipes", as on the dashboard, not a stock with a countdown.
