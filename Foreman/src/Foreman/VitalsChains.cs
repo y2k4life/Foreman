@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Foreman.Application.Domain;
 using Foreman.Application.Domain.Maintenance;
+using Foreman.Application.Domain.Network;
 using Foreman.Application.Domain.Power;
 using Foreman.Application.Domain.Vitals;
 using Foreman.Application.Vitals;
@@ -249,6 +250,8 @@ internal sealed partial class VitalsReport
     private void LastsAsItsMakersInputs(VitalsSupply supply, ProductProto product, VitalsLevel max)
     {
         VitalsSupply worst = null;
+        ProductProto worstInput = null;
+        string startsAt = null;
         string makersText = null;
         foreach ((ProductProto input, List<IEntityWithPorts> makers) in MakerInputs(product))
         {
@@ -259,21 +262,39 @@ internal sealed partial class VitalsReport
                 continue;
             }
 
-            VitalsSupply inputSupply = SupplyOf(input, supply.UsedBy, supply.Impact, null, max, makers, Plural(makers)).Supply;
+            (VitalsSupply inputSupply, VitalsRunOut inputRunOut) = SupplyOf(input, supply.UsedBy, supply.Impact, null, max, makers, Plural(makers));
             if (worst is null || inputSupply.Level > worst.Level
                 || (inputSupply.Level == worst.Level && (inputSupply.RealMinutesLeft ?? double.MaxValue) < (worst.RealMinutesLeft ?? double.MaxValue)))
             {
                 worst = inputSupply;
+                worstInput = input;
+                startsAt = inputRunOut?.StartsAt;
                 makersText = $"{makers.Count} {Plural(makers)}";
             }
         }
 
-        if (worst is null || worst.Level <= supply.Level)
+        if (worst is null)
         {
             return;
         }
 
-        supply.Level = worst.Level;
+        // The whole grid is the Power rule's; this is one fuel running out: the plants that keep going without it (and
+        // the fuels that come from the same place) may still meet the peak.
+        VitalsLevel level = worst.Level;
+        (VitalsLevel Max, double KeepsKw, double PeakKw)? cover = FuelCover(worstInput, startsAt);
+        if (cover is { } c && c.Max < level)
+        {
+            level = c.Max;
+            supply.Impact = new List<string> { $"{worst.Name} for {makersText} stops", "Less steam to spare" };
+            supply.ImpactNote = $"The plants that keep going without it give {FormatPower(c.KeepsKw)} against a peak of {FormatPower(c.PeakKw)}";
+        }
+
+        if (level <= supply.Level)
+        {
+            return;
+        }
+
+        supply.Level = level;
         supply.RealMinutesLeft = worst.RealMinutesLeft;
         supply.RunOutText = worst.RunOutText;
         string left = worst.RealMinutesLeft is double minutes ? $"empty in {RunOutRules.FormatMinutes(minutes)}" : worst.Stored <= 0 ? "empty" : null;
@@ -284,6 +305,125 @@ internal sealed partial class VitalsReport
             supply.Fix.Product = worst.Product;
             supply.Fix.ProductName = worst.Name;
         }
+    }
+
+    /// <summary>
+    /// The most a fuel running out can make the power supply (<see cref="PowerRules.FuelMax"/>), with what the steady
+    /// plants that keep going give and the peak; null before the Power rule has its samples.
+    /// </summary>
+    private (VitalsLevel Max, double KeepsKw, double PeakKw)? FuelCover(ProductProto fuel, string startsAt)
+    {
+        PowerJudgementNow();
+        if (_powerPlants is null || _power.Recent is null)
+        {
+            return null;
+        }
+
+        var upstream = new Dictionary<string, IReadOnlyCollection<string>>();
+        foreach (string name in _powerPlants.Where(plant => plant.Fuels is not null).SelectMany(plant => plant.Fuels).SelectMany(fuels => fuels).Distinct())
+        {
+            upstream[name] = _fuelProducts.TryGetValue(name, out ProductProto product) ? Upstream(product) : new HashSet<string>();
+        }
+
+        HashSet<string> lost = PowerRules.LostTogether(fuel.Strings.Name.TranslatedString, startsAt, upstream);
+        double peak = Math.Max(_power.Grid?.DemandKw ?? 0, _power.Recent.DemandMaxKw);
+        return (PowerRules.FuelMax(_powerPlants, lost, peak), PowerRules.KeepsGoingKw(_powerPlants, lost), peak);
+    }
+
+    // Each fuel a plant burns, by name, for Upstream.
+    private readonly Dictionary<string, ProductProto> _fuelProducts = new Dictionary<string, ProductProto>();
+
+    /// <summary>
+    /// What a shaft's turbines run on: one entry per boiler or reactor that feeds them (followed back through the pipes),
+    /// each with the fuels it can burn; a turbine that burns a stored product itself is its own entry.
+    /// </summary>
+    private List<IReadOnlyCollection<string>> ShaftFuels(ShaftInfo shaft)
+    {
+        var ids = new HashSet<int>(shaft.Turbines.Where(turbine => !turbine.Paused).Select(turbine => turbine.Id));
+        Dictionary<int, Machine> machines = _entities.GetAllEntitiesOfType<Machine>()
+            .Where(machine => machine.IsConstructed && !machine.IsPaused)
+            .ToDictionary(machine => machine.Id.Value);
+        Dictionary<int, NuclearReactor> reactors = _entities.GetAllEntitiesOfType<NuclearReactor>()
+            .Where(reactor => reactor.IsConstructed && !reactor.IsPaused)
+            .ToDictionary(reactor => reactor.Id.Value);
+        var fuels = new List<IReadOnlyCollection<string>>();
+        var seen = new HashSet<int>();
+        foreach (MechPowerGeneratorFromProduct turbine in _entities.GetAllEntitiesOfType<MechPowerGeneratorFromProduct>()
+            .Where(turbine => turbine.IsConstructed && ids.Contains(turbine.Id.Value)))
+        {
+            ProductProto steam = turbine.Prototype.ConsumedProduct.Product;
+            if (steam.IsStorable)
+            {
+                fuels.Add(FuelNames(new[] { steam }));
+                continue;
+            }
+
+            foreach (IoPort port in turbine.Ports.AsEnumerable().Where(port => port.Type == IoPortType.Input))
+            {
+                foreach (LinkEnd end in NetworkApi.Follow(port, forward: false).Where(end => seen.Add(end.Id)))
+                {
+                    if (machines.TryGetValue(end.Id, out Machine machine))
+                    {
+                        List<ProductProto> burns = machine.RecipesAssigned.AsEnumerable()
+                            .Where(recipe => recipe.AllOutputs.AsEnumerable().Any(output => output.Product == steam))
+                            .SelectMany(recipe => recipe.AllInputs.AsEnumerable().Select(input => input.Product))
+                            .Where(product => product.IsStorable && product.Id.Value != "Product_Water")
+                            .Distinct()
+                            .ToList();
+                        if (burns.Count > 0 || machine.RecipesAssigned.AsEnumerable().Any(recipe => recipe.AllOutputs.AsEnumerable().Any(output => output.Product == steam)))
+                        {
+                            fuels.Add(FuelNames(burns));
+                        }
+                    }
+                    else if (reactors.TryGetValue(end.Id, out NuclearReactor reactor))
+                    {
+                        fuels.Add(FuelNames(reactor.AllowedFuel.AsEnumerable().Select(fuel => fuel.FuelInProto)));
+                    }
+                }
+            }
+        }
+
+        return fuels;
+    }
+
+    private HashSet<string> FuelNames(IEnumerable<ProductProto> products)
+    {
+        var names = new HashSet<string>();
+        foreach (ProductProto product in products)
+        {
+            string name = product.Strings.Name.TranslatedString;
+            _fuelProducts[name] = product;
+            names.Add(name);
+        }
+
+        return names;
+    }
+
+    /// <summary>The products up a fuel's chain: its makers' stored inputs, and theirs, up to <see cref="ChainRules.MaxDepth"/> links.</summary>
+    private HashSet<string> Upstream(ProductProto product)
+    {
+        var found = new HashSet<string>();
+        var level = new List<ProductProto> { product };
+        var visited = new HashSet<ProductProto> { product };
+        for (int depth = 0; depth < ChainRules.MaxDepth && level.Count > 0; depth++)
+        {
+            var next = new List<ProductProto>();
+            foreach (ProductProto item in level)
+            {
+                foreach (RecipeInput input in MakersOf(item).SelectMany(maker => maker.Binding.Recipe.AllInputs.AsEnumerable()))
+                {
+                    if (input.Product.IsStorable && input.Product.Id.Value != "Product_Water" && visited.Add(input.Product))
+                    {
+                        found.Add(input.Product.Strings.Name.TranslatedString);
+                        next.Add(input.Product);
+                    }
+                }
+            }
+
+            level = next;
+        }
+
+        return found;
     }
 
     /// <summary>
