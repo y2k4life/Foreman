@@ -109,10 +109,12 @@ internal sealed class VitalsCheck
     /// <summary>"Diesel (for Diesel generator and vehicles) WATCH: made 41, used 43.33, stock 3720, empty in ~52 min; ..."</summary>
     internal static string SupplyText(VitalsSupply s)
     {
-        string runsOut = s.Stored <= 0 ? "EMPTY" : s.RealMinutesLeft is double minutes ? $"empty in ~{Fmt(minutes)} min" : "holds";
+        // Steam and other products the game cannot store go straight through pipes: what is in them is no stock (#59).
+        string stock = s.FedStraight ? $"fed by pipe, {Fmt(s.Stored)} in pipes"
+            : $"stock {Fmt(s.Stored)}, " + (s.Stored <= 0 ? "EMPTY" : s.RealMinutesLeft is double minutes ? $"empty in ~{Fmt(minutes)} min" : "holds");
         var parts = new List<string>
         {
-            $"{s.Name} (for {s.UsedBy}) {s.Level.ToString().ToUpperInvariant()}{(s.Cause is null ? "" : $" because {s.Cause}")}: made {Fmt(s.MadePerMonth)}/month, used {Fmt(s.UsedPerMonth)}/month, stock {Fmt(s.Stored)}, {runsOut}",
+            $"{s.Name} (for {s.UsedBy}) {s.Level.ToString().ToUpperInvariant()}{(s.Cause is null ? "" : $" because {s.Cause}")}: made {Fmt(s.MadePerMonth)}/month, used {Fmt(s.UsedPerMonth)}/month, {stock}",
         };
         if (s.Members is { Count: > 1 } members)
         {

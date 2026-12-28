@@ -117,6 +117,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Foreman Advisor: `check_base` called a building's input "running out" from the totals alone (Water with its tanks
+  full, while RUNNING OUT said nothing); it now says "running out" only for what RUNNING OUT lists. Steam in the
+  VITALS supply lines reads "fed by pipe, N in pipes", as on the dashboard, not a stock with a countdown.
 - Vitals Workers: "withheld: people are starving" read the workers the Quarantine edict holds back, and starvation
   holding workers back (game 0.8.9, with the difficulty setting "withhold workers on starvation") was never shown. Now
   starvation is Critical, "N workers held back by starvation: fix Food first", and the Quarantine edict is Watch.
