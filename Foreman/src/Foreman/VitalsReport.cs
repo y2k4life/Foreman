@@ -493,16 +493,21 @@ internal sealed partial class VitalsReport
         int needed = _population.WorkersNeeded;
         string status = $"{_population.WorkersAssigned} of {needed} assigned, " + (free >= 0 ? $"{free} free" : $"MISSING {-free}");
 
-        if (_population.WorkersWithheld > 0)
+        (VitalsLevel Level, string Why)? withheld = WorkersRules.Withheld(_population.StarvingWithheld, _population.WorkersWithheld);
+        if (withheld is { Level: VitalsLevel.Critical } starving)
         {
-            return new VitalsRow("WORKERS", VitalsLevel.Critical, status,
-                $"{_population.WorkersWithheld} withheld: people are starving and hold back up to 30% of workers");
+            return new VitalsRow("WORKERS", VitalsLevel.Critical, status, starving.Why);
         }
 
         if (free < 0)
         {
-            return new VitalsRow("WORKERS", VitalsLevel.Critical, status,
-                "buildings without workers stop; pause the least needed ones or add housing");
+            string missing = "buildings without workers stop; pause the least needed ones or add housing";
+            return new VitalsRow("WORKERS", VitalsLevel.Critical, status, withheld is { } held ? $"{held.Why}; {missing}" : missing);
+        }
+
+        if (withheld is { } quarantine)
+        {
+            return new VitalsRow("WORKERS", quarantine.Level, status, quarantine.Why);
         }
 
         if (free < Math.Max(10, needed * 0.03))

@@ -39,7 +39,8 @@ public static class PopulationTools
         var text = new StringBuilder();
         text.AppendLine(SummaryLine(population));
         text.AppendLine($"Workers needed {population.WorkersNeeded}, assigned {population.WorkersAssigned}"
-            + (population.WorkersWithheld > 0 ? $", withheld {population.WorkersWithheld}" : "")
+            + (population.StarvingWithheld > 0 ? $", held back by starvation {population.StarvingWithheld}" : "")
+            + (population.WorkersWithheld > 0 ? $", held back by the Quarantine edict {population.WorkersWithheld}" : "")
             + ". Paused buildings need none.");
 
         if (population.Health is { } health)

@@ -117,6 +117,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Vitals Workers: "withheld: people are starving" read the workers the Quarantine edict holds back, and starvation
+  holding workers back (game 0.8.9, with the difficulty setting "withhold workers on starvation") was never shown. Now
+  starvation is Critical, "N workers held back by starvation: fix Food first", and the Quarantine edict is Watch.
+  `/population` adds `starvingWithheld`.
 - `/history` and `live_history`: Unity, maintenance made and used, health gained and lost, and born and lost were
   labelled "per month" in every range, but they are each period's total (Unity too since game 0.8.9), so a year is
   the year's total. They now say per day, per month or per year by range.
