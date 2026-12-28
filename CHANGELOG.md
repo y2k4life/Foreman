@@ -151,6 +151,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   boilers give enough steam". It now adds the diesel generators ("generators up to 2.4 MW (3 Diesel generators, if
   they get Diesel)"), and the peak-over-80% warning counts them too. The Fuel row says "vehicles and diesel generators
   burn" when the generators share the vehicles' fuel, since the game counts both as fuel.
+- Vitals: Maintenance was Critical from the first minute of every new game ("build a maintenance depot before they
+  break down") while nothing had used any. Buildings live on their own maintenance points (a new one starts at its max
+  plus a 180 to 260% boost) and can break down only under 75% of them, so with nothing in the pool the run-out is until
+  the first building falls under 75%, at its full monthly cost: a new game's tree harvester at 280 of 96 points is
+  52 game months away (Watch at 1x, Critical at 3x). `/maintenance` gives each tier's `monthsToWear` and `wearsFirst`.
 - Vitals: steam (and anything else the game cannot store) is no longer judged as a stock: what sits in the pipes
   read "empty in ~8 min" whenever a boiler starved, and lifted the Power row, while the power was met. It is fed
   straight, so it is OK while its makers keep up (95% of the use) and its fuel run-out still shows; steam really
