@@ -117,6 +117,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `/history` and `live_history`: Unity, maintenance made and used, health gained and lost, and born and lost were
+  labelled "per month" in every range, but they are each period's total (Unity too since game 0.8.9), so a year is
+  the year's total. They now say per day, per month or per year by range.
 - Vitals: a maintenance depot starved of an input nothing makes read "can make 220 a game month now"; a starved
   maker the chain cannot follow up now counts as making 0. A supply card read "Mechanical Parts stock: empty in
   ~14 min" months after its only user stopped; a stock nothing has used for 6 game months now holds. Scorecard: a new
