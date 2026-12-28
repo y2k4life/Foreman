@@ -19,5 +19,8 @@ public sealed class VitalsMakerInputs
     /// <summary>Counted at what it made lately (an excavator).</summary>
     public bool Observed { get; set; }
 
+    /// <summary>The share of last month it worked (0 to 1); left out when not known.</summary>
+    public double? WorkedShare { get; set; }
+
     public List<VitalsInputUse> Uses { get; set; } = new List<VitalsInputUse>();
 }

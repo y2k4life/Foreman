@@ -17,6 +17,53 @@ public sealed class ChainRulesTests
     private static VitalsRunOut Parts(ChainMaker maker, double stored = 600) =>
         ChainRules.Stock("Mechanical parts stock", "units", stored, 600, Used(60), [maker], leadMonths: 1, harmAfterMonths: 0, s_oneX);
 
+    // Sandbox 2026-12-27, Heavy oil: 14 distillations at 12 a month, at that second 2 working, 4 starved of steam, 8
+    // blocked by Medium oil; 36.1% working last month; the stock rose 7 to 109 over the last 14 months.
+    private static readonly double[] s_heavyOilUsed =
+        [60, 42, 42, 48, 54, 42, 48, 42, 54, 54, 54, 42, 66, 54, 48, 48, 60, 48, 48, 48, 60, 48, 54, 42];
+
+    private static readonly double[] s_heavyOilStored =
+        [153, 171, 187, 193, 24, 34, 55, 65, 75, 7, 10, 12, 18, 22, 34, 45, 50, 54, 69, 80, 82, 95, 99, 109];
+
+    private static List<ChainMaker> Distillations(double? workedShare) =>
+        Enumerable.Repeat(ChainMakerState.Making, 2)
+            .Concat(Enumerable.Repeat(ChainMakerState.Starved, 4))
+            .Concat(Enumerable.Repeat(ChainMakerState.Stopped, 8))
+            .Select(state => new ChainMaker("Distillation (stage I)", state, 12, workedShare: workedShare))
+            .ToList();
+
+    private static VitalsRunOut HeavyOil(double? workedShare, double[] stored) =>
+        ChainRules.Stock("Heavy oil stock", "units", stored[^1], double.MaxValue, s_heavyOilUsed, Distillations(workedShare), 1, 0, s_oneX,
+            storedMonths: stored);
+
+    [Fact]
+    public void MakersThatSwitchOnAndOffCountAtTheShareTheyWorked()
+    {
+        // 14 x 12 x 0.361 = 61 a month against about 50 used: it holds.
+        VitalsRunOut runOut = HeavyOil(0.361, s_heavyOilStored);
+
+        Assert.Equal(VitalsLevel.Ok, runOut.Level);
+    }
+
+    [Fact]
+    public void WithoutTheShareTheMakersCountAsTheyAreNow()
+    {
+        // 2 x 12 = 24 a month against about 50: Critical, as before (old recordings, paused makers).
+        VitalsRunOut runOut = HeavyOil(null, s_heavyOilStored);
+
+        Assert.Equal(VitalsLevel.Critical, runOut.Level);
+    }
+
+    [Fact]
+    public void AStockThatFellKeepsTheMakersAsTheyAreNow()
+    {
+        // The same makers with the stock falling 300 to 109: what they made did not keep up, so the share is not trusted.
+        double[] falling = Enumerable.Range(0, 24).Select(month => 300 - month * (300 - 109) / 23.0).ToArray();
+        VitalsRunOut runOut = HeavyOil(0.361, falling);
+
+        Assert.Equal(VitalsLevel.Critical, runOut.Level);
+    }
+
     [Fact]
     public void ABacklogHolds()
     {

@@ -290,18 +290,16 @@ internal sealed partial class VitalsReport
     /// A machine that was short of input for <see cref="SporadicMissingPct"/>% or more of last month: it runs as its
     /// input comes, so it cannot be relied on (the same test as for a shaft's turbines).
     /// </summary>
-    private static bool IsSporadic(IEntityWithPorts maker)
-    {
-        if (maker is not Machine machine)
-        {
-            return false;
-        }
+    private static bool IsSporadic(IEntityWithPorts maker) =>
+        maker is Machine machine && LastMonth(machine) is Productivity lastMonth && lastMonth.MissingInput >= SporadicMissingPct;
 
+    /// <summary>A machine's last full month (working, missing input, full output, cannot work, in %); null before its first.</summary>
+    private static Productivity LastMonth(Machine machine)
+    {
         ProductivityCounterHistory history = machine.ProductivityCounterHistory;
-        Productivity lastMonth = history.FullMonthlyRecordsCount > 0
+        return history.FullMonthlyRecordsCount > 0
             ? history.MonthlyRecordsBuffer[history.MonthlyRecordsBufferIndex].ToProductivity()
             : null;
-        return lastMonth is not null && lastMonth.MissingInput >= SporadicMissingPct;
     }
 
     /// <summary>What the buildings that make it burn, each with the makers that take it in: stored inputs only, water left out (it does not run out).</summary>
@@ -859,7 +857,7 @@ internal sealed partial class VitalsReport
 
             makers.Add((new MakerState(machine.Prototype.Id.Value, machine.Prototype.Strings.Name.TranslatedString, state, machine.IsPaused,
                 PerMonthAtFull(binding, p => p == product), starved?.Id.Value, starved?.Strings.Name.TranslatedString,
-                full?.Strings.Name.TranslatedString), binding, false, false));
+                full?.Strings.Name.TranslatedString, workedShare: machine.IsPaused ? null : LastMonth(machine)?.Working / 100), binding, false, false));
             known.Add(machine.Id.Value);
         }
 

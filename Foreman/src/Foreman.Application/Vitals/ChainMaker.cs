@@ -19,8 +19,9 @@ public enum ChainMakerState
 public sealed class ChainMaker
 {
     public ChainMaker(string name, ChainMakerState state, double perMonth, bool uncertain = false, IReadOnlyList<ChainUse>? inputs = null,
-        bool observed = false)
+        bool observed = false, double? workedShare = null)
     {
+        WorkedShare = workedShare;
         Name = name;
         State = state;
         PerMonth = perMonth;
@@ -34,6 +35,12 @@ public sealed class ChainMaker
     /// demand (it waits while the stock is full), that is the use, not its limit.
     /// </summary>
     public bool Observed { get; }
+
+    /// <summary>
+    /// The share of last month it worked (0 to 1); null when not known (paused, not a machine). A maker that switches on
+    /// and off (blocked, then starved, then working) is judged by it, not by its state this second.
+    /// </summary>
+    public double? WorkedShare { get; }
 
     public string Name { get; }
 

@@ -41,6 +41,7 @@ public static class ChainRecord
                 PerMonth = maker.PerMonth,
                 Uncertain = maker.Uncertain,
                 Observed = maker.Observed,
+                WorkedShare = maker.WorkedShare,
                 Uses = maker.Inputs.Select(use => Use(use, record.Inputs, ids)).ToList(),
             });
         }
@@ -58,7 +59,7 @@ public static class ChainRecord
                     .Select(use => (Input: Input(use.Input, record, inputs, 1), use.PerUnit))
                     .Where(use => use.Input is not null)
                     .Select(use => new ChainUse(use.Input!, use.PerUnit))
-                    .ToList(), maker.Observed))
+                    .ToList(), maker.Observed, maker.WorkedShare))
             .ToList();
     }
 

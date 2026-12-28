@@ -12,8 +12,9 @@ public sealed class MakerState
     public const string MainOutputFull = "MainOutputFull";
 
     public MakerState(string building, string name, string state, bool paused, double perMonthAtFull, string? starvedOn = null,
-        string? starvedOnName = null, string? fullOutputName = null, bool rainFed = false)
+        string? starvedOnName = null, string? fullOutputName = null, bool rainFed = false, double? workedShare = null)
     {
+        WorkedShare = workedShare;
         RainFed = rainFed;
         FullOutputName = fullOutputName;
         Building = building;
@@ -47,6 +48,9 @@ public sealed class MakerState
 
     /// <summary>A farm with no irrigation: out of water, it can only wait for rain.</summary>
     public bool RainFed { get; }
+
+    /// <summary>The share of last month it worked (0 to 1), for a machine not paused; null otherwise.</summary>
+    public double? WorkedShare { get; }
 }
 
 /// <summary>

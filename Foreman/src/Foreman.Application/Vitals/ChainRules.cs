@@ -36,6 +36,7 @@ public static class ChainRules
         IReadOnlyList<ChainMaker> makers, double leadMonths, double harmAfterMonths, RunOutClock clock, VitalsLevel max = VitalsLevel.Critical,
         IReadOnlyList<double>? storedMonths = null)
     {
+        makers = Cycling(makers, storedMonths);
         (double used, double growth) = Use(usedMonths);
         // The stock held with every maker making (seen 2026-12-27, normal-play: Diesel by ship, Parts, Electronics and
         // Maintenance I flat for 24 months, judged empty in 19-30 min from batches of use and growth stretched 7 game
@@ -169,6 +170,27 @@ public static class ChainRules
 
     /// <summary>A fall over the months smaller than this share of the mean stock is a stock that held.</summary>
     private const double FellShare = 0.05;
+
+    /// <summary>
+    /// Makers that switch on and off count at the share of last month they worked while the stock did not fall (seen
+    /// 2026-12-27, Sandbox: 14 distillations blocked, starved and working in turn, 2 working at that second, read
+    /// "Heavy oil empty in ~4 min" while the stock rose 7 to 109 over 14 months at 36% working). Only a maker that would
+    /// count for nothing now is raised, never lowered; a stock that fell keeps the makers as they are now.
+    /// </summary>
+    private static IReadOnlyList<ChainMaker> Cycling(IReadOnlyList<ChainMaker> makers, IReadOnlyList<double>? storedMonths)
+    {
+        if (storedMonths is null || storedMonths.Count < RecentMonths || Fell(storedMonths))
+        {
+            return makers;
+        }
+
+        return makers
+            .Select(maker => maker.WorkedShare is double share && share > 0 && !maker.Uncertain && !Counts(maker, countUncertain: false)
+                ? new ChainMaker(maker.Name, ChainMakerState.Making, maker.PerMonth * Math.Min(1, share), maker.Uncertain, maker.Inputs,
+                    maker.Observed, maker.WorkedShare)
+                : maker)
+            .ToList();
+    }
 
     /// <summary>
     /// Makers counted at their observed rate work on demand while the stock held: they made what was used, so their
