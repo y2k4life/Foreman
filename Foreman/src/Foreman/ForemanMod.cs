@@ -70,7 +70,8 @@ public sealed class ForemanMod : DataOnlyMod, IMod
             var calendar = resolver.TryResolve<ICalendar>();
             var history = new HistoryApi(calendar, resolver.TryResolve<ElectricityManager>(),
                 resolver.TryResolve<MaintenanceManager>(), resolver.TryResolve<UpointsManager>(), resolver.TryResolve<PopsHealthManager>(),
-                settlements, resolver.TryResolve<WorkersManager>());
+                settlements, resolver.TryResolve<WorkersManager>(), resolver.TryResolve<Mafi.Core.Products.IProductsManager>(),
+                resolver.TryResolve<Mafi.Core.Prototypes.ProtosDb>());
             // Foreman's own settings (config.json, saved in each save): the vitals minutes and alerts on or off.
             var settingsApi = new SettingsApi(JsonConfig);
             // The vitals route reads the same objects as the population, power, maintenance, Unity, farms and history

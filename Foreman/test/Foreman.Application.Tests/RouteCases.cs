@@ -45,6 +45,7 @@ internal static class RouteCases
         ["terrain.json"] = typeof(TerrainResponse),
         ["unity.json"] = typeof(UnityResponse),
         ["vitals.json"] = typeof(VitalsResponse),
+        ["vitals_inputs.json"] = typeof(VitalsInputsResponse),
         ["wells.json"] = typeof(WellsResponse),
         ["world.json"] = typeof(WorldResponse),
     };

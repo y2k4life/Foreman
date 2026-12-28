@@ -631,6 +631,7 @@ export type VitalsRunOutState =
   | "now"
   | "estimate"
   | "gap"
+  | "chain"
 
 /** When a row reaches its line at its trend: game months, and real minutes at the speed the game runs. */
 export type VitalsRunOut = {
@@ -669,14 +670,15 @@ export type VitalsFood = {
   healthGroup: boolean
   /** Eaten per game month now. */
   eaten: number
-  /** Crops: the farms' yearly estimate over their rotation, per month (0 for foods no farm grows). */
+  /** Crops: the farms' yearly estimate over their rotation, per month (0 for foods no farm grows). A note only: `average` is what counts. */
   farmAverage: number
   yearMade: number
   lastMonthMade: number
-  /** The farm estimate for crops, last year's output for the rest. */
+  /** What was actually made per month, averaged over the last 24 game months; 0 when all its makers are stopped. */
   average: number
   stored: number
   onSale: boolean
+  peopleDaysPerUnit: number
   /** Game months the stock lasts at the shortfall. */
   monthsLeft?: number | null
   /** The same in real minutes at the speed the game runs. */
@@ -684,11 +686,135 @@ export type VitalsFood = {
   verdict: string
 }
 
+/**
+ * What would fix a supply that runs short, worked out from the machines that make it:
+ * feedInput (they are starved on `input`), unpause, restore (no power, workers or maintenance: `reason`),
+ * addBuildings (they work flat out: `count` more close the gap), build (nothing makes it), finishBuilding (`count`
+ * makers placed but not built, `of` with the built ones; `reason` says how many more to build when they do not close the gap).
+ */
+export type VitalsSupplyFix = {
+  /** addStorage / raiseKeepFull / storageFull: made but stuck in its maker while it runs short where it is needed. */
+  action: "feedInput" | "unpause" | "restore" | "addBuildings" | "build" | "finishBuilding" | "addStorage" | "raiseKeepFull" | "storageFull"
+  building: string
+  buildingName: string
+  /** The machines it is about: starved, paused or stopped ones, or how many to add. */
+  count: number
+  /** All the machines making it. */
+  of?: number
+  input?: string
+  inputName?: string
+  reason?: string
+  /** For the storage fixes: the storage (entity id and name) it is about. */
+  storage?: number
+  storageName?: string
+  /** For raiseKeepFull: its keep-full slider now, in percent (trucks bring it up to this). */
+  keepFullPercent?: number
+  /** For the storage fixes: the buildings that need it ("Diesel generators"); missing for vehicles. */
+  consumerName?: string
+  /** For a group supply: the member to make more of ("Make more Tofu: ..."). */
+  product?: string
+  productName?: string
+}
+
+/** One product a provider runs on (diesel for a generator, Mechanical Parts for a depot), per game month (= per minute at 1x). */
+export type VitalsSupply = {
+  product: string
+  name: string
+  level: VitalsLevel
+  /** What uses it: "Maintenance depot", "Trucks and excavators", "Boilers". */
+  usedBy: string
+  madePerMonth: number
+  usedPerMonth: number
+  stored: number
+  /** No stock: fed straight from its maker by pipe or belt. */
+  fedStraight: boolean
+  realMinutesLeft?: number | null
+  /** Its run-out in words, and why its level is held, if it is. */
+  runOutText?: string
+  /** What stops, in order, if it runs out: ["Maintenance depot stops", "Maintenance I runs out", "Buildings break down"]. */
+  impact: string[]
+  /** Why it is not worse: "power still met by the other boilers". */
+  impactNote?: string
+  /** Why it is in trouble now ("Farm (Potato) out of water"): shown first, next to its level. */
+  cause?: string
+  fix?: VitalsSupplyFix
+  /** Where it comes from, source first: [Crude oil, Distillation (stage II)] for diesel. */
+  from?: VitalsChainStep[]
+  /**
+   * Set when the supply is a group of products that stand in for each other (a food group): its products. People
+   * spread over the ones in stock, so one running out only matters when the whole group does.
+   */
+  members?: VitalsSupplyMember[]
+}
+
+/** One product in a group supply: Potato in Carbs. */
+export type VitalsSupplyMember = {
+  product: string
+  name: string
+  madePerMonth: number
+  usedPerMonth: number
+  stored: number
+}
+
+/** One step up a supply's chain: a product (opens its flyout) or a building. */
+export type VitalsChainStep = { id: string; name: string; kind: "product" | "building" }
+
+/** One kind of building that meets a demand: Diesel generator ×2, making 0.8 of 0.8 MW, burning diesel. */
+export type VitalsProvider = {
+  building: string
+  name: string
+  count: number
+  working: number
+  /** What it gives now and at most, in the demand's unit (kW for power). */
+  output: number
+  max: number
+  level: VitalsLevel
+  /** How it makes it, when that is not plain: "via 2 high-pressure turbines", "daytime only". */
+  note?: string
+  /** Why the buildings themselves are in trouble: "Diesel generator (3 of 3) paused". */
+  cause?: string
+  /** What happens while they stay that way, in order. */
+  impact?: string[]
+  /** The one thing to do about the buildings themselves. */
+  fix?: VitalsSupplyFix
+  /** What it burns; none for solar. */
+  supplies: VitalsSupply[]
+}
+
+/** A vital as demand ← providers ← supplies ← chain. Power first. */
+export type VitalsDemand = {
+  area: string
+  /** kW for power; per game month (= per minute at 1x) for what is made and kept, like maintenance. */
+  unit: "kW" | "perMonth"
+  /** Used (or needed) now, and what the providers can give together at most. */
+  used: number
+  available: number
+  /** What the providers give now, when that can differ from the use (a stock takes up the gap). */
+  made?: number
+  /** Every running maker is idle because the stock is full: made is low because nothing is taken away, not short. */
+  waiting?: boolean
+  /** The stock that takes up the gap: Maintenance I 4004 of 4200, empty in ~44 min. */
+  stock?: {
+    product: string
+    name: string
+    now: number
+    /** Missing when the stock has no one place with a size (food spread over markets and storages). */
+    capacity?: number
+    /** How the game puts it, shown instead of a meter when there is no capacity: "16 months of food". */
+    text?: string
+    level: VitalsLevel
+    realMinutesLeft?: number | null
+  }
+  providers: VitalsProvider[]
+}
+
 export type Vitals = {
   note: string
   rows: VitalsRow[]
   verdict: string
   foods: VitalsFood[]
+  /** Rows shown as demand ← providers ← supplies; missing from mods that do not send it yet. */
+  demands?: VitalsDemand[]
   health?: Health
   unity?: Unity
   /** Run-out within these real minutes: watch (yellow) and critical (red). */

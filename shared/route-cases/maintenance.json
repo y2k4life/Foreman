@@ -9,6 +9,8 @@
    "neededPerMonth": 417.18,
    "neededMaxPerMonth": 1028.6,
    "changeLastMonth": -136.35,
+   "monthsToWear": 52,
+   "wearsFirst": "Tree harvester",
    "producedLastMonth": 270,
    "consumedLastMonth": 406,
    "consumers": [

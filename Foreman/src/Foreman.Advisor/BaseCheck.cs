@@ -138,6 +138,9 @@ internal sealed class BaseCheck
     /// <summary>Uneven products whose stock falls in a steady line: listed as running out, not as uneven.</summary>
     private readonly HashSet<string> _promoted = [];
 
+    /// <summary>The products RUNNING OUT printed: the building lines call only these "running out".</summary>
+    private readonly HashSet<string> _runningOut = [];
+
     private readonly Dictionary<string, Trend?> _trends = [];
 
     private Trend? TrendOf(string id)
@@ -281,6 +284,7 @@ internal sealed class BaseCheck
             .Select(x => (id: x.Key, b: x.Value, minutes: MinutesLeft(x.Key, x.Value).minutes, down: CheckDownstream(x.Key, x.Value)))
             .OrderBy(x => x.b.Imported).ThenBy(x => x.minutes).ToList();
         var items = all.Where(x => x.down?.Buffered != true).ToList();
+        _runningOut.UnionWith(items.Select(x => x.id));
         var buffered = all.Where(x => x.down?.Buffered == true).Select(x => (x.id, x.b, x.minutes, note: x.down!.Note)).ToList();
         sb.AppendLine().AppendLine($"RUNNING OUT (used more than made, last month and {_yearLabel}, and something downstream would run short), soonest first:");
         if (items.Count == 0)
@@ -557,13 +561,20 @@ internal sealed class BaseCheck
         string Name(string? key) => string.IsNullOrEmpty(key) ? "" : response.Names.GetValueOrDefault(key) is { Length: > 0 } name ? name : _data.ProductName(key);
     }
 
+    /// <summary>
+    /// A building input's word, as RUNNING OUT judged it: "running out" only when it is listed there, so a product short
+    /// by the totals whose trend holds (Water with its tanks full, seen 2026-12-27) is "in stock", not "running out".
+    /// </summary>
+    internal static string InputState(double stored, bool isShort, bool runningOut) =>
+        stored <= 0 && isShort ? "EMPTY" : runningOut ? "running out" : stored <= 0 ? "none stored" : "in stock";
+
     private string InputStatus(Group g)
     {
         var inputs = g.Producers.SelectMany(p => p.Inputs).Select(i => i.Product).Where(Storable).Distinct().ToList();
         var parts = inputs.Select(i =>
         {
             Balance b = GetBalance(i);
-            string state = b.Stored <= 0 && b.Short ? "EMPTY" : b.Short ? "running out" : b.Stored <= 0 ? "none stored" : "in stock";
+            string state = InputState(b.Stored, b.Short, _runningOut.Contains(i));
             return $"{_data.ProductName(i)} {state}, stored {Fmt(b.Stored)}";
         }).ToList();
         // Inputs that cannot be stored (molten metal, steam) come straight from the machine before it.
@@ -574,7 +585,7 @@ internal sealed class BaseCheck
             parts.Add($"{string.Join(", ", direct)} comes straight from the machines before it, so they are not sending enough");
         }
 
-        bool allInStock = inputs.All(i => GetBalance(i).Stored > 0 && !GetBalance(i).Short);
+        bool allInStock = inputs.All(i => InputState(GetBalance(i).Stored, GetBalance(i).Short, _runningOut.Contains(i)) == "in stock");
         return string.Join(", ", parts) + (allInStock && inputs.Count > 0 && direct.Count == 0 ? "; inputs are in stock, so delivery to the building is the problem" : "");
     }
 

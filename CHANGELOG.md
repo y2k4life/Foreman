@@ -8,6 +8,198 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-28
+
+Vitals you can trust. Each vital follows its whole chain (demand, the makers, their inputs and where those come from),
+judges it once, names where a shortage starts and gives one fix; the false alarms found in recorded games are gone, and
+the Vitals page says why each row has its level. For Captain of Industry v0.8.9 (Update 4).
+
+### Added
+
+- `/api/v1/mod/foreman/vitals/inputs`: what the vitals' chain run-out was given on this read (each maintenance tier,
+  all food and each supply: stock, use, makers, every input up the chain, the level given and the level shown).
+  `shared/vitals-cases/record.mjs <name>` saves it once a game day while you play, and the scorecard replays each
+  recording with the same rule and with what the game showed, so a real game is scored, not only synthetic cases.
+- Tests: the scorecard's replayed saves count food harm when nobody is fed, not only when the stock is empty: a
+  month with nothing eaten while food is in storage (markets paused, deliveries stopped), for all food together or
+  the only food. In the `late-paused` save, today's trend rule was scored as never missing; it now shows the miss.
+- Dashboard Machines: a Makes column shows what each machine group is making.
+- Tests: the vitals scorecard simulates supply chains: makers that work, wait for room, starve or stop, and the inputs
+  they run on, two links deep. New cases: a backlog with Iron in stock and with Iron running out, makers starved
+  with Iron in stock and with it gone, Electronics from Rubber and Copper, a rain-fed farm beside an irrigated one,
+  and food in storage with the markets paused. A new candidate, "can make now", judges the supply by the makers'
+  state now instead of what the history says was made; it is scored beside today's rule, each with and without
+  hysteresis (worse shows at once, better only after it held for the lead time). Nothing in the game changes yet.
+- Tests: the vitals scorecard also replays real saves. `shared/vitals-cases/capture.mjs` captures a running save's
+  food, fuel and maintenance stocks (120 game months of made, used and stored, and the stock over the last 120 days;
+  numbers only), and the scorecard scores each one once a month over the whole history and every day over the
+  last 120 days. All food is also scored together in people-days.
+- Routes: the history route takes `products` (product ids) and adds each one's made, used and stored per period from
+  the game's product statistics. Vitals foods give `peopleDaysPerUnit`: how many people one unit feeds for a day.
+- Tests: a vitals scorecard. A simulator runs synthetic stocks (harvests, refuel steps, depots on a full pool, a
+  distiller that stops) day by day and records them as the game does; each way of judging a stock is scored on missed
+  run-outs, false alarms, flicker and warning time at 1x and 3x, written to `artifacts/scorecard.md`. The vitals rule
+  in use today is the baseline.
+- Vitals: Power, Maintenance, Fuel and Food each show their whole chain in one place: what is needed against what is
+  made, the buildings that provide it and how they are doing, what those buildings run on, where that comes from, what
+  stops if it runs out, and one fix worked out from the state of the buildings that make it ("Assembly III is starved
+  on Steel", "build 1 more Distillation"). Food goes by food group, as the game feeds people: a food running short
+  only matters when its whole group does, and the fix names the food to make more of. Each supply in trouble says why
+  first, under its name and in its colour ("Farm (Potato) out of water", "Assembly III starved on Steel", "Eaten
+  faster than it is made"), and a farm or machine that is paused or stopped counts as making nothing. A machine
+  full of a by-product (waste water, exhaust) shows as blocked; one full of the product itself is idle while that
+  product holds, and while it runs short the fix is a storage by the buildings that need it with its keep-full slider
+  raised, so trucks bring it. The Foreman Advisor's VITALS
+  table lists the same supplies and fixes.
+- Vitals: generators that are paused or off get the same card as a supply in trouble ("Diesel generator (3 of 3)
+  paused", power short, "Unpause 3 Diesel generator"), so a red Power row always says why and what to do. The Power
+  row takes that card's level too: one generator paused is Watch, not OK.
+
+### Changed
+
+- Dashboard: the Vitals page explains itself where you read it: "How to read this" (the Critical and Watch lines in real
+  minutes at the speed now, why the speed moves them, the hold after a fix; fold it away once read), with the three
+  levels shown as they look and a call to click one; a row's level opens why it has it ("Watch: Diesel stock runs out in ~56 min at 1.8x, under your Watch line of 60
+  min"). One set of words everywhere: Critical (red), Watch (yellow), OK, also in Settings and the mod's settings text;
+  Settings links to the Vitals page for how rows are judged.
+- Dashboard: the menu folds to icons from its own foot ("Collapse menu", Ctrl+B), which never scrolls away: the toggle
+  was in the page header and scrolled off with it (it stays there only on small screens, where the menu slides out).
+  It remembers being folded (it opened again on every reload). The wrench only goes home.
+- Vitals Food: a farm with no irrigation out of water was "out of water: irrigate it or wait for rain", but it cannot
+  be irrigated. Now the cause is "Farm (Potato) has no irrigation: crops die in dry weather" and the fix "no
+  irrigation, so build a new Irrigated farm and grow the same crop there" (only when one is unlocked; else "wait for
+  rain, or research an irrigated farm"). An irrigated farm out of water keeps "irrigate it".
+- Vitals Food: with every Food market paused (Critical: the food is in storage, nobody can get it), the market card
+  now says why ("Food market (2 of 2) paused: people cannot get the food") and gives the fix "Unpause 2 Food market
+  (2 of 2)". With only some paused, its note says how many; the level does not change.
+- Vitals fix cards: when the makers work flat out and more of them are placed but not built, the fix is "Finish
+  building 1 Distillation (stage II): placed, not built yet" (with "then build N more" when those do not close the
+  gap), not "build 1 more". "Nothing makes it yet: build X" names only a building that is unlocked, never a locked
+  one ("Assembly V" early on).
+- Vitals: one judgment per chain. The Maintenance row said its pool "holds" while its Mechanical Parts card said
+  "empty in ~74 min": the pool's run-out looked two links deep, the card three. The run-out now follows the chain up
+  through inputs of inputs (up to 4 links: the pool, the depots, Mechanical Parts, Iron), with what other buildings
+  take of each, and names where the shortage starts ("it starts at Iron, empty in N game months"). The Maintenance and
+  Food rows take only that run-out; their supply cards explain it and show no worse. Scorecard: a three-link case from
+  the save went from OK for 15 minutes then 202 false Criticals to a Watch 61 minutes before harm and no false ones.
+- Vitals Power: judged by the total the plants can really give now against the peak, not by each shaft's charge or
+  the capacity on paper. A shaft counts what its generators can give with the turbines that are not starved (idle
+  turbines are on demand and count in full). A shaft whose turbines were short of input for 10% or more of last month
+  (one that burns oil by-products) is not steady: Power is worked out without it. Not needed, it is a note; needed for
+  headroom, Watch; needed to meet the peak, or the only one, Critical, with "stabilize it, or add a steady plant". The
+  status says "can give 8 MW now (+8 MW not steady) of 16 MW on paper". A by-product shaft running dry no longer
+  turns the row yellow while the main shaft covers demand. The same test for boilers: the fuel of boilers short of
+  input 10%+ of last month (gas boilers on Light oil) no longer sets the steam level ("Light oil for 2 Boiler (gas)s:
+  empty" made the row red); the coal boilers' fuel still does.
+- Vitals Food: a rain-fed farm is no longer "Watch at most". When the food relies on it, the level is what it would
+  be without it, and the text says to irrigate it or add an irrigated farm. The scorecard counts such a warning as
+  right (harm would come without the rain), not as a false alarm. Known trade-off: with hysteresis, a stock that
+  hovers at the red line stays Critical up to one lead time after it is past it.
+- Vitals: the steam line now carries its fuel's run-out text (Coal for the boilers), so its level can be read.
+- Vitals: Fuel, Maintenance, Food and every stored supply now run out by what their makers can make now, not by
+  what the history says was made. A maker that is working, or idle because its output is full (a backlog), counts at
+  full rate; a paused, stopped or broken one counts nothing; a starved one counts nothing while its input sits in
+  stock (the input does not arrive), else what the input allows. Inputs are followed one link further, so Iron or
+  Rubber running out shows on the parts made from them before the parts run low. A rain-fed farm counts as uncertain:
+  Watch at most. A level now goes up at once but comes back down only after it held for the lead time (6 game months
+  for food, 1 for the rest), so a harvest landing no longer flips the row. Nothing visible makes it (bought, shipped
+  in): the trend rule as before.
+- Vitals: food is judged like any other stock, in months of food: each food's made, eaten and stored a month, turned
+  into the months one unit feeds (a unit of Potato does not feed as much as one of Meat) and summed. Made is what the
+  history shows, so harvests count as they came in; a farm planted but not harvested yet is a note ("farms planted will
+  add 5.3/month once they harvest"), not food. A food group running short is Watch at most (its people eat the other
+  groups); only all food together can go Critical. It was the farms' expected yield, which said OK while the game's
+  food was red.
+- Dashboard: the product flyout (Products and Vitals) is wider and answers first: a level badge, and the same card as
+  Vitals when the product is a supply there (else four tiles: stock, made, used, how long it lasts). Made vs used gets
+  straight lines and a trend line per series that runs on into the next months; made − used colours each minute by
+  which side wins; the trend sentence is now a few labelled facts; made by and used by sit side by side, with why
+  nothing was made when the makers are stopped.
+- Vitals: homeless people make the Housing row Critical (was Watch): they cost health every month. Free housing
+  heading for 0 with nobody homeless yet stays Watch. With people homeless the free housing run-out line is left out,
+  so a red row no longer says "no more than watch" under it.
+- Vitals: when the makers are idle because their storage is full (a Maintenance tier or Diesel full), the chain says
+  "storage full, it waits" in place of a "short" figure: making nothing then is not a shortage.
+- Vitals: the Supplies row is gone; each supply now sits under the vital it feeds. A new Fuel row covers what the
+  vehicles burn. The diesel generator's diesel now counts for power (it was only counted for vehicles), and a fuel the
+  other generators can cover stops at yellow.
+- Vitals: generators on turbine shafts now run on what their turbines take in (steam, or a fuel a turbine burns),
+  and steam lasts as long as what its makers burn: Coal for the boilers running low shows on the steam ("Coal for 6
+  Boilers: empty in ~40 min") with the Coal fix. Nuclear reactors count as steam makers, with their own states
+  (meltdown, short of maintenance, out of fuel). By-product steam (chemical plant, cracking) no longer counts its
+  inputs as power fuel. A supply with no stock that keeps up reads "fed by pipe", not "empty now".
+
+### Fixed
+
+- Vitals: the Power row went CRITICAL when one boiler fuel ran short even though other plants met the peak: every
+  shaft is the same kind of generator, so "without it" left nothing. A fuel running out now takes the plants whose
+  boilers burn only it, and the fuels that come from the same place (Crude oil takes Light and Heavy oil); when the
+  steady plants left still meet the peak, its card stops at WATCH. Run-outs name where the shortage starts (`startsAt`).
+- Vitals: a stock whose makers switch on and off (blocked, starved, working in turn) was judged by the few working at
+  that second: 14 distillations, 2 working, read "Heavy oil empty in ~4 min" and turned Power CRITICAL while the stock
+  rose for 14 months. While the stock has not fallen, such a maker now counts at the share of last month it worked
+  (`/vitals/inputs` gives it as `workedShare`).
+- Foreman Advisor: `check_base` called a building's input "running out" from the totals alone (Water with its tanks
+  full, while RUNNING OUT said nothing); it now says "running out" only for what RUNNING OUT lists. Steam in the
+  VITALS supply lines reads "fed by pipe, N in pipes", as on the dashboard, not a stock with a countdown.
+- Vitals Workers: "withheld: people are starving" read the workers the Quarantine edict holds back, and starvation
+  holding workers back (game 0.8.9, with the difficulty setting "withhold workers on starvation") was never shown. Now
+  starvation is Critical, "N workers held back by starvation: fix Food first", and the Quarantine edict is Watch.
+  `/population` adds `starvingWithheld`.
+- `/history` and `live_history`: Unity, maintenance made and used, health gained and lost, and born and lost were
+  labelled "per month" in every range, but they are each period's total (Unity too since game 0.8.9), so a year is
+  the year's total. They now say per day, per month or per year by range.
+- Vitals: a maintenance depot starved of an input nothing makes read "can make 220 a game month now"; a starved
+  maker the chain cannot follow up now counts as making 0. A supply card read "Mechanical Parts stock: empty in
+  ~14 min" months after its only user stopped; a stock nothing has used for 6 game months now holds. Scorecard: a new
+  case for it (today's trend: 60 false Criticals at 3x; now none); every other case unchanged.
+- Vitals: Coal mined by excavators read "empty in ~20 min" while the stock held at about 2400 for two years.
+  Excavators are counted at what they dug lately, and on demand that is the use, not their limit. While the stock held
+  (it did not fall by more than 5% over the months), such makers now keep up with the use; when it falls, what they
+  dug is all they can, and the decline shows.
+- Vitals Power: paused generators that are not needed (the others cover demand) are a note with their fix, not
+  Watch; they are still Critical while demand is not met.
+- Vitals: a maker full of its own product was given as the cause of a shortage ("Diesel made but not reaching
+  storage: Distillation (stage II) is full of it") while its tanks and the fuel station were full too. A backlog is
+  not a cause: it is now one only when something that needs the product is starved of it (a consumer short of it, a
+  vehicle out of that fuel). Otherwise the cause is the use ("Used faster than it is made") and the fix more makers.
+- Vitals: a supply whose use grew for a while was red while its makers stayed ahead (Electronics, 413 held, made 12
+  a month, used 6 and growing 0.2 a month, at 3x). The run-out stretched 24 months of growth over the 180 game months
+  it looks ahead at 3x; growth now counts for no longer than the 24 months it was seen over. New scorecard case:
+  "Electronics: use grows slowly, makers ahead".
+- Vitals: a machine stopped because its next batch does not fit counted as stopped, not as full: the game stops it
+  before the buffer reaches its capacity. A backlog (Assembly II full of Electronics) now counts at full rate, and no
+  longer brings a false "output full, take its output away" fix or a red Maintenance row. Maintenance depots waiting
+  for room in a near-full pool (their output has no buffer to read) count the same way, not as stopped.
+- Vitals: a maintenance pool over 90% full was always OK, even with every depot paused. The run-out now comes from
+  the depots, so paused depots turn the row red; the 90% rule stays only when there is no depot to read.
+- Vitals: each supply shows its run-out in words (`runOutText`), with why its level is held, if it is.
+- Vitals Food: paused food markets count as paused (the Food market showed them all working), and the Food market
+  count is the markets built, not the settlements. With every market paused, Food is Critical even with full storage.
+- Vitals: the Workers row no longer turns red minutes into a new game. Spare workers fall fast while you build, and
+  the run-out read that as running out ("0 spare in ~18 min"). Like housing, its run-out now goes no higher than
+  yellow; workers missing or held back now still make the row red.
+- Vitals: the Power row counted only steam plants, so a base on diesel generators read "generators up to 0 kW if the
+  boilers give enough steam". It now adds the diesel generators ("generators up to 2.4 MW (3 Diesel generators, if
+  they get Diesel)"), and the peak-over-80% warning counts them too. The Fuel row says "vehicles and diesel generators
+  burn" when the generators share the vehicles' fuel, since the game counts both as fuel.
+- Vitals: Maintenance was Critical from the first minute of every new game ("build a maintenance depot before they
+  break down") while nothing had used any. Buildings live on their own maintenance points (a new one starts at its max
+  plus a 180 to 260% boost) and can break down only under 75% of them, so with nothing in the pool the run-out is until
+  the first building falls under 75%, at its full monthly cost: a new game's tree harvester at 280 of 96 points is
+  52 game months away (Watch at 1x, Critical at 3x). `/maintenance` gives each tier's `monthsToWear` and `wearsFirst`.
+- Vitals: steam (and anything else the game cannot store) is no longer judged as a stock: what sits in the pipes
+  read "empty in ~8 min" whenever a boiler starved, and lifted the Power row, while the power was met. It is fed
+  straight, so it is OK while its makers keep up (95% of the use) and its fuel run-out still shows; steam really
+  running short shows at the turbines, which the Power rule judges, and the Steam card takes that level when power
+  depends on them ("turbines short of Steam (high) 100% of last month", fix: unpause the boilers). The dashboard reads "fed by pipe" and "24 in
+  pipes". In the recorded games steam had shown Critical on 277, 360 and 174 days, all false.
+- Vitals: a supply or maintenance stock that held for its 24 game months with every maker making is no longer called
+  short from a batch of use (a cargo ship's 210 Diesel refuel) or from growth stretched years ahead at 3x: the run-out
+  takes the lower of the use now and its mean over those months, with no growth, and still follows the chain up (a
+  shortage upstream still warns). In a recorded normal game this removed every false Critical on Diesel (145),
+  Mechanical Parts (115) and Electronics (37); the recorded run-outs warn as before.
+
 ## [0.9.4] - 2026-12-25
 
 For Captain of Industry v0.8.9 (Update 4). Needs v0.8.9 or later.
@@ -174,7 +366,8 @@ First public preview (Beta). Needs Captain of Industry 0.8.8 (Update 4); verifie
   production for your save's research and difficulty. `foreman-advisor.mcpb` for Claude Desktop; `Foreman.Advisor.exe`
   for Claude Code, VS Code, Cursor, LM Studio and other apps (stdio, or `--http` for a local HTTP server).
 
-[Unreleased]: https://github.com/y2k4life/foreman/compare/v0.9.4...develop
+[Unreleased]: https://github.com/y2k4life/foreman/compare/v0.9.5...develop
+[0.9.5]: https://github.com/y2k4life/foreman/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/y2k4life/foreman/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/y2k4life/foreman/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/y2k4life/foreman/compare/v0.9.1...v0.9.2

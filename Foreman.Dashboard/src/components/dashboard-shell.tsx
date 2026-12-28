@@ -1,13 +1,14 @@
 import { AppSidebar } from "@/components/app-sidebar"
 import { AlertWatcher } from "@/components/coi/alert-watcher"
 import { SiteHeader } from "@/components/site-header"
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
+import { RememberedSidebarProvider } from "@/components/sidebar-state"
+import { SidebarInset } from "@/components/ui/sidebar"
 
 /** The page frame: inset sidebar, sticky header, a container-query main area, and the alerts (one watcher per page). */
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
     <AlertWatcher>
-      <SidebarProvider
+      <RememberedSidebarProvider
         style={{ "--sidebar-width": "calc(var(--spacing) * 60)", "--header-height": "calc(var(--spacing) * 12)" } as React.CSSProperties}
       >
         <AppSidebar variant="inset" />
@@ -19,7 +20,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </SidebarInset>
-      </SidebarProvider>
+      </RememberedSidebarProvider>
     </AlertWatcher>
   )
 }

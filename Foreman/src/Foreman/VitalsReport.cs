@@ -13,6 +13,7 @@ using Foreman.Application.Trends;
 using Foreman.Application.Vitals;
 using Mafi;
 using Mafi.Base;
+using Mafi.Base.Prototypes.Machines.PowerGenerators;
 using Mafi.Core.Buildings.Farms;
 using Mafi.Core.Buildings.Settlements;
 using Mafi.Core.Entities;
@@ -29,15 +30,13 @@ namespace Foreman;
 /// what is happening now, and a run-out from its trend in real minutes at the game's speed (<see cref="RunOutRules"/>);
 /// the row's level is the worse of the two.
 /// </summary>
-internal sealed class VitalsReport
+internal sealed partial class VitalsReport
 {
     /// <summary>A power dip within this many game seconds counts as short now (red); older ones in the minute, watch.</summary>
     private const int ShortNowSeconds = 2;
 
     /// <summary>Health (%) below which one lost food group (-4%) or more pollution takes it below 0%.</summary>
     private const double HealthWatch = 5;
-
-    private static readonly string[] s_fertilizerIds = { "Product_Fertilizer", "Product_Fertilizer2", "Product_FertilizerOrganic" };
 
     private readonly IEntitiesManager _entities;
     private readonly IProductsManager _products;
@@ -53,7 +52,14 @@ internal sealed class VitalsReport
     private readonly List<SettlementInfo> _settlements;
     private readonly HashSet<string> _healthGroups = new HashSet<string>();
     private readonly Dictionary<string, ProductProto> _foodProducts = new Dictionary<string, ProductProto>();
-    private readonly List<Supply> _supplies = new List<Supply>();
+
+    /// <summary>Months of food one unit of each food gives the settlements (<see cref="FoodRules.MonthsPerUnit"/>).</summary>
+    private readonly Dictionary<string, double> _monthsPerUnit = new Dictionary<string, double>();
+
+    /// <summary>People-days one unit of each food feeds.</summary>
+    private readonly Dictionary<string, double> _peopleDaysPerUnit = new Dictionary<string, double>();
+    private VitalsRunOut _foodRunOut;
+    private bool _foodRunOutDone;
     private List<FoodBalance> _foods;
 
     public VitalsReport(
@@ -85,6 +91,8 @@ internal sealed class VitalsReport
 
         if (settlements.HasValue)
         {
+            // What the settlements eat a day, in people-days, as the game counts its months of food.
+            double eatenPerDay = settlements.Value.Settlements.Sum(settlement => settlement.Population.ScaledByRounded(settlement.FoodNeed.ConsumptionMultiplier));
             foreach (Settlement settlement in settlements.Value.Settlements)
             {
                 foreach (var food in settlement.FoodTypesMap.Values)
@@ -94,20 +102,57 @@ internal sealed class VitalsReport
                     {
                         _healthGroups.Add(food.Category.Prototype.Id.Value);
                     }
+
+                    // Units eaten by 100 people in a month (3000 people-days), turned round: people-days per unit.
+                    double per3000 = food.Prototype.GetConsumedQuantityFromPopDays(3000, Percent.Hundred).Value.ToDouble();
+                    _monthsPerUnit[food.Prototype.Product.Id.Value] = per3000 > 0 ? FoodRules.MonthsPerUnit(3000 / per3000, eatenPerDay) : 0;
+                    _peopleDaysPerUnit[food.Prototype.Product.Id.Value] = per3000 > 0 ? Math.Round(3000 / per3000, 3) : 0;
                 }
             }
         }
 
-        FindSupplies();
+    }
+
+    /// <summary>Rows whose own run-out is the chain's: the stock followed up through its makers' inputs.</summary>
+    private static readonly HashSet<string> s_ownChainRows = new HashSet<string> { "MAINTENANCE", "FOOD" };
+
+    /// <summary>
+    /// The supply cards of a row judged by its own chain run-out show no worse than the row. A provider worse than its
+    /// supplies for a reason of its own (every food market paused) still raises the row: that is now, not a run-out.
+    /// </summary>
+    private static void CapSupplies(List<VitalsDemand> demands, VitalsRow row)
+    {
+        List<VitalsProvider> providers = demands.Where(demand => demand.Area == row.Area).SelectMany(demand => demand.Providers).ToList();
+        foreach (VitalsProvider provider in providers)
+        {
+            VitalsLevel supplies = provider.Supplies.Select(supply => supply.Level).DefaultIfEmpty(VitalsLevel.Ok).Max();
+            if (provider.Level > supplies)
+            {
+                row.Level = Worse(row.Level, provider.Level);
+            }
+        }
+
+        foreach (VitalsProvider provider in providers)
+        {
+            VitalsLevel supplies = provider.Supplies.Select(supply => supply.Level).DefaultIfEmpty(VitalsLevel.Ok).Max();
+            VitalsLevel own = provider.Level > supplies ? provider.Level : VitalsLevel.Ok;
+            foreach (VitalsSupply supply in provider.Supplies)
+            {
+                supply.Level = supply.Level > row.Level ? row.Level : supply.Level;
+            }
+
+            provider.Level = Worse(own, provider.Supplies.Select(supply => supply.Level).DefaultIfEmpty(VitalsLevel.Ok).Max());
+        }
     }
 
     public VitalsResponse Build()
     {
+        List<VitalsDemand> demands = Demands();
         var rows = new List<VitalsRow>
         {
             Power(),
             Maintenance(),
-            Supplies(),
+            Fuel(),
             Workers(),
             Food(),
             Health(),
@@ -116,6 +161,21 @@ internal sealed class VitalsReport
             Needs(),
             Waste(),
         };
+
+        // A row is at least as bad as what it runs on: diesel for the generators. One judgment per chain (2026-12-26):
+        // a row whose own run-out follows its chain up (the maintenance pools, food) is not raised by its supply cards
+        // again; they explain it, so none of them shows worse than the row.
+        foreach (VitalsRow row in rows)
+        {
+            if (s_ownChainRows.Contains(row.Area))
+            {
+                CapSupplies(demands, row);
+            }
+            else
+            {
+                row.Level = Worse(row.Level, ChainLevel(row.Area));
+            }
+        }
 
         List<string> attention = rows
             .Where(row => row.Level != VitalsLevel.Ok)
@@ -128,6 +188,7 @@ internal sealed class VitalsReport
             Rows = rows,
             Verdict = attention.Count == 0 ? "No death-spiral risk found." : $"Look at {string.Join(", ", attention)} first.",
             Foods = Foods(),
+            Demands = demands,
             Health = _population.Health,
             Unity = _unity,
             Thresholds = new VitalsThresholds
@@ -187,41 +248,7 @@ internal sealed class VitalsReport
 
     private static string JoinOr(List<string> parts, string empty, string separator = "; ") => parts.Count > 0 ? string.Join(separator, parts) : empty;
 
-    #region Supplies
-
-    /// <summary>A product something vital runs on, and what uses it.</summary>
-    private sealed class Supply
-    {
-        public Supply(ProductProto product) => Product = product;
-
-        public ProductProto Product { get; }
-
-        public List<string> Uses { get; } = new List<string>();
-
-        /// <summary>The fertilizers running machines make from it (organic fertilizer into Fertilizer I).</summary>
-        public List<ProductProto> MadeInto { get; } = new List<ProductProto>();
-
-        public bool IsOnlyFor(string use) => Uses.Count == 1 && Uses[0] == use;
-
-        /// <summary>Used only by the farms and to make fertilizer: judged by the fertilizer it is made into.</summary>
-        public bool IsFertilizerOnly => Uses.All(use => use == "farms" || use == "fertilizer");
-    }
-
-    /// <summary>One supply as the row checks it on its own, before its end use is looked at.</summary>
-    private sealed class SupplyCheck
-    {
-        public Supply Supply { get; set; }
-
-        public ProductBalance Balance { get; set; }
-
-        public VitalsLevel Level { get; set; }
-
-        public string State { get; set; }
-
-        public VitalsRunOut RunOut { get; set; }
-
-        public bool Holds => Level == VitalsLevel.Ok && (RunOut is null || RunOut.Level == VitalsLevel.Ok);
-    }
+    #region Product balances
 
     /// <summary>Stock and rates of one product from the game's statistics, per month.</summary>
     private readonly struct ProductBalance
@@ -266,102 +293,6 @@ internal sealed class VitalsReport
             stats.UsedTotalStats.LastYear.Value / 12.0);
     }
 
-    private ProductProto FindProduct(string id) =>
-        _protos is not null && _protos.TryGetProto(new ProductProto.ID(id), out ProductProto product) ? product : null;
-
-    private Supply AddSupply(ProductProto product, string use)
-    {
-        if (product is null || !product.IsStorable)
-        {
-            return null;
-        }
-
-        Supply supply = _supplies.FirstOrDefault(s => s.Product == product);
-        if (supply is null)
-        {
-            supply = new Supply(product);
-            _supplies.Add(supply);
-        }
-
-        if (!supply.Uses.Contains(use))
-        {
-            supply.Uses.Add(use);
-        }
-
-        return supply;
-    }
-
-    /// <summary>
-    /// Products a breakdown would cascade from: diesel (trucks, excavators), what the boilers burn, what the maintenance
-    /// depots take in, and the farms' fertilizer with what it is made from. Taken from the recipes the running machines
-    /// have assigned.
-    /// </summary>
-    private void FindSupplies()
-    {
-        AddSupply(FindProduct("Product_Diesel"), "vehicles");
-
-        List<ProductProto> fertilizers = s_fertilizerIds.Select(FindProduct).Where(product => product is not null).ToList();
-        bool hasFarms = _entities.GetAllEntitiesOfType<Farm>().Any();
-        if (hasFarms)
-        {
-            fertilizers.ForEach(fertilizer => AddSupply(fertilizer, "farms"));
-        }
-
-        IEnumerable<Machine> running = _entities.GetAllEntitiesOfType<Machine>()
-            .Where(machine => !machine.IsPaused)
-            .OrderBy(machine => machine.Id.Value);
-
-        foreach (Machine machine in running)
-        {
-            foreach (var recipe in machine.RecipesAssigned.AsEnumerable())
-            {
-                List<ProductProto> outputs = recipe.AllOutputs.AsEnumerable().Select(output => output.Product).ToList();
-                string use = UseOf(machine, outputs, hasFarms ? fertilizers : null);
-                if (use is null)
-                {
-                    continue;
-                }
-
-                foreach (var input in recipe.AllInputs.AsEnumerable())
-                {
-                    if (use == "fertilizer" && input.Product.Id.Value == "Product_Water")
-                    {
-                        continue;
-                    }
-
-                    Supply supply = AddSupply(input.Product, use);
-                    if (use != "fertilizer" || supply is null)
-                    {
-                        continue;
-                    }
-
-                    foreach (ProductProto fertilizer in outputs.Where(fertilizers.Contains))
-                    {
-                        if (fertilizer != input.Product && !supply.MadeInto.Contains(fertilizer))
-                        {
-                            supply.MadeInto.Add(fertilizer);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private static string UseOf(Machine machine, List<ProductProto> outputs, List<ProductProto> fertilizers)
-    {
-        if (machine is MaintenanceDepot)
-        {
-            return "maintenance";
-        }
-
-        if (outputs.Any(output => output.Id == Ids.Products.SteamHi || output.Id == Ids.Products.SteamSp))
-        {
-            return "boilers";
-        }
-
-        return fertilizers is not null && outputs.Any(fertilizers.Contains) ? "fertilizer" : null;
-    }
-
     #endregion
 
     #region Rows
@@ -377,8 +308,9 @@ internal sealed class VitalsReport
 
         List<ShaftInfo> generatorShafts = _power.Shafts.Where(shaft => shaft.GeneratorsMaxKw > 0).ToList();
         List<ShaftInfo> idleShafts = _power.Shafts.Where(shaft => shaft.GeneratorsMaxKw <= 0 && shaft.TurbinesMaxKw > 0).ToList();
-        double minCharge = generatorShafts.Count > 0 ? generatorShafts.Min(shaft => shaft.ChargePct) : 100;
-        double limit = Math.Min(generatorShafts.Sum(shaft => shaft.TurbinesMaxKw), generatorShafts.Sum(shaft => shaft.GeneratorsMaxKw));
+        double steamLimit = Math.Min(generatorShafts.Sum(shaft => shaft.TurbinesMaxKw), generatorShafts.Sum(shaft => shaft.GeneratorsMaxKw));
+        (double fuelKw, List<string> fuelParts) = FuelGenerators();
+        double limit = steamLimit + fuelKw;
 
         var level = VitalsLevel.Ok;
         var why = new List<string>();
@@ -396,17 +328,12 @@ internal sealed class VitalsReport
                 $"up to {FormatPower(recent.MissingMaxKw)} missing)");
         }
 
-        if (minCharge < 25)
-        {
-            level = Worse(level, VitalsLevel.Watch);
-            why.Add($"a generator shaft is down to {Format(minCharge)}% charge: the turbines are not keeping up");
-        }
-
-        if (generatorShafts.Count > 0 && recent.DemandMaxKw > limit * 0.8)
-        {
-            level = Worse(level, VitalsLevel.Watch);
-            why.Add($"peak demand {FormatPower(recent.DemandMaxKw)} is over 80% of what the generator shafts can give ({FormatPower(limit)})");
-        }
+        // The total the plants can really give now against the peak (agreed 2026-12-26), not each shaft's charge:
+        // a sporadic shaft is not relied on, and relying on it is what the row reports.
+        PowerJudgement judgement = PowerJudgementNow();
+        level = Worse(level, judgement.Level);
+        why.AddRange(judgement.Why);
+        why.AddRange(judgement.Notes);
 
         if (idleShafts.Count > 0)
         {
@@ -414,12 +341,23 @@ internal sealed class VitalsReport
                 $"{string.Join(", ", idleShafts.Select(shaft => shaft.Id))}): their steam makes no electricity");
         }
 
-        string status = $"demand {FormatPower(grid.DemandKw)} (peak {FormatPower(recent.DemandMaxKw)} in {recent.Seconds} s), " +
-            $"generators up to {FormatPower(limit)} if the boilers give enough steam";
+        var parts = new List<string>();
+        if (generatorShafts.Count > 0)
+        {
+            parts.Add($"{FormatPower(steamLimit)} from steam, if the boilers give enough");
+        }
+
+        parts.AddRange(fuelParts);
+        double notSteady = judgement.AllKw - judgement.SteadyKw;
+        string status = $"demand {FormatPower(grid.DemandKw)} (peak {FormatPower(recent.DemandMaxKw)} in {recent.Seconds} s)" +
+            (parts.Count > 0
+                ? $", generators can give {FormatPower(judgement.SteadyKw)} now" + (notSteady > 0 ? $" (+{FormatPower(notSteady)} not steady)" : "")
+                    + $" of {FormatPower(limit)} on paper ({string.Join("; ", parts)})"
+                : "");
         var row = new VitalsRow("POWER", level, status, JoinOr(why, "met every step; see the power page for each plant"));
 
         // "On paper": the game's capacity counts generators that may lack steam or fuel, and a month's use hides the
-        // peaks; the fuels are under SUPPLIES and the drops are the rule above.
+        // peaks; the fuels are in the power chain (Demands) and the drops are the rule above.
         // No grid yet (nothing made or used power in the months read): 0 headroom is not a shortage.
         List<double> used = Series("power.consumed");
         if (!used.Any(kw => kw > 0) && grid.DemandKw <= 0)
@@ -430,6 +368,76 @@ internal sealed class VitalsReport
         List<double> headroom = Minus(Series("power.capacity"), used);
         return RunOutRules.Apply(row, LevelRunOut("power headroom on paper", "kW", headroom.LastOrDefault(), headroom, 0, "0 kW"));
     }
+
+    /// <summary>A shaft is sporadic when a turbine on it was short of input for this share of last month, in percent.</summary>
+    private const double SporadicMissingPct = 10;
+
+    /// <summary>
+    /// The plants for the Power rule: each generator shaft at what its generators can give with the turbines that are
+    /// not starved (idle turbines are on demand and count in full); a shaft whose turbines were short of input for part
+    /// of last month is uncertain, counted at what it gives when it gets its input. Then the fuel generators that run,
+    /// and any other producer (solar) at its capacity.
+    /// </summary>
+    private PowerJudgement _powerJudgement;
+
+    // The plants the Power rule judged, with what they burn, for the fuel cover.
+    private List<PowerPlant> _powerPlants;
+
+    /// <summary>The Power rule's judgment on this read (once): the plants that can really give power now against the peak.</summary>
+    private PowerJudgement PowerJudgementNow()
+    {
+        if (_powerJudgement is null && _power.Recent is not null)
+        {
+            List<ShaftInfo> generatorShafts = (_power.Shafts ?? new List<ShaftInfo>()).Where(shaft => shaft.GeneratorsMaxKw > 0).ToList();
+            (double fuelKw, List<string> fuelParts) = FuelGenerators();
+            _powerPlants = PowerPlants(generatorShafts, fuelKw, fuelParts);
+            _powerJudgement = PowerRules.Judge(_powerPlants, _power.Recent.DemandMaxKw);
+        }
+
+        return _powerJudgement;
+    }
+
+    private List<PowerPlant> PowerPlants(List<ShaftInfo> shafts, double fuelKw, List<string> fuelParts)
+    {
+        var plants = new List<PowerPlant>();
+        foreach (ShaftInfo shaft in shafts)
+        {
+            List<TurbineInfo> running = shaft.Turbines.Where(turbine => !turbine.Paused).ToList();
+            // Turbines give mechanical power; the generators turn it into electricity at their own ratio.
+            double ratio = shaft.GeneratorsMechKw > 0 ? (double)shaft.GeneratorsMaxKw / shaft.GeneratorsMechKw : 1;
+            double fed = running.Where(turbine => turbine.State != "NotEnoughInput").Sum(turbine => turbine.MaxPowerKw) * ratio;
+            double all = running.Sum(turbine => turbine.MaxPowerKw) * ratio;
+            TurbineInfo shortest = running.OrderByDescending(turbine => turbine.LastMonth?.MissingInput ?? 0).FirstOrDefault();
+            double missing = shortest?.LastMonth?.MissingInput ?? 0;
+            string name = $"shaft {shaft.Id} (turbines {string.Join(", ", shaft.Turbines.Select(turbine => turbine.Id))})";
+            plants.Add(missing >= SporadicMissingPct
+                ? new PowerPlant(name, Math.Min(shaft.GeneratorsMaxKw, all), uncertain: true,
+                    $"its turbines were short of {ProductName(shortest.Input)} {Format(missing)}% of last month")
+                : new PowerPlant(name, Math.Min(shaft.GeneratorsMaxKw, fed), fuels: ShaftFuels(shaft)));
+        }
+
+        if (fuelKw > 0)
+        {
+            // Each kind of fuel generator burns its own fuel.
+            List<IReadOnlyCollection<string>> burned = _entities.GetAllEntitiesOfType<ElectricityGeneratorFromProduct>()
+                .Where(generator => generator.IsConstructed)
+                .Select(generator => generator.Prototype.InputProduct.Product)
+                .Distinct()
+                .Select(product => (IReadOnlyCollection<string>)FuelNames(new[] { product }))
+                .ToList();
+            plants.Add(new PowerPlant(string.Join("; ", fuelParts), fuelKw, fuels: burned));
+        }
+
+        foreach (ProducerInfo producer in _power.Producers.Where(p => p.CapacityKw > 0 && !IsSteamGenerator(p.Building) && !IsFuelGenerator(p.Building)))
+        {
+            plants.Add(new PowerPlant($"{producer.Count} {producer.Name}", producer.CapacityKw));
+        }
+
+        return plants;
+    }
+
+    private string ProductName(string id) =>
+        _protos is not null && _protos.TryGetProto(new Proto.ID(id), out ProductProto product) ? product.Strings.Name.TranslatedString : id;
 
     private VitalsRow Maintenance()
     {
@@ -442,23 +450,30 @@ internal sealed class VitalsReport
             status.Add($"{kind.Name} {kind.Stored}/{kind.Capacity}, needs {Format(kind.NeededPerMonth)}/month");
             if (kind.Stored <= 0 && kind.NeededPerMonth > 0)
             {
-                level = VitalsLevel.Critical;
-                why.Add(kind.Capacity <= 0
-                    ? $"no {kind.Name} depot or storage yet, and buildings need {Format(kind.NeededPerMonth)}/month: build a maintenance depot before they break down"
-                    : $"{kind.Name} is EMPTY: buildings and vehicles break down, including the ones that make maintenance");
+                // Nothing in the pool: buildings live on their own points, and harm comes when the first falls under 75%
+                // (MaintenanceWear), not at once: a new game's buildings start boosted.
+                if (MaintenanceWear.NothingToGive(kind.Name, kind.Capacity > 0, kind.MonthsToWear, kind.WearsFirst, _clock) is VitalsRunOut wear)
+                {
+                    runOuts.Add(wear);
+                    why.Add(wear.Text);
+                }
+                else
+                {
+                    level = VitalsLevel.Critical;
+                    why.Add(kind.Capacity <= 0
+                        ? $"no {kind.Name} depot or storage yet, and buildings need {Format(kind.NeededPerMonth)}/month: build a maintenance depot before they break down"
+                        : $"{kind.Name} is EMPTY: buildings and vehicles break down, including the ones that make maintenance");
+                }
+            }
+            else if (MaintenanceRunOut(kind) is VitalsRunOut runOut)
+            {
+                runOuts.Add(runOut);
+                why.Add(runOut.Text);
             }
             else if (kind.Capacity > 0 && kind.Stored >= kind.Capacity * 0.9)
             {
-                // A full stock is not an alert: the depots wait for room, so made < used is normal.
+                // No depots to read, and the trend of a full stock is not an alert: made < used is normal there.
                 why.Add($"{kind.Name} near full: the depots wait for room, so made < used is normal");
-            }
-            else if (kind.NeededPerMonth > 0 || kind.ConsumedLastMonth > 0)
-            {
-                VitalsRunOut runOut = StockRunOut($"{kind.Name} stock", "units", kind.Stored,
-                    Series($"maintenance.{kind.Product}.produced"), Series($"maintenance.{kind.Product}.consumed"),
-                    Series($"maintenance.{kind.Product}.stock"));
-                runOuts.Add(runOut);
-                why.Add(runOut.Text);
             }
         }
 
@@ -474,111 +489,15 @@ internal sealed class VitalsReport
         return RunOutRules.Apply(row, RunOutRules.Worst(runOuts));
     }
 
-    private VitalsRow Supplies()
-    {
-        if (_products is null)
-        {
-            return new VitalsRow("SUPPLIES", VitalsLevel.Watch, "not available", "the products manager did not resolve");
-        }
-
-        bool powerShort = _power.Recent?.ShortTicks > 0;
-        var checks = new List<SupplyCheck>();
-        foreach (Supply supply in _supplies)
-        {
-            ProductBalance balance = BalanceOf(supply.Product);
-            if (!balance.IsUsed)
-            {
-                continue;
-            }
-
-            // A fuel only the boilers burn matters through power, and what fertilizer is made from through the
-            // fertilizer: worth fixing, not a spiral, so their run-out stops at watch too.
-            bool capped = (supply.IsOnlyFor("boilers") && !powerShort) || supply.IsOnlyFor("fertilizer");
-            var check = new SupplyCheck { Supply = supply, Balance = balance };
-            if (balance.Stored <= 0)
-            {
-                // No stock: fed straight from its maker by pipe or belt (oil from distillation to the boilers).
-                bool keepsUp = balance.LastMonthMade >= balance.LastMonthUsed * 0.95 && balance.YearMade >= balance.YearUsed * 0.95;
-                check.Level = keepsUp ? VitalsLevel.Ok : VitalsLevel.Critical;
-                check.State = keepsUp ? "fed straight through" : "EMPTY, made slower than used";
-            }
-            else
-            {
-                ProductMonths months = _productMonths(supply.Product);
-                check.RunOut = StockRunOut($"{supply.Product.Strings.Name.TranslatedString} stock", "units", balance.Stored,
-                    months.Made, months.Used, months.Stored, capped ? VitalsLevel.Watch : VitalsLevel.Critical);
-                // Now it is fine (there is stock); how soon it runs out is the run-out, which the row takes below.
-                check.Level = VitalsLevel.Ok;
-                check.State = RunOutRules.ShortText(check.RunOut);
-            }
-
-            // A fuel only the boilers burn matters through power: while every step of demand is met, other boilers make
-            // up for it. Worth fixing, not a spiral.
-            if (check.Level == VitalsLevel.Critical && supply.IsOnlyFor("boilers") && !powerShort)
-            {
-                check.Level = VitalsLevel.Watch;
-                check.State += " (power still met)";
-            }
-
-            // What fertilizer is made from matters through the fertilizer itself, which is checked on its own.
-            if (check.Level == VitalsLevel.Critical && supply.IsOnlyFor("fertilizer"))
-            {
-                check.Level = VitalsLevel.Watch;
-                check.State += " (fertilizer checked on its own)";
-            }
-
-            checks.Add(check);
-        }
-
-        // What is only made into another fertilizer is judged by that fertilizer: while it holds, the input's run-out is
-        // shown but does not raise the row (organic fertilizer into Fertilizer I).
-        var madeInto = checks
-            .Where(check => check.Supply.IsFertilizerOnly && check.Supply.MadeInto.Count > 0)
-            .ToDictionary(check => check.Supply.Product.Id.Value,
-                check => (IReadOnlyCollection<string>)check.Supply.MadeInto.Select(product => product.Id.Value).ToList());
-        var holding = new HashSet<string>(checks.Where(check => check.Holds).Select(check => check.Supply.Product.Id.Value));
-        ISet<string> covered = EndUseRules.Covered(madeInto, holding);
-
-        var worst = VitalsLevel.Ok;
-        // Worst first, then the soonest run-out: "Mechanical Parts 40, empty in ~13 min · Diesel 400, holds".
-        var why = new List<(VitalsLevel Level, double Minutes, string Text)>();
-        var runOuts = new List<VitalsRunOut>();
-        foreach (SupplyCheck check in checks)
-        {
-            VitalsLevel level = check.Level;
-            string state = check.State;
-            VitalsRunOut runOut = check.RunOut;
-            if (covered.Contains(check.Supply.Product.Id.Value) && !check.Holds)
-            {
-                string ends = string.Join(", ", check.Supply.MadeInto.Select(product => product.Strings.Name.TranslatedString));
-                level = VitalsLevel.Ok;
-                runOut = null;
-                state += $" (made into {ends}, which {(check.Supply.MadeInto.Count > 1 ? "hold" : "holds")})";
-            }
-
-            if (runOut is not null)
-            {
-                runOuts.Add(runOut);
-            }
-
-            worst = Worse(worst, level);
-            VitalsLevel order = runOut is not null ? Worse(level, runOut.Level) : level;
-            double minutes = runOut?.RealMinutesLeft ?? double.MaxValue;
-            string stock = check.Balance.Stored > 0 ? $" {Format(check.Balance.Stored)}" : "";
-            why.Add((order, minutes, $"{check.Supply.Product.Strings.Name.TranslatedString}{stock}, {state}"));
-        }
-
-        var row = new VitalsRow("SUPPLIES", worst, $"{why.Count} products that power, vehicles, maintenance and farms run on",
-            JoinOr(why.OrderByDescending(w => w.Level).ThenBy(w => w.Minutes).Select(w => w.Text).ToList(), "nothing found to check", " · "));
-        return RunOutRules.Apply(row, RunOutRules.Worst(runOuts));
-    }
-
     /// <summary>
     /// The game counts free workers as the people with a home, less those withheld, less the workers needed; so spare
-    /// workers move with population − workers needed, and both are in the history.
+    /// workers move with population − workers needed, and both are in the history. The run-out is no more than watch:
+    /// spare workers fall mostly because the player builds (a new game falls fast), a choice and not a drain; missing
+    /// or withheld workers now are what make the row critical (<see cref="WorkersNow"/>).
     /// </summary>
     private VitalsRow Workers() => RunOutRules.Apply(WorkersNow(), LevelRunOut("spare workers", "people",
-        _population.FreeWorkersOrMissing, Minus(Series("people.population"), Series("people.workersNeeded")), 0, "0 spare"));
+        _population.FreeWorkersOrMissing, Minus(Series("people.population"), Series("people.workersNeeded")), 0, "0 spare",
+        VitalsLevel.Watch));
 
     private VitalsRow WorkersNow()
     {
@@ -586,16 +505,21 @@ internal sealed class VitalsReport
         int needed = _population.WorkersNeeded;
         string status = $"{_population.WorkersAssigned} of {needed} assigned, " + (free >= 0 ? $"{free} free" : $"MISSING {-free}");
 
-        if (_population.WorkersWithheld > 0)
+        (VitalsLevel Level, string Why)? withheld = WorkersRules.Withheld(_population.StarvingWithheld, _population.WorkersWithheld);
+        if (withheld is { Level: VitalsLevel.Critical } starving)
         {
-            return new VitalsRow("WORKERS", VitalsLevel.Critical, status,
-                $"{_population.WorkersWithheld} withheld: people are starving and hold back up to 30% of workers");
+            return new VitalsRow("WORKERS", VitalsLevel.Critical, status, starving.Why);
         }
 
         if (free < 0)
         {
-            return new VitalsRow("WORKERS", VitalsLevel.Critical, status,
-                "buildings without workers stop; pause the least needed ones or add housing");
+            string missing = "buildings without workers stop; pause the least needed ones or add housing";
+            return new VitalsRow("WORKERS", VitalsLevel.Critical, status, withheld is { } held ? $"{held.Why}; {missing}" : missing);
+        }
+
+        if (withheld is { } quarantine)
+        {
+            return new VitalsRow("WORKERS", quarantine.Level, status, quarantine.Why);
         }
 
         if (free < Math.Max(10, needed * 0.03))
@@ -617,16 +541,10 @@ internal sealed class VitalsReport
             why.Add($"PEOPLE STARVING ({_population.StarvedLastMonth} died last month): workers are withheld and Unity drops");
         }
 
-        // The game's own months of food per settlement, as real minutes, but only while food is eaten faster than it
-        // is made: the game's figure assumes nothing more is made. The settlement that runs out first counts.
-        List<FoodBalance> foods = Foods();
-        double eaten = foods.Sum(food => food.Eaten);
-        double made = foods.Where(food => food.Eaten > 0).Sum(food => food.Average);
-        bool several = _settlements.Count(settlement => settlement.Population > 0) > 1;
-        VitalsRunOut foodLeft = RunOutRules.Worst(_settlements
-            .Where(settlement => settlement.Population > 0)
-            .Select(settlement => RunOutRules.Food(several ? $"food in settlement {settlement.Id}" : "food",
-                settlement.MonthsOfFood, eaten, made, _clock)));
+        // All food in months of food, like any stock: what was made, eaten and stored each game month, so harvests
+        // count as they came in, not as the farms should yield. Only this can go critical: a group running short costs
+        // health, and its people eat the other groups.
+        VitalsRunOut foodLeft = FoodRunOut();
         if (foodLeft is not null)
         {
             why.Add(foodLeft.Text);
@@ -646,23 +564,15 @@ internal sealed class VitalsReport
             groups.Add($"{onSale.Count} of {_healthGroups.Count} health food groups on sale ({string.Join(", ", listed)})");
         }
 
-        // One food running out only costs its group's health bonus (-4%) when no other food of that group keeps up;
-        // people eat its share from the rest. A watch, never a spiral by itself.
-        foreach (FoodBalance food in foods.Where(food => IsShort(food) && _clock.LevelOf(food.RealMinutesLeft, VitalsLevel.Watch) != VitalsLevel.Ok))
+        // By group, as the game feeds people: one food running out moves its eaters to the others in its group, so only a
+        // whole group running out costs its 4% health (and sends its people to the other groups). The group levels come
+        // in through the food chain (Demands).
+        foreach (VitalsSupply group in Demands().Where(d => d.Area == "FOOD").SelectMany(d => d.Providers).SelectMany(p => p.Supplies)
+            .Where(s => s.Level != VitalsLevel.Ok))
         {
-            bool covered = foods.Any(other => other.Category == food.Category && other.Product != food.Product
-                && !IsShort(other) && other.Average > 0.01);
-            string line = $"{food.Name} made {Format(food.Average)}/month on average, eaten {Format(food.Eaten)}/month: " +
-                $"{Format(food.Stored)} stored lasts {LastsFor(food)}";
-            if (covered)
-            {
-                why.Add($"{line} (other {GroupName(food.Category)} foods keep up: no bonus lost)");
-            }
-            else
-            {
-                level = Worse(level, VitalsLevel.Watch);
-                why.Add($"{line} (the only {GroupName(food.Category)} food that is made: -4% health on the days it is out)");
-            }
+            string lasts = group.RealMinutesLeft is double minutes ? $"empty in {RunOutRules.FormatMinutes(minutes)}" : "EMPTY";
+            why.Add($"{group.Name} made {Format(group.MadePerMonth)}/month, eaten {Format(group.UsedPerMonth)}/month: " +
+                $"{Format(group.Stored)} stored, {lasts}" + (group.Fix?.ProductName is string food ? $"; make more {food}" : ""));
         }
 
         var row = new VitalsRow("FOOD", level, $"{months} game months of food; " + string.Join("; ", groups),
@@ -757,16 +667,22 @@ internal sealed class VitalsReport
         return new VitalsRow("UNITY", VitalsLevel.Ok, status, "steady or rising");
     }
 
-    /// <summary>Free housing (housing − people) heading for 0; worth fixing, not a spiral, so no worse than watch.</summary>
-    private VitalsRow Housing() => RunOutRules.Apply(HousingNow(), LevelRunOut("free housing", "people", _population.FreeHousing,
-        Minus(Series("people.housing"), Series("people.population")), 0, "0 free", VitalsLevel.Watch));
+    /// <summary>
+    /// Homeless now is critical (they cost health every month); free housing (housing − people) heading for 0 is worth
+    /// fixing, not a spiral yet, so its run-out is no worse than watch. With people homeless free housing is already
+    /// below 0, so the run-out is left out: the homeless line says it all.
+    /// </summary>
+    private VitalsRow Housing() => _population.Homeless > 0
+        ? HousingNow()
+        : RunOutRules.Apply(HousingNow(), LevelRunOut("free housing", "people", _population.FreeHousing,
+            Minus(Series("people.housing"), Series("people.population")), 0, "0 free", VitalsLevel.Watch));
 
     private VitalsRow HousingNow()
     {
         string status = $"{_population.Population} people, housing {_population.HousingCapacity}, {_population.FreeHousing} free";
         if (_population.Homeless > 0)
         {
-            return new VitalsRow("HOUSING", VitalsLevel.Watch, status,
+            return new VitalsRow("HOUSING", VitalsLevel.Critical, status,
                 $"{_population.Homeless} HOMELESS: they still eat but cost health; build housing");
         }
 
@@ -824,7 +740,8 @@ internal sealed class VitalsReport
         }
 
         Dictionary<string, double> farmYieldPerMonth = _farms.Farms
-            .Where(farm => !farm.Paused)
+            // Farms making nothing now (paused, dry, no workers, ...) give nothing, whatever they would in a normal year.
+            .Where(farm => !FixRules.IsStopped(farm.State, farm.Paused))
             .SelectMany(farm => farm.YieldPerYear)
             .GroupBy(yield => yield.Product)
             .ToDictionary(group => group.Key, group => group.Sum(yield => yield.Quantity) / 12.0);
@@ -836,7 +753,12 @@ internal sealed class VitalsReport
             {
                 ProductBalance balance = BalanceOf(_foodProducts.TryGetValue(food.Product, out ProductProto product) ? product : null);
                 double farmAverage = farmYieldPerMonth.TryGetValue(food.Product, out double perMonth) ? perMonth : 0;
-                double average = farmAverage > 0 ? farmAverage : balance.YearMade;
+                // What was made, over the months the game kept: harvests come in batches, and a farm just planted has
+                // given nothing yet. Nothing comes in while every farm or machine making it is paused or stopped.
+                double average = product is null ? balance.YearMade
+                    : FixRules.AllStopped(MakersFor(product)) ? 0
+                    : _productMonths(product) is { Made.Count: > 0 } months ? FoodRules.AverageMade(months.Made)
+                    : balance.YearMade;
                 // The market's food sits in a global buffer, which the game already counts in the product's stored
                 // total; adding it again counted it twice. The larger of the two covers either case.
                 double stored = Math.Max(balance.Stored, food.Stored);
@@ -854,6 +776,7 @@ internal sealed class VitalsReport
                     Average = Math.Round(average, 2),
                     Stored = stored,
                     OnSale = food.Satisfied,
+                    PeopleDaysPerUnit = _peopleDaysPerUnit.TryGetValue(food.Product, out double peopleDays) ? peopleDays : 0,
                     MonthsLeft = food.PerMonth > average + 0.01 ? Math.Round(stored / (food.PerMonth - average), 2) : null,
                 };
                 line.RealMinutesLeft = line.MonthsLeft is double left ? Math.Round(_clock.RealMinutes(left), 1) : null;
@@ -863,6 +786,38 @@ internal sealed class VitalsReport
         }
 
         return _foods;
+    }
+
+    /// <summary>Months of food one unit of the food gives; 0 for one the settlements do not eat.</summary>
+    private double MonthsPerUnitOf(string product) => _monthsPerUnit.TryGetValue(product, out double months) ? months : 0;
+
+    /// <summary>
+    /// All food in months of food: each food's made, eaten and stored months turned into months of food and summed,
+    /// and the stock's run-out from them as for any other stock. Null when nothing is eaten.
+    /// </summary>
+    private VitalsRunOut FoodRunOut()
+    {
+        if (_foodRunOutDone)
+        {
+            return _foodRunOut;
+        }
+
+        _foodRunOutDone = true;
+        var foods = Foods()
+            .Where(food => _foodProducts.ContainsKey(food.Product) && MonthsPerUnitOf(food.Product) > 0)
+            .Select(food => (Food: food, Months: _productMonths(_foodProducts[food.Product]), PerUnit: MonthsPerUnitOf(food.Product)))
+            .ToList();
+        if (foods.Count == 0 || foods.All(food => food.Food.Eaten <= 0))
+        {
+            return null;
+        }
+
+        double now = foods.Sum(food => food.Food.Stored * food.PerUnit);
+        List<double> made = FoodRules.SumInMonths(foods.Select(food => ((IReadOnlyList<double>)food.Months.Made, food.PerUnit)));
+        List<double> used = FoodRules.SumInMonths(foods.Select(food => ((IReadOnlyList<double>)food.Months.Used, food.PerUnit)));
+        List<double> stored = FoodRules.SumInMonths(foods.Select(food => ((IReadOnlyList<double>)food.Months.Stored, food.PerUnit)));
+        _foodRunOut = FoodChainRunOut(foods, Math.Round(now, 1), made, used, stored);
+        return _foodRunOut;
     }
 
     private static string VerdictOf(FoodBalance food)

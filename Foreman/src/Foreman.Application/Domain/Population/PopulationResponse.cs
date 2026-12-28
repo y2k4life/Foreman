@@ -24,7 +24,14 @@ public sealed class PopulationResponse
 
     public int FreeWorkersOrMissing { get; set; }
 
+    /// <summary>Workers held back by the Quarantine edict (the game's <c>WorkersManager.NumberOfWorkersWithheld</c>).</summary>
     public int WorkersWithheld { get; set; }
+
+    /// <summary>
+    /// People held back from work by starvation, over all settlements (<c>SettlementsManager.NumberOfStarvingPopsWithheld</c>,
+    /// only with the difficulty setting "withhold workers on starvation").
+    /// </summary>
+    public int StarvingWithheld { get; set; }
 
     public int WorkersNeeded { get; set; }
 

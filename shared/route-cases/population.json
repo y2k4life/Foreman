@@ -10,6 +10,7 @@
  "freeWorkers": 246,
  "freeWorkersOrMissing": 246,
  "workersWithheld": 0,
+ "starvingWithheld": 0,
  "workersNeeded": 1200,
  "workersAssigned": 1200,
  "workersByBuilding": [

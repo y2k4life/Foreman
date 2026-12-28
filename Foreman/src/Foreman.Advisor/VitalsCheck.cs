@@ -64,6 +64,20 @@ internal sealed class VitalsCheck
             {
                 text.AppendLine($"  {"",-12} {"",-8} -> {runOut.Text}");
             }
+
+            // The buildings themselves in trouble (generators paused or off), each with why and the one fix.
+            foreach (VitalsProvider provider in _vitals.Demands.Where(d => d.Area == row.Area).SelectMany(d => d.Providers)
+                .Where(p => p.Cause is not null && p.Level != VitalsLevel.Ok))
+            {
+                text.AppendLine($"  {"",-12} {"",-8} -> {ProviderText(provider)}");
+            }
+
+            // The supplies this row runs on that are running out, each with what stops and the one fix.
+            foreach (VitalsSupply supply in _vitals.Demands.Where(d => d.Area == row.Area).SelectMany(d => d.Providers)
+                .SelectMany(p => p.Supplies).Where(s => s.Level != VitalsLevel.Ok))
+            {
+                text.AppendLine($"  {"",-12} {"",-8} -> {SupplyText(supply)}");
+            }
         }
 
         text.AppendLine($"  VERDICT: {_vitals.Verdict}");
@@ -73,6 +87,77 @@ internal sealed class VitalsCheck
         }
 
         return text.ToString();
+    }
+
+    /// <summary>"Diesel generator WATCH because Diesel generator (2 of 3) paused: 1 of 3 working; ...; FIX: unpause 2 ..."</summary>
+    internal static string ProviderText(VitalsProvider p)
+    {
+        var parts = new List<string> { $"{p.Name} {p.Level.ToString().ToUpperInvariant()} because {p.Cause}: {p.Working} of {p.Count} working" };
+        if (p.Impact is { Count: > 0 } impact)
+        {
+            parts.Add("meanwhile: " + string.Join(" > ", impact));
+        }
+
+        if (p.Fix is { } fix)
+        {
+            parts.Add("FIX: " + FixText(fix));
+        }
+
+        return string.Join("; ", parts);
+    }
+
+    /// <summary>"Diesel (for Diesel generator and vehicles) WATCH: made 41, used 43.33, stock 3720, empty in ~52 min; ..."</summary>
+    internal static string SupplyText(VitalsSupply s)
+    {
+        // Steam and other products the game cannot store go straight through pipes: what is in them is no stock (#59).
+        string stock = s.FedStraight ? $"fed by pipe, {Fmt(s.Stored)} in pipes"
+            : $"stock {Fmt(s.Stored)}, " + (s.Stored <= 0 ? "EMPTY" : s.RealMinutesLeft is double minutes ? $"empty in ~{Fmt(minutes)} min" : "holds");
+        var parts = new List<string>
+        {
+            $"{s.Name} (for {s.UsedBy}) {s.Level.ToString().ToUpperInvariant()}{(s.Cause is null ? "" : $" because {s.Cause}")}: made {Fmt(s.MadePerMonth)}/month, used {Fmt(s.UsedPerMonth)}/month, {stock}",
+        };
+        if (s.Members is { Count: > 1 } members)
+        {
+            parts.Add("foods: " + string.Join(", ", members.Select(m => $"{m.Name} made {Fmt(m.MadePerMonth)} eaten {Fmt(m.UsedPerMonth)}")));
+        }
+
+        if (s.From is { Count: > 0 } from)
+        {
+            parts.Add("comes from " + string.Join(" > ", from.Select(step => step.Name)));
+        }
+
+        if (s.Impact.Count > 0)
+        {
+            parts.Add("if it runs out: " + string.Join(" > ", s.Impact) + (s.ImpactNote is null ? "" : $" ({s.ImpactNote})"));
+        }
+
+        if (s.Fix is { } fix)
+        {
+            parts.Add("FIX: " + FixText(fix));
+        }
+
+        return string.Join("; ", parts);
+    }
+
+    /// <summary>The fix in words, as the dashboard puts it.</summary>
+    internal static string FixText(VitalsSupplyFix fix)
+    {
+        string of = fix.Of is int all && all > 1 ? $" ({fix.Count} of {all})" : "";
+        string make = fix.ProductName is null || fix.Action is not (VitalsFixAction.AddBuildings or VitalsFixAction.Build or VitalsFixAction.FinishBuilding) ? "" : $"make more {fix.ProductName}. ";
+        return make + fix.Action switch
+        {
+            VitalsFixAction.FeedInput => $"get more {fix.InputName ?? "of its input"} to {fix.BuildingName}{of}",
+            VitalsFixAction.Unpause => $"unpause {fix.Count} {fix.BuildingName}{of}",
+            VitalsFixAction.Restore => $"{fix.BuildingName}{of}: {fix.Reason ?? "start it again"}",
+            VitalsFixAction.AddBuildings => $"build {fix.Count} more {fix.BuildingName}: {(fix.Of == 1 ? "the one there works" : "the ones there work")} flat out",
+            VitalsFixAction.FinishBuilding => $"finish building {fix.Count} {fix.BuildingName}: placed, not built yet{(fix.Reason is null ? "" : $"; {fix.Reason}")}",
+            VitalsFixAction.AddStorage => fix.ConsumerName is null
+                ? $"build a {fix.ProductName} storage and raise its keep-full slider so trucks bring {fix.ProductName} from the {fix.BuildingName}; vehicles refuel there"
+                : $"put a {fix.ProductName} storage next to the {fix.ConsumerName}, connect it to them, and raise its keep-full slider so trucks bring {fix.ProductName} from the {fix.BuildingName}",
+            VitalsFixAction.RaiseKeepFull => $"raise the keep-full slider on {fix.StorageName} (now {fix.KeepFullPercent ?? 0}%) so trucks bring {fix.ProductName} from the {fix.BuildingName}",
+            VitalsFixAction.StorageFull => $"{fix.StorageName} is full and nothing takes from it: connect it to the {fix.ConsumerName ?? "buildings that need it"}, or lower its export slider so trucks take {fix.ProductName} there",
+            _ => $"build a {fix.BuildingName}: nothing makes it yet",
+        };
     }
 
     /// <summary>
@@ -119,8 +204,8 @@ internal sealed class VitalsCheck
         }
 
         var text = new StringBuilder();
-        text.AppendLine("FOOD (per game month; average made = the farms' yearly estimate over their rotation for crops, " +
-            "last year's output for the rest; stored = markets + storages):");
+        text.AppendLine("FOOD (per game month; average made = what was actually made, averaged over the last 24 game months " +
+            "(harvests come in batches), 0 when all its makers are stopped; stored = markets + storages):");
         foreach (IGrouping<string, FoodBalance> group in _vitals.Foods.GroupBy(food => food.Category).OrderBy(group => group.Key))
         {
             string benefit = group.Any(food => food.HealthGroup) ? "health +4% when on sale" : "no health benefit";

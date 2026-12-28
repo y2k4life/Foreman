@@ -8,8 +8,9 @@ import { SectionCards, StatCard } from "@/components/section-cards"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { useBuildings, useRecipeNames } from "@/hooks/use-coi"
+import { useBuildings, useGameData, useNames, useRecipeNames } from "@/hooks/use-coi"
 import { groupsOf, pct, totalTime, type GroupView } from "@/lib/coi/derive"
+import { outputsByRecipe, productsMade } from "@/lib/coi/recipe-outputs"
 
 import { FilterSelect, SortableHead, TableSearch, matches, useSorted, type SortColumns } from "./data-table"
 
@@ -126,6 +127,7 @@ export function MachinesView() {
                         Building
                       </SortableHead>
                       <TableHead>Recipe</TableHead>
+                      <TableHead>Makes</TableHead>
                       <SortableHead sorter={sorted.sorter} column="count" align="right">
                         Count
                       </SortableHead>
@@ -141,7 +143,7 @@ export function MachinesView() {
                   <TableBody>
                     {rows.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
+                        <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
                           {query || filter !== "problems" ? "No machine group matches." : "Every machine group is keeping up."}
                         </TableCell>
                       </TableRow>
@@ -166,6 +168,10 @@ const severity = (g: GroupView) =>
 export function GroupRow({ group: g, compact }: { group: GroupView; compact?: boolean }) {
   const recipeName = useRecipeNames()
   const recipes = g.recipes.map(recipeName).join(", ") || "–"
+  const names = useNames()
+  const { data: gameData } = useGameData()
+  const byRecipe = useMemo(() => outputsByRecipe(gameData?.recipes), [gameData])
+  const makes = productsMade(g.recipes, byRecipe).map(names).join(", ") || "–"
   return (
     <TableRow>
       <TableCell className={compact ? "max-w-52" : undefined}>
@@ -185,6 +191,13 @@ export function GroupRow({ group: g, compact }: { group: GroupView; compact?: bo
         <TableCell className="max-w-72 text-muted-foreground">
           <Hint text={recipes}>
             <span className="block truncate">{recipes}</span>
+          </Hint>
+        </TableCell>
+      )}
+      {!compact && (
+        <TableCell className="max-w-56">
+          <Hint text={makes}>
+            <span className="block truncate">{makes}</span>
           </Hint>
         </TableCell>
       )}

@@ -1,0 +1,76 @@
+{
+  "note": "What the chain run-out was given on this read. Months are oldest first; inputs are named by id.",
+  "year": 3,
+  "month": 11,
+  "day": 17,
+  "gameDay": 1457,
+  "speed": 1,
+  "paused": false,
+  "yellowMinutes": 60,
+  "redMinutes": 30,
+  "stocks": [
+    {
+      "key": "maintenance.Product_Virtual_MaintenanceT1",
+      "measure": "Maintenance I stock",
+      "unit": "units",
+      "stored": 2514,
+      "capacity": 2640,
+      "usedMonths": [263, 258.5, 270.25],
+      "leadMonths": 1,
+      "harmAfterMonths": 6,
+      "maxLevel": "critical",
+      "makers": [
+        {
+          "name": "Maintenance depot (basic)",
+          "state": "making",
+          "perMonth": 440,
+          "uncertain": false,
+          "observed": false,
+          "uses": [{ "input": 0, "perUnit": 0.0570342 }, { "input": 2, "perUnit": 0.0272727 }]
+        }
+      ],
+      "inputs": [
+        { "id": 0, "name": "Mechanical Parts", "stock": 419, "perMonth": 36, "othersPerMonth": 5.7, "uses": [{ "input": 1, "perUnit": 1 }] },
+        { "id": 1, "name": "Iron", "stock": 503, "perMonth": 40.7, "othersPerMonth": 31.8, "uses": [] },
+        { "id": 2, "name": "Electronics", "stock": 466, "perMonth": 36, "othersPerMonth": 0, "uses": [] }
+      ],
+      "level": "watch",
+      "shown": "watch",
+      "realMinutesLeft": 74.4
+    },
+    {
+      "key": "food",
+      "measure": "food",
+      "unit": "months of food",
+      "stored": 21,
+      "usedMonths": [1, 1, 0.98],
+      "leadMonths": 6,
+      "harmAfterMonths": 0,
+      "maxLevel": "critical",
+      "makers": [
+        { "name": "Farm (Potato)", "state": "making", "perMonth": 0.38, "uncertain": true, "observed": false, "uses": [] }
+      ],
+      "inputs": [],
+      "level": "critical",
+      "shown": "critical",
+      "realMinutesLeft": 21
+    },
+    {
+      "key": "supply.Product_Coal.Critical",
+      "measure": "Coal stock",
+      "unit": "units",
+      "stored": 2378,
+      "usedMonths": [50, 36, 49],
+      "storedMonths": [2421, 2414, 2413],
+      "leadMonths": 1,
+      "harmAfterMonths": 0,
+      "maxLevel": "critical",
+      "makers": [
+        { "name": "Small excavator", "state": "starved", "perMonth": 49.5, "uncertain": false, "observed": true, "uses": [] }
+      ],
+      "inputs": [],
+      "level": "ok",
+      "shown": "watch"
+    }
+  ]
+}

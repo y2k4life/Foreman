@@ -4,7 +4,7 @@
   {
    "name": "alertsEnabled",
    "kind": "bool",
-   "description": "Alerts on or off for this save. Off: no pop-ups, sounds or notifications at all; the Vitals rows still turn yellow and red, so you can look when you want.",
+   "description": "Alerts on or off for this save. Off: no pop-ups, sounds or notifications at all; the Vitals rows still turn Watch and Critical, so you can look when you want.",
    "boolValue": true,
    "boolDefault": true,
    "changed": false

@@ -31,7 +31,7 @@ internal sealed class NetworkApi
         _entities = entities;
     }
 
-    private static bool IsTransport(IEntityWithPorts e) => e is Transport || e is Lift || e is Zipper || e is MiniZipper;
+    internal static bool IsTransport(IEntityWithPorts e) => e is Transport || e is Lift || e is Zipper || e is MiniZipper;
 
     [WebRoute("/api/v1/mod/foreman/network", WebRouteStage.Sim, "GET",
         "Foreman: every building with ports and, following the flow direction of belts, pipes, lifts and balancers, " +
@@ -135,7 +135,7 @@ internal sealed class NetworkApi
     /// (belts run start to end), backward the other way. Balancers and connectors have "any" ports, which are
     /// passed in both directions. Stops at the first non-transport on each branch.
     /// </summary>
-    private static List<LinkEnd> Follow(IoPort start, bool forward)
+    internal static List<LinkEnd> Follow(IoPort start, bool forward)
     {
         IoPortType exit = forward ? IoPortType.Output : IoPortType.Input;
         var found = new Dictionary<string, LinkEnd>();

@@ -1,5 +1,7 @@
 "use client"
 
+import type { ReactNode } from "react"
+
 import { Skeleton } from "@/components/ui/skeleton"
 import { useSources } from "@/hooks/use-coi"
 import { fmt, readableId } from "@/lib/coi/derive"
@@ -11,11 +13,17 @@ export function Sources({
   title = "Where it comes from and goes",
   produced = "Produced by",
   consumed = "Consumed by",
+  columns = false,
+  emptyMade,
 }: {
   id: string
   title?: string
   produced?: string
   consumed?: string
+  /** Made and used side by side (on a wide panel) instead of one above the other. */
+  columns?: boolean
+  /** Shown under "Nothing last month" when nothing made it: why (its makers starved, paused, ...). */
+  emptyMade?: ReactNode
 }) {
   const { data, error } = useSources(id, "lastMonth")
   const entry = data?.products[id]
@@ -30,10 +38,10 @@ export function Sources({
       ) : !data || !entry ? (
         <Skeleton className="h-32 w-full" />
       ) : (
-        <>
-          <SourceList title={produced} side={entry.produced} names={data.names} color="var(--chart-1)" />
+        <div className={columns ? "grid gap-6 sm:grid-cols-2" : "flex flex-col gap-4"}>
+          <SourceList title={produced} side={entry.produced} names={data.names} color="var(--chart-1)" empty={emptyMade} />
           <SourceList title={consumed} side={entry.consumed} names={data.names} color="var(--chart-2)" />
-        </>
+        </div>
       )}
     </div>
   )
@@ -47,7 +55,7 @@ function sourceLabel(row: SourceRow, names: ProductSources["names"]) {
 }
 
 /** Each source as a share bar of the side's total, largest first. */
-function SourceList({ title, side, names, color }: { title: string; side: SourcesSide; names: ProductSources["names"]; color: string }) {
+function SourceList({ title, side, names, color, empty }: { title: string; side: SourcesSide; names: ProductSources["names"]; color: string; empty?: ReactNode }) {
   const rows = [...side.rows].sort((a, b) => b.quantity - a.quantity)
   // The game leaves dumped products out of the consumed total but still lists the dump as a row.
   const total = Math.max(side.total, rows.reduce((sum, r) => sum + r.quantity, 0))
@@ -57,7 +65,12 @@ function SourceList({ title, side, names, color }: { title: string; side: Source
         <span className="font-medium uppercase tracking-wide">{title}</span>
         <span className="tabular-nums">{fmt(total)} total</span>
       </div>
-      {rows.length === 0 && <p className="text-sm text-muted-foreground">Nothing last month.</p>}
+      {rows.length === 0 && (
+        <p className="flex flex-col gap-0.5 text-sm text-muted-foreground">
+          Nothing last month.
+          {empty}
+        </p>
+      )}
       {rows.map((row, i) => {
         const { who, how } = sourceLabel(row, names)
         const share = total > 0 ? (100 * row.quantity) / total : 0

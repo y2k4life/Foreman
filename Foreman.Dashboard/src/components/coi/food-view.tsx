@@ -139,7 +139,7 @@ export function FoodView() {
                 Foods
               </CardTitle>
               <CardDescription>
-                Eaten against made (crops: the farms&apos; yearly estimate; the rest: last year), on the market shelf and in storage
+                Eaten against made (what was actually made, averaged over the last 24 game months), on the market shelf and in storage
               </CardDescription>
             </CardHeader>
             <CardContent>

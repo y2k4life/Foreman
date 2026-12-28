@@ -11,6 +11,8 @@ using Mafi.Core.Buildings.Settlements;
 using Mafi.Core.Factory.ElectricPower;
 using Mafi.Core.Maintenance;
 using Mafi.Core.Population;
+using Mafi.Core.Products;
+using Mafi.Core.Prototypes;
 using Mafi.Core.Simulation;
 using Mafi.Core.Stats;
 using Mafi.Core.WebApi;
@@ -27,6 +29,7 @@ internal sealed class HistoryApi
     private const int MaxDays = 120;
     private const int MaxMonths = 120;
     private const int MaxYears = 100;
+    private const int MaxProducts = 40;
 
     private readonly Option<ICalendar> _calendar;
     private readonly Option<ElectricityManager> _electricity;
@@ -35,9 +38,12 @@ internal sealed class HistoryApi
     private readonly Option<PopsHealthManager> _health;
     private readonly Option<SettlementsManager> _settlements;
     private readonly Option<WorkersManager> _workers;
+    private readonly Option<IProductsManager> _products;
+    private readonly Option<ProtosDb> _protos;
 
     public HistoryApi(Option<ICalendar> calendar, Option<ElectricityManager> electricity, Option<MaintenanceManager> maintenance,
-        Option<UpointsManager> unity, Option<PopsHealthManager> health, Option<SettlementsManager> settlements, Option<WorkersManager> workers)
+        Option<UpointsManager> unity, Option<PopsHealthManager> health, Option<SettlementsManager> settlements, Option<WorkersManager> workers,
+        Option<IProductsManager> products, Option<ProtosDb> protos)
     {
         _calendar = calendar;
         _electricity = electricity;
@@ -46,6 +52,8 @@ internal sealed class HistoryApi
         _health = health;
         _settlements = settlements;
         _workers = workers;
+        _products = products;
+        _protos = protos;
     }
 
     [WebRoute("/api/v1/mod/foreman/history", WebRouteStage.Sim, "GET",
@@ -54,12 +62,14 @@ internal sealed class HistoryApi
         "generated and lost; population, housing, workers needed, born and lost; and how well each need was met (%). " +
         "'range' = days (up to 120), months (default, up to 120) or years (up to 100); 'count' limits the values per " +
         "series. Each series is oldest first and ends with the last full period. 'forecast' = N (months and years, up to 24) " +
-        "adds each series' next N periods if its trend keeps going (fitted on up to 24 periods).")]
+        "adds each series' next N periods if its trend keeps going (fitted on up to 24 periods). 'products' = product ids, " +
+        "comma separated (up to 40), adds each one's made and used in the period and stored (the most in the period), " +
+        "as the game's product statistics record them.")]
     private WebRouteResponse History(WebRouteRequest request)
     {
         RouteTimer timer = RouteTimer.Start();
 
-        if (!request.TryCheckParameters(ImmutableArray.Create("range", "count", "forecast"), out WebRouteResponse error))
+        if (!request.TryCheckParameters(ImmutableArray.Create("range", "count", "forecast", "products"), out WebRouteResponse error))
         {
             return error;
         }
@@ -81,10 +91,30 @@ internal sealed class HistoryApi
         int forecast = range != "days" && request.TryGetQuery("forecast", out string f) && int.TryParse(f, out int periods)
             ? Math.Max(0, Math.Min(Forecast.MaxPeriods, periods))
             : 0;
-        return RouteJson.Response(Build(range, count, forecast), timer);
+
+        var products = new List<ProductProto>();
+        if (request.TryGetQuery("products", out string list))
+        {
+            foreach (string id in list.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(id => id.Trim()).Distinct())
+            {
+                if (!_protos.HasValue || !_protos.Value.TryGetProto(new Proto.ID(id), out ProductProto product))
+                {
+                    return WebRouteResponse.Json("{\"error\":\"unknown product id\"}");
+                }
+
+                products.Add(product);
+            }
+
+            if (products.Count > MaxProducts)
+            {
+                return WebRouteResponse.Json("{\"error\":\"at most " + MaxProducts + " products\"}");
+            }
+        }
+
+        return RouteJson.Response(Build(range, count, forecast, products), timer);
     }
 
-    internal HistoryResponse Build(string range, int count, int forecast = 0)
+    internal HistoryResponse Build(string range, int count, int forecast = 0, IReadOnlyList<ProductProto> products = null)
     {
         // A forecast is fitted on up to 24 periods, however few the chart shows.
         int shown = count;
@@ -101,6 +131,9 @@ internal sealed class HistoryApi
         }
 
         var reader = new SeriesReader(range, count, response.Series);
+
+        // Sums of their period (the game's ItemSumStats; Unity too since 0.8.9): a day's, a month's or a year's total.
+        string per = range == "years" ? "per year" : range == "days" ? "per day" : "per month";
         if (_electricity.HasValue)
         {
             ElectricityManager e = _electricity.Value;
@@ -115,8 +148,8 @@ internal sealed class HistoryApi
             {
                 string id = b.Product.Id.Value;
                 string name = b.Product.Strings.Name.TranslatedString;
-                reader.Add("maintenance", id, "produced", $"{name} produced", "per month", b.ProducedTotalStats, v => v.Value);
-                reader.Add("maintenance", id, "consumed", $"{name} used", "per month", b.ConsumedTotalStats, v => v.Value);
+                reader.Add("maintenance", id, "produced", $"{name} produced", per, b.ProducedTotalStats, v => v.Value);
+                reader.Add("maintenance", id, "consumed", $"{name} used", per, b.ConsumedTotalStats, v => v.Value);
                 reader.Add("maintenance", id, "stock", $"{name} stock", "units", b.MonthlyQuantityStats, v => v.Value);
                 reader.Add("maintenance", id, "capacity", $"{name} capacity", "units", b.MonthlyCapacityStats, v => v.Value);
             }
@@ -125,17 +158,17 @@ internal sealed class HistoryApi
         if (_unity.HasValue)
         {
             UpointsStats u = _unity.Value.Stats;
-            reader.Add("unity", "", "generated", "Generated", "per month", u.GeneratedTotalStats, v => v.ToDouble());
-            reader.Add("unity", "", "consumed", "Spent", "per month", u.ConsumedTotalStats, v => v.ToDouble());
+            reader.Add("unity", "", "generated", "Generated", per, u.GeneratedTotalStats, v => v.ToDouble());
+            reader.Add("unity", "", "consumed", "Spent", per, u.ConsumedTotalStats, v => v.ToDouble());
         }
 
         if (_health.HasValue)
         {
             PopsHealthManager h = _health.Value;
-            reader.Add("health", "", "generated", "Gained", "% per month", h.HealthStats.GeneratedTotalStats, v => v);
-            reader.Add("health", "", "consumed", "Lost", "% per month", h.HealthStats.ConsumedTotalStats, v => v);
-            reader.Add("people", "", "born", "Born", "per month", h.BornTotal, v => v.ToDouble());
-            reader.Add("people", "", "lost", "Died or left", "per month", h.LostTotal, v => v.ToDouble());
+            reader.Add("health", "", "generated", "Gained", "% " + per, h.HealthStats.GeneratedTotalStats, v => v);
+            reader.Add("health", "", "consumed", "Lost", "% " + per, h.HealthStats.ConsumedTotalStats, v => v);
+            reader.Add("people", "", "born", "Born", per, h.BornTotal, v => v.ToDouble());
+            reader.Add("people", "", "lost", "Died or left", per, h.LostTotal, v => v.ToDouble());
         }
 
         if (_settlements.HasValue)
@@ -149,6 +182,19 @@ internal sealed class HistoryApi
         if (_workers.HasValue)
         {
             reader.Add("people", "", "workersNeeded", "Workers needed", "people", _workers.Value.TotalWorkersNeededStats, v => v);
+        }
+
+        if (products is { Count: > 0 } && _products.HasValue)
+        {
+            foreach (ProductProto product in products)
+            {
+                ProductStats stats = _products.Value.GetStatsFor(product);
+                string id = product.Id.Value;
+                string name = product.Strings.Name.TranslatedString;
+                reader.Add("product", id, "made", $"{name} made", "per period", stats.CreatedTotalStats, v => v.Value);
+                reader.Add("product", id, "used", $"{name} used", "per period", stats.UsedTotalStats, v => v.Value);
+                reader.Add("product", id, "stored", $"{name} stored", "units", stats.StoredQuantityTotalStats, v => v.Value);
+            }
         }
 
         if (forecast > 0)
