@@ -5,12 +5,15 @@ using Foreman.Application.Domain.Alerts;
 using Foreman.Application.Domain.Maintenance;
 using Foreman.Application.Domain.Unity;
 using Foreman.Application.Http;
+using Foreman.Application.Vitals;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Entities;
+using Mafi.Core.Entities.Static;
 using Mafi.Core.Maintenance;
 using Mafi.Core.Notifications;
 using Mafi.Core.Population;
+using Mafi.Core.Products;
 using Mafi.Core.WebApi;
 
 namespace Foreman;
@@ -57,6 +60,41 @@ internal sealed class EconomyApi
         return RouteJson.Response(BuildMaintenance(), timer);
     }
 
+    /// <summary>
+    /// The built building of this maintenance kind that falls under 75% of its own points first if nothing refills
+    /// them (<see cref="MaintenanceWear"/>), at its full monthly cost, and in how many game months.
+    /// </summary>
+    private (double? Months, string Building) Wear(ProductProto product)
+    {
+        double? least = null;
+        string building = null;
+        foreach (IMaintainedEntity entity in _entities.GetAllEntitiesOfType<IMaintainedEntity>())
+        {
+            if (entity is IStaticEntity { IsConstructed: false })
+            {
+                continue;
+            }
+
+            IEntityMaintenanceProvider maintenance = entity.Maintenance;
+            if (maintenance.Costs.Product != product)
+            {
+                continue;
+            }
+
+            MaintenanceStatus status = maintenance.Status;
+            double? months = MaintenanceWear.MonthsToWear(status.MaintenancePointsCurrent.Value.ToDouble(),
+                status.MaintenancePointsMax.Value.ToDouble(), maintenance.Costs.MaintenancePerMonth.Value.ToDouble());
+            if (months is double m && (least is null || m < least))
+            {
+                least = m;
+                // The building's kind, never its custom title (player text).
+                building = entity.Prototype.Strings.Name.TranslatedString;
+            }
+        }
+
+        return (least is double l ? Round(l) : null, building);
+    }
+
     /// <summary>The maintenance route's answer as an object; <see cref="VitalsApi"/> reads it too.</summary>
     internal MaintenanceResponse BuildMaintenance()
     {
@@ -71,8 +109,11 @@ internal sealed class EconomyApi
                     continue;
                 }
 
+                (double? monthsToWear, string wearsFirst) = Wear(b.Product);
                 response.Kinds.Add(new MaintenanceKind
                 {
+                    MonthsToWear = monthsToWear,
+                    WearsFirst = wearsFirst,
                     Product = b.Product.Id.Value,
                     Name = b.Product.Strings.Name.TranslatedString,
                     Stored = b.Quantity.Value,
