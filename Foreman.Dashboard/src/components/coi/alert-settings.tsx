@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import Link from "next/link"
 import { RotateCcwIcon, Volume2Icon } from "lucide-react"
 import { Controller, useForm, useWatch, type UseFormReturn } from "react-hook-form"
 
@@ -34,14 +35,14 @@ import type { ModSetting } from "@/lib/coi/types"
 
 /** The short name of each setting on this page; what it does comes from the game (config.json's description). */
 const LABELS: Record<SaveSettingName, string> = {
-  yellowMinutes: "Yellow when it runs out within",
-  redMinutes: "Red when it runs out within",
+  yellowMinutes: "Watch (yellow) when it runs out within",
+  redMinutes: "Critical (red) when it runs out within",
   alertsEnabled: "Alerts for this save",
   redPopup: "Pop-up",
   redSound: "Sound",
   volumePercent: "Volume",
   redNotification: "Windows notification",
-  yellowPopup: "Pop-up when a row turns yellow",
+  yellowPopup: "Pop-up when a row turns Watch (yellow)",
   speedPopup: "Pop-up when the game speed changes a level",
   recoveredPopup: "Pop-up when a row is back to normal",
   gameAlertSound: "Sound on the game's own critical notifications",
@@ -102,7 +103,7 @@ export function AlertSettings() {
             <CardContent className="text-sm text-muted-foreground">
               {error.offline
                 ? "Waiting for the game: the settings are read from the save."
-                : "This version of the mod has no settings: the defaults apply (yellow 60, red 30 real minutes)."}
+                : "This version of the mod has no settings: the defaults apply (Watch 60, Critical 30 real minutes)."}
             </CardContent>
           </Card>
         )}
@@ -122,8 +123,8 @@ export function AlertSettings() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Red alerts</CardTitle>
-            <CardDescription>How a red row reaches you: it runs out within {watched.redMinutes} real minutes, or is failing now.</CardDescription>
+            <CardTitle>Critical alerts</CardTitle>
+            <CardDescription>How a Critical (red) row reaches you: it runs out within {watched.redMinutes} real minutes, or is failing now.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
             <FlagField form={form} settings={settings} name="redPopup" disabled={off} />
@@ -201,13 +202,15 @@ function HowAlertsWork({ repeatMinutes, recoverMinutes }: { repeatMinutes: numbe
             and waste.
           </li>
           <li>
-            For each row Foreman estimates how long until it runs out, for example until the food in storage is gone. It looks at whether the row
-            has been going down over the last game months, and gives the answer in <strong>real minutes</strong>: minutes on your clock at the
-            speed you play. At 3x things run out three times faster, so a row can change color just because you sped the game up.
+            How a row gets its level (real minutes, the speed, the hold after a fix) is on the Vitals page, under{" "}
+            <Link href="/vitals" className="font-medium underline underline-offset-4">
+              How to read this
+            </Link>
+            .
           </li>
           <li>
-            <strong>Yellow</strong> means it runs out within the yellow minutes: a heads-up on the Vitals page, the bell and the tab title.{" "}
-            <strong>Red</strong> means within the red minutes, or failing now: the loud alert, with a pop-up, sound and a Windows notification.
+            <strong>Watch (yellow)</strong>: a heads-up on the Vitals page, the bell and the tab title. <strong>Critical (red)</strong>: the loud
+            alert, with a pop-up, sound and a Windows notification.
           </li>
           <li>
             <strong>How often</strong> keeps it from nagging. After a row alerts, that same row stays quiet for {repeatMinutes} play{" "}
