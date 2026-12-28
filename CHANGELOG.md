@@ -51,6 +51,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Dashboard: the Vitals page explains itself where you read it: "How to read this" (the Critical and Watch lines in real
+  minutes at the speed now, why the speed moves them, the hold after a fix; fold it away once read), with the three
+  levels shown as they look and a call to click one; a row's level opens why it has it ("Watch: Diesel stock runs out in ~56 min at 1.8x, under your Watch line of 60
+  min"). One set of words everywhere: Critical (red), Watch (yellow), OK, also in Settings and the mod's settings text;
+  Settings links to the Vitals page for how rows are judged.
+- Dashboard: the menu folds to icons from its own foot ("Collapse menu", Ctrl+B), which never scrolls away: the toggle
+  was in the page header and scrolled off with it (it stays there only on small screens, where the menu slides out).
+  It remembers being folded (it opened again on every reload). The wrench only goes home.
 - Vitals Food: a farm with no irrigation out of water was "out of water: irrigate it or wait for rain", but it cannot
   be irrigated. Now the cause is "Farm (Potato) has no irrigation: crops die in dry weather" and the fix "no
   irrigation, so build a new Irrigated farm and grow the same crop there" (only when one is unlocked; else "wait for

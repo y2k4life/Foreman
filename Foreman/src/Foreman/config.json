@@ -2,28 +2,28 @@
     "yellowMinutes": {
         "default": 60,
         "is_integer": true,
-        "description": "A Vitals row (power, food, maintenance...) turns yellow when, at its trend and the speed the game runs, it would run out within this many real minutes. Yellow is a heads-up: the dashboard shows it, no sound. Raise it to see trouble coming earlier.",
+        "description": "A Vitals row (power, food, maintenance...) turns Watch (yellow) when, at its trend and the speed the game runs, it would run out within this many real minutes. Watch is a heads-up: the dashboard shows it, no sound. Raise it to see trouble coming earlier.",
         "min": 5,
         "max": 600
     },
     "redMinutes": {
         "default": 30,
         "is_integer": true,
-        "description": "A Vitals row turns red when it would run out within this many real minutes, or is failing now. Red is the loud alert: pop-up, sound and notification. Keep it below the yellow minutes. Raise it for earlier red alerts, lower it for fewer.",
+        "description": "A Vitals row turns Critical (red) when it would run out within this many real minutes, or is failing now. Critical is the loud alert: pop-up, sound and notification. Keep it below the Watch minutes. Raise it for earlier Critical alerts, lower it for fewer.",
         "min": 1,
         "max": 600
     },
     "alertsEnabled": {
         "default": true,
-        "description": "Alerts on or off for this save. Off: no pop-ups, sounds or notifications at all; the Vitals rows still turn yellow and red, so you can look when you want."
+        "description": "Alerts on or off for this save. Off: no pop-ups, sounds or notifications at all; the Vitals rows still turn Watch and Critical, so you can look when you want."
     },
     "redPopup": {
         "default": true,
-        "description": "Red: a pop-up in the dashboard's lower right that stays until you close it, with what is running out and when."
+        "description": "Critical (red): a pop-up in the dashboard's lower right that stays until you close it, with what is running out and when."
     },
     "redSound": {
         "default": true,
-        "description": "Red: two short tones. The browser plays sound only after one click on the dashboard each time it loads."
+        "description": "Critical (red): two short tones. The browser plays sound only after one click on the dashboard each time it loads."
     },
     "volumePercent": {
         "default": 60,
@@ -34,11 +34,11 @@
     },
     "redNotification": {
         "default": true,
-        "description": "Red: a Windows notification from the browser, seen even when the game is in front. The browser asks once to allow it."
+        "description": "Critical (red): a Windows notification from the browser, seen even when the game is in front. The browser asks once to allow it."
     },
     "yellowPopup": {
         "default": false,
-        "description": "Yellow: a short pop-up that closes by itself. Off by default: yellow rows show on the Vitals page and the bell without one."
+        "description": "Watch (yellow): a short pop-up that closes by itself. Off by default: Watch rows show on the Vitals page and the bell without one."
     },
     "speedPopup": {
         "default": true,
@@ -46,7 +46,7 @@
     },
     "recoveredPopup": {
         "default": true,
-        "description": "A short pop-up when a yellow or red row is back to normal, after it stayed better for the 'back to normal after' minutes."
+        "description": "A short pop-up when a Watch or Critical row is back to OK, after it stayed better for the 'back to normal after' minutes."
     },
     "gameAlertSound": {
         "default": false,

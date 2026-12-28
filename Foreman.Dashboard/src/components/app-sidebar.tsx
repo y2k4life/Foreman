@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { WrenchIcon } from "lucide-react"
+import { PanelLeftCloseIcon, PanelLeftOpenIcon, WrenchIcon } from "lucide-react"
 
 import { NavMain } from "@/components/nav-main"
 import { NavStatus } from "@/components/nav-status"
@@ -14,11 +14,32 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import { useAlertsState } from "@/hooks/use-alerts"
 import { useBuildings, useNetwork } from "@/hooks/use-coi"
 import { groupsOf, storagesOf } from "@/lib/coi/derive"
 import { NAV } from "@/lib/nav"
+
+/**
+ * Folds the menu to icons and back, always at the foot of the menu (it never scrolls away, and sits in the same place
+ * folded or open); the wrench only goes home.
+ */
+function CollapseMenu() {
+  const { state, toggleSidebar } = useSidebar()
+  const open = state === "expanded"
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuButton onClick={toggleSidebar} tooltip="Expand menu (Ctrl+B)" className="text-muted-foreground">
+          {open ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
+          <span>Collapse menu</span>
+          <kbd className="ml-auto font-mono text-[0.7rem] text-muted-foreground">Ctrl+B</kbd>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  )
+}
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { data: network, graph } = useNetwork()
@@ -52,6 +73,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <NavMain items={NAV} counts={counts} tones={tones} />
       </SidebarContent>
       <SidebarFooter>
+        <CollapseMenu />
         <NavStatus />
       </SidebarFooter>
     </Sidebar>

@@ -21,6 +21,7 @@ import { LiveState } from "./live-state"
 import { ProtoIcon } from "./proto-icon"
 import { StatusBadge, type Tone } from "./status"
 import { DemandChain } from "./demand-chain"
+import { HowToRead, LevelWhy } from "./vitals-help"
 
 // Levels use the reserved status colors and always pair them with an icon and a label.
 const LEVELS: Record<VitalsLevel, { label: string; tone: Tone; icon: LucideIcon }> = {
@@ -117,7 +118,7 @@ export function VitalsCard({ compact = false }: { compact?: boolean }) {
                 return (
                 <li key={r.area} className="grid grid-cols-[6.5rem_5.5rem_minmax(0,1fr)] items-start gap-x-3 gap-y-1 px-3 py-2 text-sm">
                   <span className="font-medium">{title(r.area)}</span>
-                  <LevelBadge level={r.level} />
+                  <LevelWhy row={r} vitals={data} />
                   <div className="flex min-w-0 flex-col gap-0.5">
                     {demands.length > 0 ? (
                       <div className="flex flex-col gap-3">
@@ -230,6 +231,9 @@ export function VitalsView() {
           }
         />
       </SectionCards>
+      <Section>
+        <HowToRead vitals={data} />
+      </Section>
       <Section>
         <VitalsCard />
       </Section>
