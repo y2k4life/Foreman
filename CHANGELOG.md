@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-28
+
+Vitals you can trust. Each vital follows its whole chain (demand, the makers, their inputs and where those come from),
+judges it once, names where a shortage starts and gives one fix; the false alarms found in recorded games are gone, and
+the Vitals page says why each row has its level. For Captain of Industry v0.8.9 (Update 4).
+
 ### Added
 
 - `/api/v1/mod/foreman/vitals/inputs`: what the vitals' chain run-out was given on this read (each maintenance tier,
@@ -360,7 +366,8 @@ First public preview (Beta). Needs Captain of Industry 0.8.8 (Update 4); verifie
   production for your save's research and difficulty. `foreman-advisor.mcpb` for Claude Desktop; `Foreman.Advisor.exe`
   for Claude Code, VS Code, Cursor, LM Studio and other apps (stdio, or `--http` for a local HTTP server).
 
-[Unreleased]: https://github.com/y2k4life/foreman/compare/v0.9.4...develop
+[Unreleased]: https://github.com/y2k4life/foreman/compare/v0.9.5...develop
+[0.9.5]: https://github.com/y2k4life/foreman/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/y2k4life/foreman/compare/v0.9.3...v0.9.4
 [0.9.3]: https://github.com/y2k4life/foreman/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/y2k4life/foreman/compare/v0.9.1...v0.9.2
