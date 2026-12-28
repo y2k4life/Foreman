@@ -438,10 +438,20 @@ internal sealed partial class VitalsReport
             status.Add($"{kind.Name} {kind.Stored}/{kind.Capacity}, needs {Format(kind.NeededPerMonth)}/month");
             if (kind.Stored <= 0 && kind.NeededPerMonth > 0)
             {
-                level = VitalsLevel.Critical;
-                why.Add(kind.Capacity <= 0
-                    ? $"no {kind.Name} depot or storage yet, and buildings need {Format(kind.NeededPerMonth)}/month: build a maintenance depot before they break down"
-                    : $"{kind.Name} is EMPTY: buildings and vehicles break down, including the ones that make maintenance");
+                // Nothing in the pool: buildings live on their own points, and harm comes when the first falls under 75%
+                // (MaintenanceWear), not at once: a new game's buildings start boosted.
+                if (MaintenanceWear.NothingToGive(kind.Name, kind.Capacity > 0, kind.MonthsToWear, kind.WearsFirst, _clock) is VitalsRunOut wear)
+                {
+                    runOuts.Add(wear);
+                    why.Add(wear.Text);
+                }
+                else
+                {
+                    level = VitalsLevel.Critical;
+                    why.Add(kind.Capacity <= 0
+                        ? $"no {kind.Name} depot or storage yet, and buildings need {Format(kind.NeededPerMonth)}/month: build a maintenance depot before they break down"
+                        : $"{kind.Name} is EMPTY: buildings and vehicles break down, including the ones that make maintenance");
+                }
             }
             else if (MaintenanceRunOut(kind) is VitalsRunOut runOut)
             {
