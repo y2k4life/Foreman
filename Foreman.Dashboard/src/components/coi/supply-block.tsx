@@ -22,15 +22,18 @@ const ICON = { critical: OctagonAlertIcon, watch: TriangleAlertIcon, ok: CircleC
 export const RANK: Record<VitalsLevel, number> = { critical: 0, watch: 1, ok: 2 }
 
 /**
- * When it runs out, in the fewest words: "empty in ~29 min", "empty now". A supply with no stock (steam) runs out when
- * what its makers burn does, so its minutes come first; made as fast as used it is "fed by pipe".
+ * When it runs out, in the fewest words: "empty in ~29 min", "empty now". A supply with no stock, or one the game cannot
+ * store (steam: what sits in the pipes is not a stock), runs out when what its makers burn does, so its minutes come
+ * first; made as fast as used it is "fed by pipe".
  */
 export const runsOut = (s: VitalsSupply) =>
   s.realMinutesLeft != null
     ? `empty in ${fmtMinutes(s.realMinutesLeft)}`
-    : s.stored <= 0
-      ? s.fedStraight ? "fed by pipe" : "empty now"
-      : "holding"
+    : s.fedStraight
+      ? "fed by pipe"
+      : s.stored <= 0
+        ? "empty now"
+        : "holding"
 
 /**
  * The flyout's numbers from the same product stats as the Products page, so they match there; the supply's own
@@ -109,7 +112,7 @@ export function SupplyBlock({
         <Figure label="Make" value={`${fmt(s.madePerMonth)}/min`} />
         <Figure label={s.members ? "Eaten" : "Use"} value={`${fmt(s.usedPerMonth)}/min`} />
         <Figure label="Short" value={short > 0 ? `${fmt(short)}/min` : "–"} className={short > 0 ? TEXT[s.level] : undefined} />
-        <Figure label="Stock" value={s.fedStraight && s.stored <= 0 ? "none, fed by pipe" : fmt(s.stored, 0)} />
+        <Figure label="Stock" value={s.fedStraight ? (s.stored <= 0 ? "none, fed by pipe" : `${fmt(s.stored, 0)} in pipes`) : fmt(s.stored, 0)} />
       </dl>
 
       {/* A group of more than one: which to make more of, marked so the eye joins it to the fix. One alone would repeat the figures. */}

@@ -1198,7 +1198,7 @@ function demoVitals(): Vitals {
             // Steam is not stored: it lasts as long as the Coal its boilers burn, so the Coal run-out shows on the steam.
             building: "PowerGeneratorT1", name: "Power generator", count: 1, working: 1, output: 1000, max: 1000, level: "watch",
             supplies: [{
-              product: "Product_SteamHi", name: "Steam (high)", level: "watch", usedBy: "turbines", madePerMonth: 480, usedPerMonth: 480, stored: 0,
+              product: "Product_SteamHi", name: "Steam (high)", level: "watch", usedBy: "turbines", madePerMonth: 480, usedPerMonth: 480, stored: 24,
               fedStraight: true, realMinutesLeft: 44, impact: ["Power generator stops", "Power 1 MW short", "Machines slow down"],
               cause: "Coal for 2 Boilers: used faster than it is made, empty in ~44 min",
               fix: { action: "addBuildings", building: "ExcavatorT1", buildingName: "Excavator", count: 1, of: 2, product: "Product_Coal", productName: "Coal" },

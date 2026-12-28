@@ -384,8 +384,10 @@ public sealed class ScorecardTests
         }
 
         var recorded = new List<CaseScore>();
+        var flows = new List<string>();
         foreach (SavedRecording recording in SavedRecording.All())
         {
+            flows.AddRange(recording.Flows().Select(flow => $"{recording.Name}: {flow.Key} (shown Critical on {flow.CriticalDays} days)"));
             foreach (RecordedStock stock in recording.Stocks())
             {
                 foreach (IStockMethod method in RecordedMethods(stock))
@@ -395,7 +397,7 @@ public sealed class ScorecardTests
             }
         }
 
-        string markdown = ScorecardReport.ToMarkdown(scores, saves, recorded);
+        string markdown = ScorecardReport.ToMarkdown(scores, saves, recorded, flows);
         string path = ScorecardReport.Write(markdown);
         _output.WriteLine(path);
         _output.WriteLine(markdown);

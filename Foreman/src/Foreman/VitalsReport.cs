@@ -329,7 +329,7 @@ internal sealed partial class VitalsReport
 
         // The total the plants can really give now against the peak (agreed 2026-12-26), not each shaft's charge:
         // a sporadic shaft is not relied on, and relying on it is what the row reports.
-        PowerJudgement judgement = PowerRules.Judge(PowerPlants(generatorShafts, fuelKw, fuelParts), recent.DemandMaxKw);
+        PowerJudgement judgement = PowerJudgementNow();
         level = Worse(level, judgement.Level);
         why.AddRange(judgement.Why);
         why.AddRange(judgement.Notes);
@@ -377,6 +377,21 @@ internal sealed partial class VitalsReport
     /// of last month is uncertain, counted at what it gives when it gets its input. Then the fuel generators that run,
     /// and any other producer (solar) at its capacity.
     /// </summary>
+    private PowerJudgement _powerJudgement;
+
+    /// <summary>The Power rule's judgment on this read (once): the plants that can really give power now against the peak.</summary>
+    private PowerJudgement PowerJudgementNow()
+    {
+        if (_powerJudgement is null && _power.Recent is not null)
+        {
+            List<ShaftInfo> generatorShafts = (_power.Shafts ?? new List<ShaftInfo>()).Where(shaft => shaft.GeneratorsMaxKw > 0).ToList();
+            (double fuelKw, List<string> fuelParts) = FuelGenerators();
+            _powerJudgement = PowerRules.Judge(PowerPlants(generatorShafts, fuelKw, fuelParts), _power.Recent.DemandMaxKw);
+        }
+
+        return _powerJudgement;
+    }
+
     private List<PowerPlant> PowerPlants(List<ShaftInfo> shafts, double fuelKw, List<string> fuelParts)
     {
         var plants = new List<PowerPlant>();

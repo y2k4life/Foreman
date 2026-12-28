@@ -6,7 +6,7 @@ namespace Foreman.Application.Tests.Scorecard;
 /// <summary>The scorecard as Markdown tables, written to <c>artifacts/scorecard.md</c> (git-ignored).</summary>
 public static class ScorecardReport
 {
-    public static string ToMarkdown(IEnumerable<CaseScore> synthetic, IEnumerable<CaseScore> saves, IEnumerable<CaseScore>? recordings = null)
+    public static string ToMarkdown(IEnumerable<CaseScore> synthetic, IEnumerable<CaseScore> saves, IEnumerable<CaseScore>? recordings = null, IEnumerable<string>? flows = null)
     {
         var text = new StringBuilder();
         text.AppendLine("# Vitals scorecard");
@@ -52,6 +52,19 @@ public static class ScorecardReport
         else
         {
             Table(text, recorded);
+        }
+
+        List<string> notStocks = flows?.ToList() ?? [];
+        if (notStocks.Count > 0)
+        {
+            text.AppendLine();
+            text.AppendLine("No longer judged as a stock (the game cannot store them: fed straight, judged by whether the makers keep up, "
+                + "and at the turbines by the Power rule):");
+            text.AppendLine();
+            foreach (string flow in notStocks)
+            {
+                text.AppendLine($"- {flow}");
+            }
         }
 
         return text.ToString();

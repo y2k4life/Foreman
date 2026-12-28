@@ -173,6 +173,7 @@ internal sealed partial class VitalsReport
                     if (!input.Key.IsStorable)
                     {
                         LastsAsItsMakersInputs(supply, input.Key, max);
+                        TurbinesShortOf(supply, producer.Building, input.Key);
                     }
 
                     provider.Supplies.Add(supply);
@@ -201,6 +202,32 @@ internal sealed partial class VitalsReport
         }
 
         return demand;
+    }
+
+    /// <summary>
+    /// What the turbines run on, judged where it shows (<see cref="PowerRules.FeedLevel"/>): when the turbines driving
+    /// these generators were short of it last month and power depends on them, the card takes the Power level with that
+    /// cause, and the fix from what makes it (unpause the boilers).
+    /// </summary>
+    private void TurbinesShortOf(VitalsSupply supply, string generator, ProductProto product)
+    {
+        double missing = (_power.Shafts ?? new List<ShaftInfo>())
+            .Where(shaft => shaft.Generators.Any(g => g.Building == generator))
+            .SelectMany(shaft => shaft.Turbines)
+            .Where(turbine => !turbine.Paused && turbine.Input.Split(new[] { ", " }, StringSplitOptions.None).Contains(product.Id.Value))
+            .Select(turbine => turbine.LastMonth?.MissingInput ?? 0)
+            .DefaultIfEmpty(0)
+            .Max();
+        VitalsLevel level = PowerRules.FeedLevel(missing, PowerJudgementNow()?.Level ?? VitalsLevel.Ok, SporadicMissingPct);
+        if (level <= supply.Level)
+        {
+            return;
+        }
+
+        supply.Level = level;
+        supply.Cause = $"turbines short of {supply.Name} {Format(missing)}% of last month, and power depends on them";
+        supply.Fix = FixRules.Choose(MakersFor(product), Math.Max(0, supply.UsedPerMonth - supply.MadePerMonth), BuildWith(product),
+            consumersStarved: true, PlacedFor(product)) ?? supply.Fix;
     }
 
     /// <summary>The constructed turbines on the shafts that drive generators of this kind.</summary>
@@ -739,10 +766,12 @@ internal sealed partial class VitalsReport
         };
 
         VitalsRunOut runOut = null;
-        if (balance.Stored <= 0)
+        if (FlowRules.IsFlow(product.IsStorable, balance.Stored))
         {
-            // No stock: fed straight from its maker by pipe or belt (oil from distillation to the boilers).
-            bool keepsUp = !balance.IsUsed || (balance.LastMonthMade >= balance.LastMonthUsed * 0.95 && balance.YearMade >= balance.YearUsed * 0.95);
+            // No stock to judge: fed straight from its maker by pipe or belt (oil from distillation to the boilers), or
+            // one the game cannot store (steam: what sits in the pipes is not a stock). Steam running short shows at the
+            // turbines, which the Power rule judges.
+            bool keepsUp = FlowRules.KeepsUp(product.IsStorable, balance.IsUsed, balance.LastMonthMade, balance.LastMonthUsed, balance.YearMade, balance.YearUsed);
             supply.FedStraight = keepsUp && balance.IsUsed;
             supply.Level = keepsUp ? VitalsLevel.Ok : max;
         }
@@ -1121,7 +1150,8 @@ internal sealed partial class VitalsReport
                 * (double)Duration.OneMonth.Ticks / binding.Duration.Ticks;
 
     private static string RunsOut(VitalsSupply supply) =>
-        supply.Stored <= 0 ? (supply.FedStraight ? "fed straight through" : "EMPTY")
+        supply.FedStraight ? "fed straight through"
+        : supply.Stored <= 0 ? "EMPTY"
         : supply.RealMinutesLeft is double minutes ? $"empty in {RunOutRules.FormatMinutes(minutes)}" : "holds";
 
     private static string JoinNotes(string a, string b) => a is null ? b : b is null ? a : $"{a}. {b}";
