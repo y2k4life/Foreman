@@ -131,6 +131,9 @@ internal sealed class HistoryApi
         }
 
         var reader = new SeriesReader(range, count, response.Series);
+
+        // Sums of their period (the game's ItemSumStats; Unity too since 0.8.9): a day's, a month's or a year's total.
+        string per = range == "years" ? "per year" : range == "days" ? "per day" : "per month";
         if (_electricity.HasValue)
         {
             ElectricityManager e = _electricity.Value;
@@ -145,8 +148,8 @@ internal sealed class HistoryApi
             {
                 string id = b.Product.Id.Value;
                 string name = b.Product.Strings.Name.TranslatedString;
-                reader.Add("maintenance", id, "produced", $"{name} produced", "per month", b.ProducedTotalStats, v => v.Value);
-                reader.Add("maintenance", id, "consumed", $"{name} used", "per month", b.ConsumedTotalStats, v => v.Value);
+                reader.Add("maintenance", id, "produced", $"{name} produced", per, b.ProducedTotalStats, v => v.Value);
+                reader.Add("maintenance", id, "consumed", $"{name} used", per, b.ConsumedTotalStats, v => v.Value);
                 reader.Add("maintenance", id, "stock", $"{name} stock", "units", b.MonthlyQuantityStats, v => v.Value);
                 reader.Add("maintenance", id, "capacity", $"{name} capacity", "units", b.MonthlyCapacityStats, v => v.Value);
             }
@@ -155,17 +158,17 @@ internal sealed class HistoryApi
         if (_unity.HasValue)
         {
             UpointsStats u = _unity.Value.Stats;
-            reader.Add("unity", "", "generated", "Generated", "per month", u.GeneratedTotalStats, v => v.ToDouble());
-            reader.Add("unity", "", "consumed", "Spent", "per month", u.ConsumedTotalStats, v => v.ToDouble());
+            reader.Add("unity", "", "generated", "Generated", per, u.GeneratedTotalStats, v => v.ToDouble());
+            reader.Add("unity", "", "consumed", "Spent", per, u.ConsumedTotalStats, v => v.ToDouble());
         }
 
         if (_health.HasValue)
         {
             PopsHealthManager h = _health.Value;
-            reader.Add("health", "", "generated", "Gained", "% per month", h.HealthStats.GeneratedTotalStats, v => v);
-            reader.Add("health", "", "consumed", "Lost", "% per month", h.HealthStats.ConsumedTotalStats, v => v);
-            reader.Add("people", "", "born", "Born", "per month", h.BornTotal, v => v.ToDouble());
-            reader.Add("people", "", "lost", "Died or left", "per month", h.LostTotal, v => v.ToDouble());
+            reader.Add("health", "", "generated", "Gained", "% " + per, h.HealthStats.GeneratedTotalStats, v => v);
+            reader.Add("health", "", "consumed", "Lost", "% " + per, h.HealthStats.ConsumedTotalStats, v => v);
+            reader.Add("people", "", "born", "Born", per, h.BornTotal, v => v.ToDouble());
+            reader.Add("people", "", "lost", "Died or left", per, h.LostTotal, v => v.ToDouble());
         }
 
         if (_settlements.HasValue)

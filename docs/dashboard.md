@@ -44,7 +44,7 @@ up, and full or empty storages, with the history of the main numbers.
 
 The ten numbers that start a death spiral: power, maintenance, fuel (what the vehicles burn), workers, food, health,
 Unity, housing, needs and waste. Each is **Critical**, **Watch** or **OK** from what is happening now and from when it
-runs out at its trend: a coloured line under the row says "runs out in ~35 min", in real minutes at the speed the game
+runs out: a coloured line under the row says "runs out in ~35 min", in real minutes at the speed the game
 really runs. Watch under 60 minutes, Critical under 30 (the save's settings, see Alerts), so Critical still leaves time
 to fix it. Below them: each food eaten against what is made, health by cause, Unity by source, and charts going back
 to the start of the save, to see whether something is getting worse and since when.
@@ -67,6 +67,12 @@ but not reaching storage"), the numbers (make, use, short, stock), where it **co
 matters when its whole group does. A maker full of the very product it makes is idle while that product holds; while
 it runs short it is a transport problem, and the fix is a storage by the buildings that need it with its keep-full
 slider raised, so trucks bring it.
+
+A run-out comes from what the makers can make now, not only from the trend. A stock that held for 6 months or more
+with every maker making **holds**, so a ship's batch or a slow rise in use does not count against it. Steam and other
+products the game cannot store are **fed by pipe**: the card shows what is in the pipes, and goes red only when the
+turbines are short of it. With no maintenance in a pool (a new game before its first depot), buildings live on their
+own maintenance points, so the run-out is until the first one falls under 75% of them, where breakdowns start.
 
 ### Alerts
 
