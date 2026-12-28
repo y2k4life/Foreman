@@ -33,8 +33,8 @@ The Foreman mod serves this dashboard from the game itself; nothing else to inst
 1. Start the game's web API as above.
 2. Here: `npm install` once, then `npm run dev` (or `npm run build` and `npm start`), and open http://localhost:3000.
 3. `npm run export` builds the plain files the mod ships, into `out/` (pages under `/foreman`, the game's routes read
-   from the same origin, no proxy). Building the mod (`Foreman.csproj`) copies `out/` into the mod's `dashboard`
-   folder and the release zip; the game serves them on its network thread (`DashboardApi.cs`).
+   from the same origin, no proxy). Building the mod (`Foreman.csproj`) embeds `out/` in `Foreman.dll`, one
+   resource per file; the game serves them from there on its network thread (`DashboardApi.cs`).
 
 Settings (copy `.env.example` to `.env.local`):
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using Mafi;
 using Mafi.Core.WebApi;
 
@@ -8,19 +9,22 @@ namespace Foreman;
 
 /// <summary>
 /// Serves the Foreman dashboard from the game's own web server at <c>/foreman</c>: the static export of
-/// Foreman.Dashboard (<c>npm run export</c>), shipped in the mod's <c>dashboard</c> folder. The files are plain HTML,
+/// Foreman.Dashboard (<c>npm run export</c>), embedded in Foreman.dll at build time, one resource per file named
+/// <c>dashboard/&lt;path&gt;</c>. Nothing is read from disk, so only what was built is served: a file dropped into the
+/// mod folder is never served as Foreman's. The files are plain HTML,
 /// JavaScript, CSS and fonts; all of it runs in the browser, which reads the Foreman routes from the same origin.
 /// Served on the network thread (<see cref="WebRouteStage.Background"/>), so it never touches the game.
 /// </summary>
 /// <remarks>
 /// Game routes match a fixed number of path segments and have no catch-all, so there is one route per folder depth,
-/// each capture a parameter of the same name. The files are read once and kept in memory (about 4 MB).
+/// each capture a parameter of the same name. The files are read once and kept in memory (about 5 MB).
 /// </remarks>
 public sealed class DashboardApi
 {
     /// <summary>Where the dashboard is served.</summary>
     public const string BasePath = "/foreman";
 
+    private const string ResourcePrefix = "dashboard/";
     private const string ImmutableCache = "public, max-age=31536000, immutable";
     private const string RevalidateCache = "no-cache";
 
@@ -51,32 +55,62 @@ public sealed class DashboardApi
     }
 
     /// <summary>
-    /// Reads the dashboard from <paramref name="directory"/>; null when the folder is missing or empty (a mod built
-    /// without the dashboard export), so the mod still serves its data routes.
+    /// Reads the dashboard embedded in <paramref name="assembly"/>; null when there is none (a Debug build without the
+    /// dashboard export), so the mod still serves its data routes.
     /// </summary>
-    public static DashboardApi Load(string directory)
+    public static DashboardApi Load(Assembly assembly)
     {
-        if (!Directory.Exists(directory))
-        {
-            return null;
-        }
-
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         int maxDepth = 0;
-        string root = Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        foreach (string file in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+        foreach (string resource in assembly.GetManifestResourceNames())
         {
-            if (!s_contentTypes.ContainsKey(Path.GetExtension(file)))
+            if (!resource.StartsWith(ResourcePrefix, StringComparison.Ordinal))
             {
                 continue;
             }
 
-            string relative = file.Substring(root.Length).Replace(Path.DirectorySeparatorChar, '/');
-            files[relative] = File.ReadAllBytes(file);
+            // MSBuild writes the folders of a resource's name with backslashes: served paths use slashes.
+            string relative = resource.Substring(ResourcePrefix.Length).Replace('\\', '/');
+            if (!s_contentTypes.ContainsKey(Extension(relative)))
+            {
+                continue;
+            }
+
+            using (Stream stream = assembly.GetManifestResourceStream(resource))
+            {
+                files[relative] = ReadAll(stream);
+            }
+
             maxDepth = Math.Max(maxDepth, relative.Split('/').Length);
         }
 
         return files.Count == 0 ? null : new DashboardApi(files, maxDepth);
+    }
+
+    /// <summary>The bytes of an embedded resource.</summary>
+    private static byte[] ReadAll(Stream stream)
+    {
+        var bytes = new byte[stream.Length];
+        int read = 0;
+        while (read < bytes.Length)
+        {
+            int n = stream.Read(bytes, read, bytes.Length - read);
+            if (n == 0)
+            {
+                break;
+            }
+
+            read += n;
+        }
+
+        return bytes;
+    }
+
+    /// <summary>The extension of a served path, with its dot (<c>.html</c>); empty when it has none.</summary>
+    private static string Extension(string path)
+    {
+        int dot = path.LastIndexOf('.');
+        return dot > path.LastIndexOf('/') ? path.Substring(dot) : string.Empty;
     }
 
     /// <summary>Number of files served.</summary>
@@ -125,7 +159,7 @@ public sealed class DashboardApi
         {
             // Files under _next/static have a content hash in their name, so the browser may keep them for good.
             string cache = name.StartsWith("_next/static/", StringComparison.Ordinal) ? ImmutableCache : RevalidateCache;
-            return WebRouteResponse.Bytes(s_contentTypes[Path.GetExtension(name)], data).WithHeader("Cache-Control", cache);
+            return WebRouteResponse.Bytes(s_contentTypes[Extension(name)], data).WithHeader("Cache-Control", cache);
         }
 
         return TryGet("404.html", out _, out data)

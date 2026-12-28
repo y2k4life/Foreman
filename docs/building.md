@@ -25,8 +25,8 @@ The repository:
 The mod zip contains the dashboard, so build the dashboard first:
 
 1. Dashboard: `npm run export` writes `Foreman.Dashboard/out/`.
-2. Mod: the build copies `out/` into the mod's `dashboard` folder. Without it you get a warning and a mod without the
-   dashboard.
+2. Mod: the build embeds `out/` in `Foreman.dll`, one resource per file, and the mod serves it from there (nothing is
+   read from disk). Without it a Release build fails; a Debug build warns and the mod runs without the dashboard.
 3. Advisor: on its own, any time.
 
 ## The dashboard
