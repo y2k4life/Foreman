@@ -93,6 +93,7 @@ internal sealed class PopulationApi
             response.FreeWorkers = wm.AmountOfFreeWorkers;
             response.FreeWorkersOrMissing = wm.AmountOfFreeWorkersOrMissing;
             response.WorkersWithheld = wm.NumberOfWorkersWithheld;
+            response.StarvingWithheld = _settlements.HasValue ? _settlements.Value.NumberOfStarvingPopsWithheld : 0;
             // The game reuses one cache for this enumeration, so copy it out right away.
             response.WorkersByBuilding = wm.GetWorkersStatsPerProto()
                 .Select(s => new WorkersInfo
