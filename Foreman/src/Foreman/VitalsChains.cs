@@ -139,8 +139,10 @@ internal sealed partial class VitalsReport
                 provider.Count = Math.Max(units.Count, producer.Count);
                 provider.Working = units.Count(unit => unit.IsEnabled);
                 generators = units
-                    .Select(unit => new MakerState(producer.Building, producer.Name, unit.IsEnabled ? "Working" : unit.IsPaused ? "Paused" : "NotRunning", unit.IsPaused, 0))
+                    .Select(unit => new MakerState(producer.Building, producer.Name, unit.IsEnabled ? "Working" : unit.IsPaused ? "Paused" : "NotRunning", unit.IsPaused, 0,
+                        entityId: unit.Id.Value))
                     .ToList();
+                provider.Entities = FixRules.EntitiesOf(generators);
             }
 
             // Without this kind of generator, would the rest still meet the peak? Then its fuel is worth fixing, not a spiral.
@@ -556,6 +558,14 @@ internal sealed partial class VitalsReport
                     Output = Math.Round(_maintenance.Depots.Where(d => units.Any(u => u.Id.Value == d.Id)).Sum(d => d.PerMonthNow), 2),
                     Max = Math.Round(units.Sum(d => Bindings(d).Where(b => b.Recipe.AllOutputs.AsEnumerable().Any(o => o.Product.Id.Value == kind.Product))
                         .Select(b => PerMonthAtFull(b, o => o.Id.Value == kind.Product)).DefaultIfEmpty(0).Max()), 2),
+                    // A depot whose output is full waits for room in the stock: idle, not blocked.
+                    Entities = units.Select(d => new VitalsEntity
+                    {
+                        Id = d.Id.Value,
+                        State = !d.IsPaused && d.CurrentState == Machine.State.OutputFull
+                            ? "Idle: the stock is full"
+                            : FixRules.StateText(new MakerState(group.Key, name, d.CurrentState.ToString(), d.IsPaused, 0)),
+                    }).ToList(),
                 };
 
                 var impact = new List<string> { $"{name} slows down", $"{kind.Name} stock falls faster", "Machines and vehicles break down" };
@@ -678,6 +688,7 @@ internal sealed partial class VitalsReport
                     Working = mine.Count(station => !station.IsPaused),
                     Output = supply.UsedPerMonth,
                     Note = $"refuels {count} vehicles",
+                    Entities = mine.Select(station => new VitalsEntity { Id = station.Id.Value, State = station.IsPaused ? "Paused" : "Working" }).ToList(),
                 }
                 : new VitalsProvider { Name = "Storages", Output = supply.UsedPerMonth, Note = $"no fuel station: {count} vehicles refuel at storages" };
             provider.Supplies.Add(supply);
@@ -747,12 +758,15 @@ internal sealed partial class VitalsReport
                 : open < markets ? $"{markets - open} of {markets} paused; feeds {_population.Population} people"
                 : $"feeds {_population.Population} people",
         };
+        List<MakerState> marketStates = _entities.GetAllEntitiesOfType<SettlementFoodModule>().Where(m => m.IsConstructed)
+            .Select(m => new MakerState(m.Prototype.Id.Value, m.Prototype.Strings.Name.TranslatedString, m.IsPaused ? "Paused" : "Working", m.IsPaused, 0,
+                entityId: m.Id.Value))
+            .ToList();
+        market.Entities = FixRules.EntitiesOf(marketStates);
         if (markets > 0 && open == 0)
         {
             // Every market paused: the food is there but nobody can get it. The fix is the same rule as paused makers.
-            List<MakerState> states = _entities.GetAllEntitiesOfType<SettlementFoodModule>().Where(m => m.IsConstructed)
-                .Select(m => new MakerState(m.Prototype.Id.Value, m.Prototype.Strings.Name.TranslatedString, "Paused", m.IsPaused, 0))
-                .ToList();
+            List<MakerState> states = marketStates;
             market.Building = states.Count > 0 ? states[0].Building : "";
             market.Name = states.Count > 0 ? states[0].Name : market.Name;
             market.Cause = $"{market.Name} ({markets} of {markets}) paused: people cannot get the food";
@@ -997,7 +1011,8 @@ internal sealed partial class VitalsReport
 
             makers.Add((new MakerState(machine.Prototype.Id.Value, machine.Prototype.Strings.Name.TranslatedString, state, machine.IsPaused,
                 PerMonthAtFull(binding, p => p == product), starved?.Id.Value, starved?.Strings.Name.TranslatedString,
-                full?.Strings.Name.TranslatedString, workedShare: machine.IsPaused ? null : LastMonth(machine)?.Working / 100), binding, false, false));
+                full?.Strings.Name.TranslatedString, workedShare: machine.IsPaused ? null : LastMonth(machine)?.Working / 100, entityId: machine.Id.Value),
+                binding, false, false));
             known.Add(machine.Id.Value);
         }
 
@@ -1011,7 +1026,7 @@ internal sealed partial class VitalsReport
             double perMonth = proto.ProcessDuration.Ticks <= 0 ? 0
                 : (double)proto.SteamOutPerPowerLevel.Quantity.Value * proto.MaxPowerLevel * Duration.OneMonth.Ticks / proto.ProcessDuration.Ticks;
             makers.Add((new MakerState(proto.Id.Value, proto.Strings.Name.TranslatedString, reactor.CurrentState.ToString(), reactor.IsPaused, perMonth,
-                fuel?.Id.Value, fuel?.Strings.Name.TranslatedString), (MachineRecipeBinding?)null, false, false));
+                fuel?.Id.Value, fuel?.Strings.Name.TranslatedString, entityId: reactor.Id.Value), (MachineRecipeBinding?)null, false, false));
             known.Add(reactor.Id.Value);
         }
 
@@ -1019,7 +1034,7 @@ internal sealed partial class VitalsReport
         {
             double perMonth = farm.YieldPerYear.Where(y => y.Product == product.Id.Value).Sum(y => y.Quantity) / 12.0;
             makers.Add((new MakerState(farm.Building, $"{farm.Name} ({product.Strings.Name.TranslatedString})", farm.State, farm.Paused, perMonth,
-                rainFed: farm.IrrigationWaterCapacity <= 0),
+                rainFed: farm.IrrigationWaterCapacity <= 0, entityId: farm.Id),
                 (MachineRecipeBinding?)null, farm.IrrigationWaterCapacity <= 0, false));
             known.Add(farm.Id);
         }
@@ -1034,8 +1049,10 @@ internal sealed partial class VitalsReport
                 Machine machine => machine.CurrentState.ToString(),
                 _ => "Working",
             };
-            // Counted at what the game recorded it making lately: on demand, that is the use, not its limit.
-            makers.Add((new MakerState(entity.Prototype.Id.Value, entity.Prototype.Strings.Name.TranslatedString, state, entity.IsPaused, perMonth),
+            // Counted at what the game recorded it making lately: on demand, that is the use, not its limit. Only
+            // buildings have a place on the map: vehicles (excavators, tree harvesters) get no id.
+            makers.Add((new MakerState(entity.Prototype.Id.Value, entity.Prototype.Strings.Name.TranslatedString, state, entity.IsPaused, perMonth,
+                entityId: entity is IStaticEntity ? entity.Id.Value : (int?)null),
                 (MachineRecipeBinding?)null, false, true));
         }
 
@@ -1196,7 +1213,7 @@ internal sealed partial class VitalsReport
             .OrderByDescending(group => group.Count())
             .FirstOrDefault();
         return placed is null ? null : new PlacedMakers(placed.Key.Id.Value, placed.Key.Strings.Name.TranslatedString, placed.Count(),
-            PerMonthAtFull(placed.First().Binding.Value, p => p == product));
+            PerMonthAtFull(placed.First().Binding.Value, p => p == product), placed.Select(entry => entry.Machine.Id.Value).ToList());
     }
 
     /// <summary>The input a starved machine is shortest of: the one with the least in stock.</summary>
@@ -1223,17 +1240,33 @@ internal sealed partial class VitalsReport
                 .FirstOrDefault();
             if (main is not null)
             {
-                chain.Add(new VitalsChainStep { Id = main.Product.Id.Value, Name = main.Product.Strings.Name.TranslatedString, Kind = VitalsChainKind.Product });
+                // A product step lights the buildings making it.
+                chain.Add(new VitalsChainStep
+                {
+                    Id = main.Product.Id.Value,
+                    Name = main.Product.Strings.Name.TranslatedString,
+                    Kind = VitalsChainKind.Product,
+                    Entities = FixRules.EntitiesOf(MakersFor(main.Product)),
+                });
             }
 
-            chain.Add(new VitalsChainStep { Id = machine.Prototype.Id.Value, Name = machine.Prototype.Strings.Name.TranslatedString, Kind = VitalsChainKind.Building });
+            chain.Add(new VitalsChainStep
+            {
+                Id = machine.Prototype.Id.Value,
+                Name = machine.Prototype.Strings.Name.TranslatedString,
+                Kind = VitalsChainKind.Building,
+                Entities = MakersOfKind(product, machine.Prototype.Id.Value),
+            });
             return chain;
         }
 
         var farm = _farms.Farms.FirstOrDefault(f => f.Constructed && f.YieldPerYear.Any(y => y.Product == product.Id.Value));
         if (farm is not null)
         {
-            return new List<VitalsChainStep> { new VitalsChainStep { Id = farm.Building, Name = farm.Name, Kind = VitalsChainKind.Building } };
+            return new List<VitalsChainStep>
+            {
+                new VitalsChainStep { Id = farm.Building, Name = farm.Name, Kind = VitalsChainKind.Building, Entities = MakersOfKind(product, farm.Building) },
+            };
         }
 
         // Anything else that made it lately (excavators for mined products): the kind that made the most.
@@ -1243,8 +1276,21 @@ internal sealed partial class VitalsReport
             .FirstOrDefault();
         return biggest is null
             ? null
-            : new List<VitalsChainStep> { new VitalsChainStep { Id = biggest.Key.Id.Value, Name = biggest.Key.Strings.Name.TranslatedString, Kind = VitalsChainKind.Building } };
+            : new List<VitalsChainStep>
+            {
+                new VitalsChainStep
+                {
+                    Id = biggest.Key.Id.Value,
+                    Name = biggest.Key.Strings.Name.TranslatedString,
+                    Kind = VitalsChainKind.Building,
+                    Entities = MakersOfKind(product, biggest.Key.Id.Value),
+                },
+            };
     }
+
+    /// <summary>The buildings of one kind that make it, with their states, for a chain step; null when none has a place on the map.</summary>
+    private List<VitalsEntity> MakersOfKind(ProductProto product, string building) =>
+        FixRules.EntitiesOf(MakersFor(product).Where(maker => maker.Building == building));
 
     /// <summary>The constructed machines with a recipe for it assigned, and that recipe.</summary>
     private IEnumerable<(Machine Machine, MachineRecipeBinding Binding)> MakersOf(ProductProto product)

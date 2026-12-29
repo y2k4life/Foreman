@@ -11,12 +11,18 @@ import { CtrlZoomHint, useCtrlZoom } from "./ctrl-zoom"
 
 export type Rgba = [number, number, number, number]
 export type MapSelection = { type: "building"; item: LayoutBuilding } | { type: "transport"; item: LayoutTransport }
-/** Change `nonce` to move the camera to `x, y` (tiles) at `zoom`, or to fit everything when x/y are absent. */
-export type MapFocus = { nonce: number; x?: number; y?: number; zoom?: number }
+/**
+ * Change `nonce` to move the camera: to `x, y` (tiles) at `zoom`, or to fit `box` (a few buildings), or to fit
+ * everything when neither is given.
+ */
+export type MapFocus = { nonce: number; x?: number; y?: number; zoom?: number; box?: { x0: number; y0: number; x1: number; y1: number } }
 
 // x grows east and y grows north in the game, so the view keeps y pointing up.
 const VIEW = new OrthographicView({ id: "map", flipY: false, controller: true })
 const LABEL_ZOOM = 1.6 // labels only once a tile is about 3 pixels or more
+const BOX_MAX_ZOOM = 3.5 // fitting one small building should not fill the screen with it
+const PULSE_WIDTH = 10 // pixels: the outline of ringed buildings when they arrive, shrinking back to RING_WIDTH
+const RING_WIDTH = 3
 
 const rect = (b: LayoutBuilding): [number, number][] => [
   [b.minX, b.minY],
@@ -35,6 +41,10 @@ export function MapDeck({
   onSelect,
   focus,
   tooltip,
+  ringed,
+  ringColor = [255, 255, 255, 255],
+  hoverId,
+  pulse = false,
 }: {
   buildings: LayoutBuilding[]
   transports: LayoutTransport[]
@@ -45,6 +55,13 @@ export function MapDeck({
   onSelect: (selection: MapSelection | undefined) => void
   focus: MapFocus
   tooltip: (selection: MapSelection) => string
+  /** Buildings drawn with a thick outline (Vitals mode: the card's buildings), so they stand out without colour alone. */
+  ringed?: ReadonlySet<number>
+  ringColor?: Rgba
+  /** A building outlined thicker still (the one under the pointer in a list). */
+  hoverId?: number
+  /** True for a moment after arriving: the ring starts wide and shrinks, one pulse. */
+  pulse?: boolean
 }) {
   const box = useRef<HTMLDivElement>(null)
   const zoomHint = useCtrlZoom(box)
@@ -81,9 +98,14 @@ export function MapDeck({
     setAppliedNonce(focus.nonce)
     if (target) {
       setViewState((v) => ({ ...v, target: [focus.x!, focus.y!, 0], zoom: focus.zoom ?? 3, transitionDuration: 400 }))
-    } else if (extent && size) {
-      const zoom = Math.log2(Math.min(size.w / Math.max(1, extent.x1 - extent.x0), size.h / Math.max(1, extent.y1 - extent.y0))) - 0.2
-      setViewState({ target: [(extent.x0 + extent.x1) / 2, (extent.y0 + extent.y1) / 2, 0], zoom })
+    } else if (size) {
+      // A box gets a margin of a third around it, so the buildings around them still say where they are.
+      const box = focus.box
+      const b = box ?? extent!
+      const pad = box ? 1.5 : 1
+      const fit = Math.log2(Math.min(size.w / Math.max(1, (b.x1 - b.x0) * pad), size.h / Math.max(1, (b.y1 - b.y0) * pad))) - 0.2
+      const zoom = box ? Math.min(fit, BOX_MAX_ZOOM) : fit
+      setViewState({ target: [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0], zoom })
     }
   }
 
@@ -98,13 +120,18 @@ export function MapDeck({
       filled: true,
       stroked: true,
       getFillColor: buildingColor,
-      getLineColor: (b) => (b.id === selectedId ? [255, 255, 255, 255] : [0, 0, 0, 90]),
-      getLineWidth: (b) => (b.id === selectedId ? 3 : 1),
+      getLineColor: (b) => (b.id === selectedId ? [255, 255, 255, 255] : b.id === hoverId || ringed?.has(b.id) ? ringColor : [0, 0, 0, 90]),
+      getLineWidth: (b) => (b.id === hoverId ? 6 : ringed?.has(b.id) ? (pulse ? PULSE_WIDTH : RING_WIDTH) : b.id === selectedId ? 3 : 1),
       lineWidthUnits: "pixels",
+      transitions: { getLineWidth: 600 },
       pickable: true,
       autoHighlight: true,
       highlightColor: [255, 255, 255, 70],
-      updateTriggers: { getFillColor: [buildingColor], getLineColor: [selectedId], getLineWidth: [selectedId] },
+      updateTriggers: {
+        getFillColor: [buildingColor],
+        getLineColor: [selectedId, hoverId, ringed, ringColor],
+        getLineWidth: [selectedId, hoverId, ringed, pulse],
+      },
     }),
     new PathLayer<LayoutTransport>({
       id: "transports",
@@ -124,21 +151,22 @@ export function MapDeck({
     }),
     new TextLayer<LayoutBuilding>({
       id: "labels",
-      data: buildings.filter((b) => b.kind === "machine" || b.kind === "storage"),
-      visible: zoom >= LABEL_ZOOM,
+      // Zoomed out, only the ringed buildings keep their names: they are what the player came to find.
+      data: buildings.filter((b) => (b.kind === "machine" || b.kind === "storage") && (zoom >= LABEL_ZOOM || ringed?.has(b.id))),
       getPosition: (b) => [(b.minX + b.maxX + 1) / 2, (b.minY + b.maxY + 1) / 2],
       getText: (b) => b.title ?? b.name,
       // About 40% of the footprint's narrow side, so a label fits its building.
       getSize: (b) => Math.max(0.6, Math.min(b.maxX - b.minX + 1, b.maxY - b.minY + 1) * 0.28),
       sizeUnits: "common",
       sizeMaxPixels: 16,
-      getColor: labelColor,
+      // With buildings ringed, the others' names step back too, so the eye reads the ringed ones first.
+      getColor: (b) => (ringed && ringed.size > 0 && !ringed.has(b.id) ? [labelColor[0], labelColor[1], labelColor[2], 70] : labelColor),
       characterSet: "auto",
       fontFamily: "system-ui, sans-serif",
       fontWeight: 600,
       getTextAnchor: "middle",
       getAlignmentBaseline: "center",
-      updateTriggers: { getColor: [labelColor] },
+      updateTriggers: { getColor: [labelColor, ringed] },
     }),
   ]
 

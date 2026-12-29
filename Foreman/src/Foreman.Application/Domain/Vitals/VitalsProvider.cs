@@ -36,4 +36,7 @@ public sealed class VitalsProvider
 
     /// <summary>What it runs on; none for solar.</summary>
     public List<VitalsSupply> Supplies { get; set; } = new List<VitalsSupply>();
+
+    /// <summary>Each of its buildings with its state, for Show on map.</summary>
+    public List<VitalsEntity>? Entities { get; set; }
 }

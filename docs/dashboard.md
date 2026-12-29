@@ -122,6 +122,14 @@ Your buildings, belts and pipes from above. Color by **status** (working, starve
 **type**. Search by building id or name (including names you gave in game), zoom with Ctrl + wheel, and click a
 building for its details.
 
+**Show on map** on a Vitals card (next to why it is in trouble: "Diesel generator (1 of 2) paused") opens the map
+with those buildings lit in the card's colour and the rest of the base faded. A banner keeps what the card said, so
+there is no need to go back to remember why. Under it, the card's chain (Crude oil › Distillation (stage II) ›
+Diesel › Diesel generator): click a step to light its buildings; **starts here** marks where the shortage begins.
+The list beside the map gives each building's own state; point at one to find it, click to centre on it. **Exit**
+returns to the usual colours, **Vitals** (or the browser's Back) to the card. A link to `/foreman/map?select=<id>`
+centres the map on one building.
+
 ### Terrain
 
 The map as land, sea depth and ore, island by island: what ore each island holds, and the cheapest sea crossing with
