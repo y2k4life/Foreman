@@ -146,7 +146,8 @@ export async function postModSettings(values: Record<string, number | boolean | 
 export const useGameData = () => useCoi<GameData>("api/v1/mod/foreman/recipes", EVERY.catalog)
 /** What the save has unlocked and its multipliers (difficulty, edicts and research combined). */
 export const useGameState = () => useCoi<GameState>("api/v1/mod/foreman/recipes/state", EVERY.slow)
-export const useTerrain = () => useCoi<Terrain>("api/v1/mod/foreman/terrain?cell=16&depth=20", EVERY.catalog)
+/** The terrain is the heaviest read (the first scan stalls the game ~2 s): fetched only while `on`. */
+export const useTerrain = (on = true) => useCoi<Terrain>(on ? "api/v1/mod/foreman/terrain?cell=16&depth=20" : null, EVERY.catalog)
 export const useLayout = () => useCoi<Layout>("api/v1/mod/foreman/layout", EVERY.slow)
 export const useMachineDetail = () => useCoi<BuildingsDetail>("api/v1/mod/foreman/buildings?detail=true", EVERY.slow)
 /** The death-spiral numbers over time from the game's own statistics (Foreman history route). */

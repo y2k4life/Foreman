@@ -5,17 +5,18 @@ import { OrthographicView, type OrthographicViewState, type PickingInfo } from "
 import { PathLayer, PolygonLayer, TextLayer } from "@deck.gl/layers"
 import DeckGL from "@deck.gl/react"
 
-import type { LayoutBuilding, LayoutTransport } from "@/lib/coi/types"
+import type { LayoutBuilding, LayoutTransport, MineTowerArea, Terrain, TerrainCell } from "@/lib/coi/types"
 
 import { CtrlZoomHint, useCtrlZoom } from "./ctrl-zoom"
+import { cellColor, cellTooltip, maxOreOf, type Ore } from "./terrain-shared"
 
 export type Rgba = [number, number, number, number]
 export type MapSelection = { type: "building"; item: LayoutBuilding } | { type: "transport"; item: LayoutTransport }
 /**
- * Change `nonce` to move the camera: to `x, y` (tiles) at `zoom`, or to fit `box` (a few buildings), or to fit
- * everything when neither is given.
+ * Change `nonce` to move the camera: to `x, y` (tiles) at `zoom`, or to fit `box` (a few buildings), or to fit the
+ * whole terrain with `whole` (when it is shown), or to fit the base when none is given.
  */
-export type MapFocus = { nonce: number; x?: number; y?: number; zoom?: number; box?: { x0: number; y0: number; x1: number; y1: number } }
+export type MapFocus = { nonce: number; x?: number; y?: number; zoom?: number; box?: { x0: number; y0: number; x1: number; y1: number }; whole?: boolean }
 
 // x grows east and y grows north in the game, so the view keeps y pointing up.
 const VIEW = new OrthographicView({ id: "map", flipY: false, controller: true })
@@ -24,12 +25,14 @@ const BOX_MAX_ZOOM = 3.5 // fitting one small building should not fill the scree
 const PULSE_WIDTH = 10 // pixels: the outline of ringed buildings when they arrive, shrinking back to RING_WIDTH
 const RING_WIDTH = 3
 
-const rect = (b: LayoutBuilding): [number, number][] => [
+const rect = (b: { minX: number; minY: number; maxX: number; maxY: number }): [number, number][] => [
   [b.minX, b.minY],
   [b.maxX + 1, b.minY],
   [b.maxX + 1, b.maxY + 1],
   [b.minX, b.maxY + 1],
 ]
+const cellRect = (c: TerrainCell) => rect({ minX: c.x0, minY: c.y0, maxX: c.x1, maxY: c.y1 })
+const TIP_STYLE = { fontSize: "12px", padding: "6px 8px", borderRadius: "6px", whiteSpace: "pre" }
 
 export function MapDeck({
   buildings,
@@ -45,6 +48,9 @@ export function MapDeck({
   ringColor = [255, 255, 255, 255],
   hoverId,
   pulse = false,
+  terrain,
+  ore,
+  markedCell,
 }: {
   buildings: LayoutBuilding[]
   transports: LayoutTransport[]
@@ -62,6 +68,11 @@ export function MapDeck({
   hoverId?: number
   /** True for a moment after arriving: the ring starts wide and shrinks, one pulse. */
   pulse?: boolean
+  /** The ground under the base (land, sea depth, and `ore` where it is), with mine tower areas; none while off. */
+  terrain?: Terrain
+  ore?: Ore
+  /** A cell outlined (one picked in the richest cells table). */
+  markedCell?: TerrainCell
 }) {
   const box = useRef<HTMLDivElement>(null)
   const zoomHint = useCtrlZoom(box)
@@ -101,7 +112,7 @@ export function MapDeck({
     } else if (size) {
       // A box gets a margin of a third around it, so the buildings around them still say where they are.
       const box = focus.box
-      const b = box ?? extent!
+      const b = box ?? (focus.whole && terrain ? { x0: 0, y0: 0, x1: terrain.width, y1: terrain.height } : extent!)
       const pad = box ? 1.5 : 1
       const fit = Math.log2(Math.min(size.w / Math.max(1, (b.x1 - b.x0) * pad), size.h / Math.max(1, (b.y1 - b.y0) * pad))) - 0.2
       const zoom = box ? Math.min(fit, BOX_MAX_ZOOM) : fit
@@ -110,9 +121,21 @@ export function MapDeck({
   }
 
   const selectedId = selected?.item.id
+  const maxOre = useMemo(() => (terrain ? maxOreOf(terrain, ore) : 1), [terrain, ore])
   const zoom = typeof viewState.zoom === "number" ? viewState.zoom : 0
 
   const layers = [
+    terrain &&
+      new PolygonLayer<TerrainCell>({
+        id: "cells",
+        data: terrain.cells,
+        getPolygon: cellRect,
+        filled: true,
+        stroked: false,
+        getFillColor: (c) => cellColor(c, ore, maxOre),
+        pickable: true,
+        updateTriggers: { getFillColor: [ore?.product, maxOre] },
+      }),
     new PolygonLayer<LayoutBuilding>({
       id: "buildings",
       data: buildings,
@@ -149,6 +172,32 @@ export function MapDeck({
       highlightColor: [255, 255, 255, 120],
       updateTriggers: { getColor: [transportColor, selectedId], getWidth: [selectedId] },
     }),
+    terrain &&
+      new PolygonLayer<MineTowerArea>({
+        id: "towers",
+        data: terrain.mineTowers,
+        getPolygon: rect,
+        filled: false,
+        stroked: true,
+        getLineColor: labelColor,
+        getLineWidth: 2,
+        lineWidthUnits: "pixels",
+        pickable: true,
+        updateTriggers: { getLineColor: [labelColor] },
+      }),
+    terrain &&
+      markedCell &&
+      new PolygonLayer<TerrainCell>({
+        id: "marked-cell",
+        data: [markedCell],
+        getPolygon: cellRect,
+        filled: false,
+        stroked: true,
+        getLineColor: labelColor,
+        getLineWidth: 3,
+        lineWidthUnits: "pixels",
+        updateTriggers: { getLineColor: [labelColor] },
+      }),
     new TextLayer<LayoutBuilding>({
       id: "labels",
       // Zoomed out, only the ringed buildings keep their names: they are what the player came to find.
@@ -190,7 +239,13 @@ export function MapDeck({
         getCursor={({ isDragging, isHovering }) => (isDragging ? "grabbing" : isHovering ? "pointer" : "grab")}
         getTooltip={(info) => {
           const s = pick(info)
-          return s ? { text: tooltip(s), style: { fontSize: "12px", padding: "6px 8px", borderRadius: "6px" } } : null
+          if (s) return { text: tooltip(s), style: TIP_STYLE }
+          if (!terrain || !info.object) return null
+          if (info.layer?.id === "towers") {
+            const t = info.object as MineTowerArea
+            return { text: `${t.title ?? t.name} (${t.id})\nMining area x ${t.minX}..${t.maxX}, y ${t.minY}..${t.maxY}`, style: TIP_STYLE }
+          }
+          return info.layer?.id === "cells" ? { text: cellTooltip(terrain, info.object as TerrainCell), style: TIP_STYLE } : null
         }}
       />
       <CtrlZoomHint show={zoomHint} />

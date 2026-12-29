@@ -130,10 +130,12 @@ The list beside the map gives each building's own state; point at one to find it
 returns to the usual colours, **Vitals** (or the browser's Back) to the card. A link to `/foreman/map?select=<id>`
 centres the map on one building.
 
-### Terrain
-
-The map as land, sea depth and ore, island by island: what ore each island holds, and the cheapest sea crossing with
-its depth, to plan a causeway.
+**Terrain** (off at first, remembered in your browser) draws the ground under the base: land (lighter is higher),
+sea depth (light blue is shallow, the cheap place to cross) or one ore (darker orange holds more), with the mine tower
+areas outlined. Turning it on shows the whole map; **Whole map** and **Fit** switch between it and the base. Under the
+map, the ore on the map, or with an ore picked its richest cells: click one to see it on the map. The game reads the
+terrain once a minute at most, and the first read can pause the game for a moment, so it is read only while on. It is
+off on a map opened from Vitals. The old Terrain page (`/foreman/terrain`) opens the map with the terrain on.
 
 ### Storages
 

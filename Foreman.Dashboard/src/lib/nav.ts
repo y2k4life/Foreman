@@ -1,12 +1,11 @@
-import { BoxesIcon, SettingsIcon, UtensilsIcon, CloudFogIcon, DropletIcon, FlaskConicalIcon, HeartPulseIcon, FactoryIcon, GlobeIcon, LayoutDashboardIcon, MapIcon, MountainIcon, ShipIcon, SproutIcon, UsersIcon, WarehouseIcon, ZapIcon, type LucideIcon } from "lucide-react"
+import { BoxesIcon, SettingsIcon, UtensilsIcon, CloudFogIcon, DropletIcon, FlaskConicalIcon, HeartPulseIcon, FactoryIcon, GlobeIcon, LayoutDashboardIcon, MapIcon, ShipIcon, SproutIcon, UsersIcon, WarehouseIcon, ZapIcon, type LucideIcon } from "lucide-react"
 
 export type NavItem = { title: string; url: string; icon: LucideIcon; description: string }
 
 export const NAV: NavItem[] = [
   { title: "Overview", url: "/", icon: LayoutDashboardIcon, description: "What needs attention right now" },
   { title: "Vitals", url: "/vitals", icon: HeartPulseIcon, description: "What starts a death spiral, and when it runs out" },
-  { title: "Map", url: "/map", icon: MapIcon, description: "Buildings and belts on the map, by status or type" },
-  { title: "Terrain", url: "/terrain", icon: MountainIcon, description: "Land, sea depth and ore, to plan crossings to other islands" },
+  { title: "Map", url: "/map", icon: MapIcon, description: "Buildings and belts on the map, by status or type, over land, sea depth and ore" },
   { title: "Storages", url: "/storages", icon: WarehouseIcon, description: "Fill, contents and connections" },
   { title: "Machines", url: "/machines", icon: FactoryIcon, description: "Machine time by building and recipe" },
   { title: "Products", url: "/products", icon: BoxesIcon, description: "Stock, production and consumption" },
