@@ -116,7 +116,10 @@ public sealed class DashboardApi
     /// <summary>Number of files served.</summary>
     public int FileCount => _files.Count;
 
-    /// <summary>Registers <c>/foreman</c> and one route per folder depth below it; returns how many were added.</summary>
+    /// <summary>
+    /// Registers <c>/foreman</c>, <c>/foreman.txt</c> and one route per folder depth below it; returns how many were
+    /// added.
+    /// </summary>
     public int Register(WebApiServer server)
     {
         const string description = "Foreman dashboard: open http://localhost:3073/foreman in a browser.";
@@ -131,6 +134,10 @@ public sealed class DashboardApi
         string[] captures = { "{a}", "{b}", "{c}", "{d}", "{e}" };
 
         int added = server.RegisterRoute(BasePath, WebRouteStage.Background, new Func<WebRouteResponse>(() => Serve()), "GET", description) ? 1 : 0;
+
+        // A link to the root page fetches its data at /foreman.txt, beside the folder rather than in it: without this
+        // route the game answers 404 and Next reloads the whole page instead of switching to it.
+        added += server.RegisterRoute(BasePath + ".txt", WebRouteStage.Background, new Func<WebRouteResponse>(() => Serve("index.txt")), "GET", description) ? 1 : 0;
         for (int depth = 1; depth <= Math.Min(_maxDepth, handlers.Length); depth++)
         {
             string path = BasePath + "/" + string.Join("/", captures, 0, depth);
