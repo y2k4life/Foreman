@@ -1,16 +1,13 @@
 "use client"
 
-import { useMemo } from "react"
 import Link from "next/link"
 import { ChevronRightIcon, MapPinIcon, CircleCheckIcon, HourglassIcon, OctagonAlertIcon, TriangleAlertIcon, UtensilsIcon, WrenchIcon } from "lucide-react"
 
-import { useNames, useSpeed, useStats } from "@/hooks/use-coi"
-import { fmt, fmtMinutes, productRows } from "@/lib/coi/derive"
+import { fmt, fmtMinutes } from "@/lib/coi/derive"
 import { vitalsMapHref } from "@/lib/coi/map-link"
 import type { VitalsLevel, VitalsProvider, VitalsSupply, VitalsSupplyFix, VitalsSupplyMember } from "@/lib/coi/types"
 import { cn } from "@/lib/utils"
 
-import type { ProductSheetProduct } from "./product-sheet"
 import { ProtoIcon } from "./proto-icon"
 import { StatusBadge } from "./status"
 
@@ -36,22 +33,6 @@ export const runsOut = (s: VitalsSupply) =>
       : s.stored <= 0
         ? "empty now"
         : "holding"
-
-/**
- * The flyout's numbers from the same product stats as the Products page, so they match there; the supply's own
- * numbers until the stats arrive.
- */
-export function useSheetProduct(open: { id: string; name: string } | null, supplies: VitalsSupply[]): ProductSheetProduct | null {
-  const { data } = useStats()
-  const names = useNames()
-  const speed = useSpeed()
-  const rows = useMemo(() => (data ? productRows(data, names, "lastMonth", undefined, speed) : []), [data, names, speed])
-  if (!open) return null
-  const row = rows.find((r) => r.id === open.id)
-  if (row) return row
-  const s = supplies.find((x) => x.product === open.id)
-  return { id: open.id, name: open.name, stored: s?.stored ?? 0, made: s?.madePerMonth ?? 0, used: s?.usedPerMonth ?? 0 }
-}
 
 /** A product's icon and name that opens its flyout; a group (not a product, no flyout) as plain text. */
 export function ProductLink({ supply: s, onOpen, quiet = false }: { supply: VitalsSupply; onOpen: (s: VitalsSupply) => void; quiet?: boolean }) {

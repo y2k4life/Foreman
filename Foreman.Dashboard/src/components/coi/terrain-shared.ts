@@ -7,10 +7,13 @@ export type Rgba = [number, number, number, number]
 export const NOT_ORE = new Set(["Product_Rock", "Product_Dirt", "Product_Sand", "Product_Gravel", "Product_Slag", "Product_SlagCrushed"])
 export const DEPTH_VIEW = "depth"
 
-// Sequential ramps: sea depth in one blue hue (light = shallow), ore amount in one orange hue (the --chart-2 hue).
+// Sequential ramps: sea depth in one blue hue (light = shallow), ore amount in one fuchsia hue. Fuchsia because the map's
+// buildings use every other warm hue for their status (orange is Starved): the ground must never read as a problem.
+// The ore stays at most about two-thirds opaque, so the buildings always stand in front of it.
 export const SHALLOW: Rgba = [198, 222, 247, 255]
 export const DEEP: Rgba = [12, 52, 110, 255]
-export const ORE: [number, number, number] = [244, 114, 48]
+export const ORE: [number, number, number] = [217, 70, 239]
+export const ORE_ALPHA = { least: 45, most: 165 }
 export const DEPTH_SCALE_MAX = 20
 
 export const mix = (a: Rgba, b: Rgba, t: number): Rgba => [0, 1, 2, 3].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as Rgba
@@ -40,7 +43,7 @@ export const big = (v: number) => (v >= 1e6 ? `${fmt(v / 1e6, 1)}M` : v >= 1e4 ?
 export function cellColor(c: TerrainCell, ore: Ore | undefined, maxOre: number): Rgba {
   if (ore) {
     const q = oreIn(c, ore)
-    if (q > 0) return [...ORE, Math.round(60 + 195 * Math.sqrt(q / maxOre))]
+    if (q > 0) return [...ORE, Math.round(ORE_ALPHA.least + (ORE_ALPHA.most - ORE_ALPHA.least) * Math.sqrt(q / maxOre))]
   }
   if (isLand(c)) {
     const h = Math.max(0, Math.min(1, (c.heightAvg ?? 0) / 30))

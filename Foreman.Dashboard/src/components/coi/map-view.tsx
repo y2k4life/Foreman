@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useLayout, useMachineDetail, useNetwork, useTerrain, useVitals } from "@/hooks/use-coi"
-import { FULL, LOW, fmt, machineStatusOf, readableId, type MachineStatus } from "@/lib/coi/derive"
+import { FULL, LOW, MACHINE_STATUS_LABEL, fmt, machineStatusOf, readableId, type MachineStatus } from "@/lib/coi/derive"
 import { findVitalsContext, mapModeOf, vitalsMapHref, type MapMode, type VitalsMapContext } from "@/lib/coi/map-link"
 import type { LayoutBuilding, LayoutKind, LayoutTransport, MachineDetail, TerrainCell, VitalsLevel } from "@/lib/coi/types"
 import { cn } from "@/lib/utils"
@@ -61,17 +61,7 @@ const STATUS_COLOR: Record<MachineStatus | StorageStatus, Rgba> = {
   paused: [120, 120, 130, 180],
   unbuilt: [148, 163, 184, 60],
 }
-const STATUS_LABEL: Record<MachineStatus | StorageStatus, string> = {
-  ok: "Working",
-  backedUp: "Output full",
-  full: "Storage full",
-  starved: "Starved",
-  low: "Storage low",
-  idle: "Idle, no input",
-  cannotWork: "Cannot work",
-  paused: "Paused",
-  unbuilt: "Not built",
-}
+const STATUS_LABEL: Record<MachineStatus | StorageStatus, string> = { ...MACHINE_STATUS_LABEL, full: "Storage full", low: "Storage low" }
 const UNBUILT_ALPHA = 60
 // Vitals mode: the card's buildings in its level colour, the rest of the base faded back (figure and ground).
 const LEVEL_COLOR: Record<VitalsLevel, Rgba> = {
@@ -88,6 +78,7 @@ const LEVEL_BORDER: Record<VitalsLevel, string> = {
 const DIM: Rgba = [148, 163, 184, 45]
 const DIM_ALPHA = 45
 const PULSE_MS = 700
+const SELECT_ZOOM = 4.5 // a building opened by id: close enough to read its neighbours' names
 
 const transportKind = (t: LayoutTransport): TransportKind => {
   const s = `${t.building} ${t.name}`
@@ -122,8 +113,13 @@ export function MapView() {
   const mode = useMemo<MapMode>(() => mapModeOf(new URLSearchParams(key)), [key])
   const { data: vitals } = useVitals()
   const context = mode.kind === "vitals" ? findVitalsContext(vitals, mode) : undefined
-  const lit = useMemo(() => new Set(mode.kind === "vitals" ? mode.ids : []), [mode])
+  const lit = useMemo(() => new Set(mode.kind === "vitals" || mode.kind === "group" ? mode.ids : []), [mode])
   const vitalsMode = mode.kind === "vitals"
+  // A building opened by id gets the same thick ring and one pulse as lit ones, on the normal map, so it is found at once.
+  const ringed = useMemo(() => (mode.kind === "select" ? new Set([mode.id]) : lit), [mode, lit])
+  // Vitals and group modes both light a few buildings and fade the rest; a group keeps their own status colours.
+  const groupMode = mode.kind === "group"
+  const litMode = vitalsMode || groupMode
   const level: VitalsLevel = context?.level ?? "watch"
   const [hoverId, setHoverId] = useState<number>()
   const [pulse, setPulse] = useState(false)
@@ -138,7 +134,7 @@ export function MapView() {
   // The ground under the base, fetched only while on. Off in Vitals mode whatever the choice: the lit buildings are
   // the point there. `/map?terrain=depth` (the old Terrain page) turns it on.
   const [terrainChoice, setTerrainChoice] = useTerrainChoice()
-  const terrainView = vitalsMode ? TERRAIN_OFF : terrainChoice
+  const terrainView = litMode ? TERRAIN_OFF : terrainChoice
   const terrainOn = terrainView !== TERRAIN_OFF
   const { data: terrainData, error: terrainError } = useTerrain(terrainOn)
   const terrain = terrainOn ? terrainData : undefined
@@ -179,9 +175,10 @@ export function MapView() {
       const hit = buildings.find((b) => b.id === mode.id)
       if (hit) {
         setSelected({ type: "building", item: hit })
-        setFocus((f) => ({ nonce: f.nonce + 1, ...center(hit), zoom: 3 }))
+        setFocus((f) => ({ nonce: f.nonce + 1, ...center(hit), zoom: SELECT_ZOOM }))
+        setPulse(true)
       }
-    } else if (mode.kind === "vitals") {
+    } else if (mode.kind === "vitals" || mode.kind === "group") {
       setSelected(undefined)
       setFocus((f) => ({ nonce: f.nonce + 1, box: boxOf(buildings.filter((b) => lit.has(b.id))) }))
       setPulse(true)
@@ -190,6 +187,11 @@ export function MapView() {
       setFocus((f) => ({ nonce: f.nonce + 1 }))
     }
   }
+  // Arriving by a link, the map is what the player came for: bring it into view, its middle where the building is.
+  const linked = mode.kind !== "plain" && !!data
+  useEffect(() => {
+    if (linked) mapBox.current?.scrollIntoView({ block: "center" })
+  }, [linked, key])
   useEffect(() => {
     if (!pulse) return
     const timer = setTimeout(() => setPulse(false), PULSE_MS)
@@ -223,21 +225,22 @@ export function MapView() {
   const buildingColor = useCallback(
     (b: LayoutBuilding): Rgba => {
       if (vitalsMode) return lit.has(b.id) ? withAlpha(LEVEL_COLOR[level], b.constructed ? 240 : 150) : DIM
+      if (groupMode && !lit.has(b.id)) return DIM
       // Status mode colors machines and storages by status; everything else keeps its type color.
-      const status = colorBy === "status" && b.constructed ? statusOf(b) : undefined
+      const status = (colorBy === "status" || groupMode) && b.constructed ? statusOf(b) : undefined
       const base = status ? STATUS_COLOR[status] : KIND_COLOR[b.kind]
       return b.constructed ? base : withAlpha(base, UNBUILT_ALPHA)
     },
-    [colorBy, statusOf, vitalsMode, lit, level],
+    [colorBy, statusOf, vitalsMode, groupMode, lit, level],
   )
   const transportColor = useCallback(
     (t: LayoutTransport): Rgba =>
-      vitalsMode
+      litMode
         ? withAlpha(TRANSPORT_COLOR[transportKind(t)], DIM_ALPHA)
         : t.constructed
           ? TRANSPORT_COLOR[transportKind(t)]
           : withAlpha(TRANSPORT_COLOR[transportKind(t)], UNBUILT_ALPHA),
-    [vitalsMode],
+    [litMode],
   )
   const labelColor: Rgba = resolvedTheme === "dark" ? [250, 250, 250, 235] : [24, 24, 27, 235]
 
@@ -247,7 +250,7 @@ export function MapView() {
     [buildings, show, lit],
   )
   const litBuildings = useMemo(
-    () => (mode.kind === "vitals" ? mode.ids.map((id) => buildings.find((b) => b.id === id)).filter((b): b is LayoutBuilding => !!b) : []),
+    () => (mode.kind === "vitals" || mode.kind === "group" ? mode.ids.map((id) => buildings.find((b) => b.id === id)).filter((b): b is LayoutBuilding => !!b) : []),
     [mode, buildings],
   )
   const exit = () => router.replace("/map", { scroll: false })
@@ -337,7 +340,7 @@ export function MapView() {
             <CardHeader>
               <CardTitle>Base map</CardTitle>
               <CardDescription>Drag to pan, scroll to zoom. North is up. Click a building or belt for details.</CardDescription>
-              {!vitalsMode && (
+              {!litMode && (
                 <CardAction className="flex flex-wrap justify-end gap-2">
                   <TerrainSelect value={terrainChoice} ores={ores} loaded={!!terrain} onChange={setTerrainChoice} />
                   <ToggleGroup type="single" variant="outline" size="sm" value={colorBy} onValueChange={(v) => v && setColorBy(v as ColorBy)}>
@@ -358,10 +361,25 @@ export function MapView() {
                   onExit={exit}
                 />
               )}
+              {mode.kind === "group" && (
+                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-l-4 border-l-foreground/40 bg-muted/30 px-4 py-2.5">
+                  <span className="text-sm">
+                    <span className="font-medium">{mode.label}</span>
+                    <span className="text-muted-foreground">
+                      {" "}
+                      · {mode.ids.length} buildings, in their status colours
+                    </span>
+                  </span>
+                  <Button size="sm" variant="ghost" className="ml-auto" onClick={exit}>
+                    <XIcon />
+                    Exit
+                  </Button>
+                </div>
+              )}
               {mode.kind === "select" && (
                 <div className="flex">
                   <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 py-0.5 pr-1 pl-3 text-xs">
-                    Showing #{mode.id}
+                    {!data || buildings.some((b) => b.id === mode.id) ? `Showing #${mode.id}` : `#${mode.id} is not on the map`}
                     <Button size="icon" variant="ghost" className="size-5 rounded-full" onClick={exit} aria-label="Stop showing this building">
                       <XIcon className="size-3" />
                     </Button>
@@ -418,7 +436,7 @@ export function MapView() {
                       onSelect={setSelected}
                       focus={focus}
                       tooltip={tooltip}
-                      ringed={lit}
+                      ringed={ringed}
                       ringColor={labelColor}
                       hoverId={hoverId}
                       pulse={pulse}
@@ -433,12 +451,12 @@ export function MapView() {
                     )}
                   </div>
                   <div className="flex flex-col gap-4">
-                    {mode.kind === "vitals" && (
+                    {(mode.kind === "vitals" || mode.kind === "group") && (
                       <VitalsList
                         buildings={litBuildings}
                         missing={mode.ids.length - litBuildings.length}
                         stateOf={(b) => context?.states.get(b.id) ?? (statusOf(b) ? STATUS_LABEL[statusOf(b)!] : undefined)}
-                        level={level}
+                        colorOf={(b) => (groupMode ? buildingColor(b) : LEVEL_COLOR[level])}
                         selectedId={selected?.item.id}
                         onHover={setHoverId}
                         onShow={showBuilding}
@@ -452,7 +470,7 @@ export function MapView() {
                       onVitals={selected?.type === "building" ? context?.states.get(selected.item.id) : undefined}
                       onClose={() => setSelected(undefined)}
                     />
-                    {vitalsMode ? <VitalsLegend level={level} /> : <Legend colorBy={colorBy} />}
+                    {vitalsMode ? <VitalsLegend level={level} /> : <Legend colorBy={groupMode ? "status" : colorBy} />}
                     {terrain && <TerrainLegend ore={ore} />}
                   </div>
                 </div>
@@ -617,7 +635,7 @@ function VitalsList({
   buildings,
   missing,
   stateOf,
-  level,
+  colorOf,
   selectedId,
   onHover,
   onShow,
@@ -625,7 +643,7 @@ function VitalsList({
   buildings: LayoutBuilding[]
   missing: number
   stateOf: (b: LayoutBuilding) => string | undefined
-  level: VitalsLevel
+  colorOf: (b: LayoutBuilding) => Rgba
   selectedId?: number
   onHover: (id: number | undefined) => void
   onShow: (b: LayoutBuilding) => void
@@ -649,7 +667,7 @@ function VitalsList({
                 b.id === selectedId && "bg-muted",
               )}
             >
-              <span className="mt-1 size-2.5 shrink-0 rounded-sm" style={{ background: css(LEVEL_COLOR[level]) }} aria-hidden />
+              <span className="mt-1 size-2.5 shrink-0 rounded-sm" style={{ background: css(colorOf(b)) }} aria-hidden />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate font-medium">
                   {b.title ?? b.name} <span className="font-normal text-muted-foreground">#{b.id}</span>

@@ -6,6 +6,8 @@ import type { Vitals, VitalsDemand, VitalsEntity, VitalsLevel, VitalsProvider, V
  *   provider card). The ids are what the card showed at the click; the card's words are read live from `/vitals`.
  *   `step` names the chain step being lit, when it is not the card's own buildings.
  * - By id: `/map?select=811`, the normal map centred on that building and selected.
+ * - A group, from a machine panel: `/map?ids=811,812&label=Assembly III`, the buildings lit in their own colours with
+ *   a short banner, without the Vitals card.
  */
 export type VitalsMapLink = { ids: number[]; vital: string; product?: string; building?: string; step?: string }
 
@@ -19,10 +21,15 @@ export function vitalsMapHref({ ids, vital, product, building, step }: VitalsMap
 
 export const selectMapHref = (id: number) => `/map?select=${id}`
 
+/** One building is centred and selected; several are lit as a group. */
+export const groupMapHref = (ids: number[], label: string) =>
+  ids.length === 1 ? selectMapHref(ids[0]) : `/map?${new URLSearchParams({ ids: ids.join(","), label }).toString()}`
+
 export type MapMode =
   | { kind: "plain" }
   | { kind: "select"; id: number }
   | ({ kind: "vitals" } & VitalsMapLink)
+  | { kind: "group"; ids: number[]; label: string }
 
 export function mapModeOf(params: URLSearchParams): MapMode {
   const select = Number(params.get("select"))
@@ -32,6 +39,8 @@ export function mapModeOf(params: URLSearchParams): MapMode {
     .map(Number)
     .filter((n) => Number.isFinite(n) && n > 0)
   const vital = params.get("vital")
+  const label = params.get("label")
+  if (ids.length > 0 && !vital && label) return { kind: "group", ids, label }
   if (ids.length === 0 || !vital) return { kind: "plain" }
   return {
     kind: "vitals",

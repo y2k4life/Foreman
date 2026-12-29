@@ -4,8 +4,10 @@ using System.Linq;
 using Foreman.Application.Domain;
 using Foreman.Application.Domain.Buildings;
 using Foreman.Application.Http;
+using Foreman.Application.Records;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
+using Mafi.Collections.ReadonlyCollections;
 using Mafi.Core.Entities;
 using Mafi.Core.Entities.Static;
 using Mafi.Core.Factory;
@@ -110,7 +112,27 @@ internal sealed class LiveApi
             State = m.CurrentState.ToString(),
             LastMonth = lastMonth,
             LastYear = history.FullMonthlyRecordsCount > 0 ? history.YearlyRolling.ToProductivity() : null,
+            Months = Records(history.MonthlyRecordsBuffer, history.MonthlyRecordsBufferIndex, history.FullMonthlyRecordsCount),
+            Years = Records(history.YearlyRecordsBuffer, history.YearlyRecordsBufferIndex, history.FullYearlyRecordsCount),
         };
+    }
+
+    /// <summary>The full records of one of the game's history buffers, oldest first; null when there are none yet.</summary>
+    private static List<Productivity>? Records(ReadOnlyArray<ProductivityCounterHistory.Data> buffer, int newestIndex, int fullCount)
+    {
+        if (fullCount == 0)
+        {
+            return null;
+        }
+
+        var records = new Productivity[buffer.Length];
+        for (int i = 0; i < buffer.Length; i++)
+        {
+            // A month with no ticks recorded (not built yet) is all zeros, never a null in the list.
+            records[i] = buffer[i].ToProductivity() ?? new Productivity();
+        }
+
+        return RingRecords.OldestFirst(records, newestIndex, fullCount);
     }
 
     private static Productivity? Average(IEnumerable<Productivity?> values)

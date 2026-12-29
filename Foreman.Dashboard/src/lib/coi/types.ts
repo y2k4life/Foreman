@@ -378,6 +378,10 @@ export type MachineDetail = {
   state: string
   lastMonth?: Productivity
   lastYear?: Productivity
+  /** Each of the last full months (up to 12), oldest first. */
+  months?: Productivity[]
+  /** Each of the last full years (up to 12), oldest first. */
+  years?: Productivity[]
 }
 export type BuildingsDetail = Buildings & { detail?: MachineDetail[] }
 
@@ -893,9 +897,32 @@ export type GameFarmCrop = {
   fertilityPerDayPct: number
 }
 export type GameRecipeIo = { product: string; quantity: number; perMinute?: number }
-export type GameRecipe = { key: string; recipeId: string; building: string; inputs: GameRecipeIo[]; outputs: GameRecipeIo[] }
+export type GameRecipe = {
+  key: string
+  recipeId: string
+  building: string
+  durationSec?: number
+  electricityKw?: number
+  inputs: GameRecipeIo[]
+  outputs: GameRecipeIo[]
+}
+/** A building from the game data: what one costs to run and to build, at the base rate. */
+export type GameBuilding = {
+  id: string
+  name: string
+  kind: string
+  workers: number
+  maintenanceProduct?: string
+  maintenancePerMonth: number
+  electricityConsumedKw: number
+  computingConsumed: number
+  buildCosts: { product: string; quantity: number }[]
+  tier?: number
+  nextTier?: string
+}
 export type GameData = {
   version: string
+  buildings?: GameBuilding[]
   recipes: GameRecipe[]
   farming: { farmCrops: GameFarmCrop[] }
   settlement: { foods: GameFood[] }

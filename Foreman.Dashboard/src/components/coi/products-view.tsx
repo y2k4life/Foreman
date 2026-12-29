@@ -18,7 +18,7 @@ import { FilterSelect, SortableHead, TableSearch, matches, useSorted, type SortC
 import { FillMeter } from "./fill-meter"
 import { LiveState } from "./live-state"
 import { ProtoIcon } from "./proto-icon"
-import { ProductSheet } from "./product-sheet"
+import { usePanel } from "./detail-panel"
 import { Hint } from "./hint"
 import { StatusBadge } from "./status"
 
@@ -55,7 +55,8 @@ export function ProductsView() {
   const [span, setSpan] = useState<Span>("lastMonth")
   const [query, setQuery] = useState("")
   const [show, setShow] = useState<Show>("all")
-  const [selected, setSelected] = useState<ProductRow | null>(null)
+  const { open } = usePanel()
+  const openRow = (r: ProductRow) => open({ kind: "product", id: r.id, name: r.name, stored: r.stored, made: r.made, used: r.used })
   const { trends } = useTrends()
   const speed = useSpeed()
   const { yellow } = useRunOutMinutes()
@@ -195,8 +196,8 @@ export function ProductsView() {
                         key={r.id}
                         tabIndex={0}
                         className="cursor-pointer"
-                        onClick={() => setSelected(r)}
-                        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setSelected(r)}
+                        onClick={() => openRow(r)}
+                        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && openRow(r)}
                       >
                         <TableCell>
                           <span className="inline-flex items-center gap-2">
@@ -232,7 +233,6 @@ export function ProductsView() {
           </CardContent>
         </Card>
       </Section>
-      <ProductSheet product={selected} onClose={() => setSelected(null)} />
     </>
   )
 }
