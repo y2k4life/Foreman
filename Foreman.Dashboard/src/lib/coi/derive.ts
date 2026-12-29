@@ -471,6 +471,15 @@ export { fmtMinutes, fmtSpeed } from "./format"
 
 /** A single machine's status on the map, by the same thresholds as the machine groups. */
 export type MachineStatus = "unbuilt" | "paused" | "cannotWork" | "starved" | "backedUp" | "ok" | "idle"
+export const MACHINE_STATUS_LABEL: Record<MachineStatus, string> = {
+  ok: "Working",
+  backedUp: "Output full",
+  starved: "Starved",
+  idle: "Idle, no input",
+  cannotWork: "Cannot work",
+  paused: "Paused",
+  unbuilt: "Not built",
+}
 export function machineStatusOf(m: { building: string; constructed: boolean; paused: boolean; lastMonth?: Productivity }): MachineStatus {
   if (!m.constructed) return "unbuilt"
   if (m.paused) return "paused"

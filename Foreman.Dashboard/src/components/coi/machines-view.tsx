@@ -14,6 +14,7 @@ import { outputsByRecipe, productsMade } from "@/lib/coi/recipe-outputs"
 
 import { FilterSelect, SortableHead, TableSearch, matches, useSorted, type SortColumns } from "./data-table"
 
+import { usePanel } from "./detail-panel"
 import { LiveState } from "./live-state"
 import { ProductivityBar } from "./productivity-bar"
 import { ProtoIcon } from "./proto-icon"
@@ -23,8 +24,12 @@ import { Hint } from "./hint"
 type Span = "lastMonth" | "lastYear"
 type Filter = "problems" | "starved" | "backedUp" | "cannotWork" | "paused" | "all"
 
-const COLUMNS: SortColumns<GroupView, "name" | "count" | "working" | "flags"> = {
+/** A group with the names of what it makes, joined, so the Makes column sorts by what it shows. */
+type GroupRowView = GroupView & { makes: string }
+
+const COLUMNS: SortColumns<GroupRowView, "name" | "makes" | "count" | "working" | "flags"> = {
   name: (g) => g.name,
+  makes: (g) => g.makes,
   count: (g) => g.count,
   working: (g) => g.time?.working,
   flags: (g) => severity(g),
@@ -42,16 +47,20 @@ export function MachinesView() {
   const [filter, setFilter] = useState<Filter>("problems")
   const [query, setQuery] = useState("")
   const recipeName = useRecipeNames()
+  const names = useNames()
+  const { data: gameData } = useGameData()
+  const byRecipe = useMemo(() => outputsByRecipe(gameData?.recipes), [gameData])
 
   const groups = useMemo(() => (data ? groupsOf(data, span) : []), [data, span])
   const total = useMemo(() => totalTime(groups), [groups])
   const rows = useMemo(
     () =>
       groups
-        .filter((g) => keeps(g, filter) && matches(query, g.name, ...g.recipes.map(recipeName)))
+        .map((g): GroupRowView => ({ ...g, makes: productsMade(g.recipes, byRecipe).map(names).join(", ") }))
+        .filter((g) => keeps(g, filter) && matches(query, g.name, g.makes, ...g.recipes.map(recipeName)))
         // Worst first: no-work, then starved, then backed up; within that by time lost.
         .sort((a, b) => severity(b) - severity(a) || (a.time?.working ?? 100) - (b.time?.working ?? 100)),
-    [groups, filter, query, recipeName],
+    [groups, filter, query, recipeName, byRecipe, names],
   )
   const sorted = useSorted(rows, COLUMNS)
   const filters: { value: Filter; label: string; count: number }[] = (
@@ -107,7 +116,7 @@ export function MachinesView() {
             <CardTitle>Machine time</CardTitle>
             <CardDescription>Share of time each building group spent in each state, by recipe</CardDescription>
             <CardAction className="flex flex-wrap justify-end gap-2">
-              <TableSearch value={query} onChange={setQuery} placeholder="Filter building or recipe" />
+              <TableSearch value={query} onChange={setQuery} placeholder="Search building or product" />
               <FilterSelect value={filter} onChange={setFilter} options={filters} label="Show" />
               <ToggleGroup type="single" variant="outline" size="sm" value={span} onValueChange={(v) => v && setSpan(v as Span)}>
                 <ToggleGroupItem value="lastMonth">Month</ToggleGroupItem>
@@ -126,12 +135,13 @@ export function MachinesView() {
                       <SortableHead sorter={sorted.sorter} column="name">
                         Building
                       </SortableHead>
-                      <TableHead>Recipe</TableHead>
-                      <TableHead>Makes</TableHead>
+                      <SortableHead sorter={sorted.sorter} column="makes">
+                        Makes
+                      </SortableHead>
                       <SortableHead sorter={sorted.sorter} column="count" align="right">
                         Count
                       </SortableHead>
-                      <TableHead className="w-72">Time</TableHead>
+                      <TableHead className="w-72">{span === "lastMonth" ? "Last month" : "Last 12 months"}</TableHead>
                       <SortableHead sorter={sorted.sorter} column="working" align="right">
                         Working
                       </SortableHead>
@@ -143,7 +153,7 @@ export function MachinesView() {
                   <TableBody>
                     {rows.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
+                        <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
                           {query || filter !== "problems" ? "No machine group matches." : "Every machine group is keeping up."}
                         </TableCell>
                       </TableRow>
@@ -164,40 +174,54 @@ export function MachinesView() {
 const severity = (g: GroupView) =>
   (g.flags.includes("cannotWork") ? 4 : 0) + (g.flags.includes("starved") ? 2 : 0) + (g.flags.includes("backedUp") ? 1 : 0)
 
-/** One building group. Compact (for half-width cards) puts the recipe under the name and drops count and percent. */
+/** One building group. Compact (for half-width cards) puts what it makes under the name and drops count and percent. */
 export function GroupRow({ group: g, compact }: { group: GroupView; compact?: boolean }) {
-  const recipeName = useRecipeNames()
-  const recipes = g.recipes.map(recipeName).join(", ") || "–"
   const names = useNames()
   const { data: gameData } = useGameData()
   const byRecipe = useMemo(() => outputsByRecipe(gameData?.recipes), [gameData])
-  const makes = productsMade(g.recipes, byRecipe).map(names).join(", ") || "–"
+  const made = productsMade(g.recipes, byRecipe)
+  const makes = made.map(names).join(", ") || "–"
+  const { open } = usePanel()
   return (
     <TableRow>
       <TableCell className={compact ? "max-w-52" : undefined}>
         <span className="flex items-center gap-2">
           <ProtoIcon id={g.building} fallback={FactoryIcon} />
           <span className="flex min-w-0 flex-col">
-            <span className="truncate">{g.name}</span>
+            <button
+              type="button"
+              className="truncate text-left font-medium underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground"
+              onClick={() => open({ kind: "machine", building: g.building, recipes: g.recipes, name: g.name })}
+            >
+              {g.name}
+            </button>
             {compact && (
-              <Hint text={recipes}>
-                <span className="truncate text-xs text-muted-foreground">{recipes}</span>
+              <Hint text={makes}>
+                <span className="truncate text-xs text-muted-foreground">{makes}</span>
               </Hint>
             )}
           </span>
         </span>
       </TableCell>
       {!compact && (
-        <TableCell className="max-w-72 text-muted-foreground">
-          <Hint text={recipes}>
-            <span className="block truncate">{recipes}</span>
-          </Hint>
-        </TableCell>
-      )}
-      {!compact && (
         <TableCell className="max-w-56">
           <Hint text={makes}>
-            <span className="block truncate">{makes}</span>
+            <span className="block truncate">
+              {made.length === 0
+                ? "–"
+                : made.map((id, i) => (
+                    <span key={id}>
+                      {i > 0 && ", "}
+                      <button
+                        type="button"
+                        className="underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-foreground"
+                        onClick={() => open({ kind: "product", id, name: names(id) })}
+                      >
+                        {names(id)}
+                      </button>
+                    </span>
+                  ))}
+            </span>
           </Hint>
         </TableCell>
       )}
@@ -208,7 +232,12 @@ export function GroupRow({ group: g, compact }: { group: GroupView; compact?: bo
         </TableCell>
       )}
       <TableCell>
-        <ProductivityBar time={g.time} />
+        {/* The time bar is the average of the group's running buildings: say so, and where to see each one. */}
+        <Hint text={g.active > 1 ? `Average of ${g.active} buildings · each one in its panel` : "One building"}>
+          <span className="block">
+            <ProductivityBar time={g.time} />
+          </span>
+        </Hint>
       </TableCell>
       {!compact && <TableCell className="text-right tabular-nums">{g.time ? pct(g.time.working) : "–"}</TableCell>}
       <TableCell>

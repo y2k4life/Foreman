@@ -1,6 +1,5 @@
 "use client"
 
-import { useState } from "react"
 import { CircleCheckIcon, ZapIcon } from "lucide-react"
 
 import { fmt, fmtMinutes } from "@/lib/coi/derive"
@@ -8,9 +7,9 @@ import type { VitalsDemand, VitalsProvider, VitalsSupply } from "@/lib/coi/types
 import { cn } from "@/lib/utils"
 
 import { FillMeter } from "./fill-meter"
-import { ProductSheet } from "./product-sheet"
+import { usePanel } from "./detail-panel"
 import { ProtoIcon } from "./proto-icon"
-import { ProductLink, ProviderBlock, RANK, SupplyBlock, TEXT, runsOut, useSheetProduct } from "./supply-block"
+import { ProductLink, ProviderBlock, RANK, SupplyBlock, TEXT, runsOut } from "./supply-block"
 
 const mw = (kw: number) => `${(kw / 1000).toFixed(1)} MW`
 
@@ -78,11 +77,14 @@ const worst = (p: VitalsProvider) =>
  * (Overview) keeps the demand line and one line per supply in trouble.
  */
 export function DemandChain({ demand, compact = false }: { demand: VitalsDemand; compact?: boolean }) {
-  const [openId, setOpenId] = useState<{ id: string; name: string } | null>(null)
+  const { open } = usePanel()
   const allSupplies = demand.providers.flatMap((p) => p.supplies)
-  const open = useSheetProduct(openId, allSupplies)
-  const show = (s: VitalsSupply) => setOpenId({ id: s.product, name: s.name })
-  const showId = (id: string, name: string) => setOpenId({ id, name })
+  // The supply's own numbers show until the product stats arrive.
+  const show = (s: VitalsSupply) => open({ kind: "product", id: s.product, name: s.name, stored: s.stored, made: s.madePerMonth, used: s.usedPerMonth })
+  const showId = (id: string, name: string) => {
+    const s = allSupplies.find((x) => x.product === id)
+    open({ kind: "product", id, name, stored: s?.stored, made: s?.madePerMonth, used: s?.usedPerMonth })
+  }
   const providers = [...demand.providers].sort((a, b) => RANK[a.level] - RANK[b.level] || b.output - a.output)
   const problems = providers.flatMap((p) => p.supplies.filter((s) => s.level !== "ok").map((s) => ({ provider: p, supply: s })))
   // Buildings standing still (generators switched off) with nothing running out behind them.
@@ -125,7 +127,6 @@ export function DemandChain({ demand, compact = false }: { demand: VitalsDemand;
           </ul>
         )}
       </div>
-      <ProductSheet product={open} onClose={() => setOpenId(null)} />
     </>
   )
 }

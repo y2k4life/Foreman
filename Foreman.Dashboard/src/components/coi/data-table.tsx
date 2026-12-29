@@ -116,13 +116,8 @@ export function TableSearch({
   )
 }
 
-/** True when every word of the query appears in one of the texts (case ignored). */
-export function matches(query: string, ...texts: (string | null | undefined)[]): boolean {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  if (words.length === 0) return true
-  const haystack = texts.filter(Boolean).join(" ").toLowerCase()
-  return words.every((w) => haystack.includes(w))
-}
+/** Every table's search: forgiving of typos, initials and II for 2 (see `lib/coi/search`). */
+export { matches } from "@/lib/coi/search"
 
 /** Filters a table by one property, such as status or type; each option can show how many rows it would keep. */
 export function FilterSelect<V extends string>({

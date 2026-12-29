@@ -131,7 +131,7 @@ returns to the usual colours, **Vitals** (or the browser's Back) to the card. A 
 centres the map on one building.
 
 **Terrain** (off at first, remembered in your browser) draws the ground under the base: land (lighter is higher),
-sea depth (light blue is shallow, the cheap place to cross) or one ore (darker orange holds more), with the mine tower
+sea depth (light blue is shallow, the cheap place to cross) or one ore (stronger pink holds more), with the mine tower
 areas outlined. Turning it on shows the whole map; **Whole map** and **Fit** switch between it and the base. Under the
 map, the ore on the map, or with an ore picked its richest cells: click one to see it on the map. The game reads the
 terrain once a minute at most, and the first read can pause the game for a moment, so it is read only while on. It is
@@ -148,6 +148,17 @@ as trucks only.
 
 Machine time per building and recipe: working, starved, backed up, cannot work. The total at the top weighs each
 group by its number of running machines.
+
+The search box finds a building or what it makes, and forgives how you type: `coper` finds Copper, `cp2` or
+`cp ii` Construction Parts II (every table's search works this way).
+
+Click a building's name for its panel: how its time went; what the group costs to run (power, workers and maintenance,
+for the buildings running); a bar for each of the last 12 months (or years), split into worked, output full, missing
+input and cannot work, like the game's productivity window; the products it makes and uses, each with the group's rate
+as it ran and at full speed; and each building with its state, a strip of its months and a **Map** link. Click a
+building to see its own months in the chart (✕ goes back to the average); **Show N on map** lights them all on the map. A product in the panel opens in the same
+panel, and so does a machine in a product's "Made by / Used by". The trail at the top shows how you got there: ← goes
+back one step, any name in it jumps back. The product flyout on Products and Vitals is the same panel.
 
 ### Products
 

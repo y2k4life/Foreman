@@ -1,16 +1,17 @@
 "use client"
 
-import { useMemo, useState, type ReactNode } from "react"
+import { useMemo, type ReactNode } from "react"
 import { CircleCheckIcon, HourglassIcon, OctagonAlertIcon, TriangleAlertIcon } from "lucide-react"
 import { Bar, CartesianGrid, Cell, ComposedChart, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts"
 
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useHistory, useNames, useRunOutMinutes, useSpeed, useStats, useTrends, useVitals } from "@/hooks/use-coi"
 import { CHART_FORECAST, forecastKey } from "@/lib/coi/chart-forecast"
 import { fmt, fmtMinutes, productRows, timeLeft, type ProductRow, type TimeLeft } from "@/lib/coi/derive"
 import { fittedLine, isRecent, netPoints, project, slopeCounts, TREND_MINUTES, trendOf, type Trend } from "@/lib/coi/trend"
+import type { PanelItem } from "@/lib/coi/panel-trail"
 import type { VitalsLevel, VitalsSupply } from "@/lib/coi/types"
 import { cn } from "@/lib/utils"
 
@@ -19,8 +20,9 @@ import { Sources } from "./source-list"
 import { StatusBadge } from "./status"
 import { RANK, SupplyBlock } from "./supply-block"
 
-/** The product flyout: stock, made and used, trend, history and sources. Any page can open it with these five numbers. */
+/** The product panel: stock, made and used, trend, history and sources. A page may give these five numbers to show before the stats arrive. */
 export type ProductSheetProduct = Pick<ProductRow, "id" | "name" | "stored" | "made" | "used">
+export type ProductItem = Extract<PanelItem, { kind: "product" }>
 
 const TONE = { critical: "critical", watch: "warning", ok: "good" } as const
 const LEVEL_ICON = { critical: OctagonAlertIcon, watch: TriangleAlertIcon, ok: CircleCheckIcon }
@@ -32,24 +34,15 @@ const LEVEL_TEXT: Record<VitalsLevel, string> = {
 }
 
 /**
- * The flyout. It answers first (the level, and the same card as Vitals when the product is a supply there), then the
- * four numbers, then the charts, then who makes and uses it. A product named on the card (an input) opens in place.
+ * One product in the side panel. It answers first (the level, and the same card as Vitals when the product is a supply
+ * there), then the four numbers, then the charts, then the machines that make and use it. An input named on the card,
+ * or a machine, opens in the panel (`onGo`).
  */
-export function ProductSheet({ product, onClose }: { product: ProductSheetProduct | null; onClose: () => void }) {
-  return (
-    <Sheet open={!!product} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-3xl">{product && <SheetBody key={product.id} product={product} />}</SheetContent>
-    </Sheet>
-  )
-}
-
-function SheetBody({ product }: { product: ProductSheetProduct }) {
-  // An input opened from the card replaces the product shown; the next product from the page starts fresh (key).
-  const [shown, setShown] = useState<{ id: string; name: string }>({ id: product.id, name: product.name })
-  const row = useProductRow(shown, product)
-  const supply = useWorstSupply(shown.id)
+export function ProductPanel({ product, onGo }: { product: ProductItem; onGo: (item: PanelItem) => void }) {
+  const row = useProductRow(product)
+  const supply = useWorstSupply(product.id)
   const { trends } = useTrends()
-  const trend = trends?.[shown.id]
+  const trend = trends?.[product.id]
   const speed = useSpeed()
   // A product the stats have not got yet has no countdown of its own: only the trend's.
   const left = timeLeft({ minutesLeft: null, net: 0, monthNet: 0, yearNet: 0, imported: false, trend: null, ...row }, trend, speed)
@@ -62,8 +55,8 @@ function SheetBody({ product }: { product: ProductSheetProduct }) {
     <>
       <SheetHeader className="border-b pr-12">
         <SheetTitle className="flex flex-wrap items-center gap-2">
-          <ProtoIcon id={shown.id} className="size-5" />
-          {shown.name}
+          <ProtoIcon id={product.id} className="size-5" />
+          {product.name}
           <StatusBadge icon={LevelIcon} tone={TONE[level]} className={cn("font-medium", LEVEL_TEXT[level])}>
             {LEVEL_LABEL[level]}
           </StatusBadge>
@@ -73,7 +66,7 @@ function SheetBody({ product }: { product: ProductSheetProduct }) {
       <div className="flex flex-col gap-6 overflow-y-auto p-4">
         {/* The answer first: the same card as Vitals, so it reads the same here. It has the numbers, so no tiles. */}
         {card ? (
-          <SupplyBlock area={card.area} supply={card} onOpen={() => undefined} onOpenInput={(id, name) => setShown({ id, name })} />
+          <SupplyBlock area={card.area} supply={card} onOpen={() => undefined} onOpenInput={(id, name) => onGo({ kind: "product", id, name })} />
         ) : (
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Tile label="Stock" value={fmt(row.stored, 0)} />
@@ -83,15 +76,16 @@ function SheetBody({ product }: { product: ProductSheetProduct }) {
           </dl>
         )}
 
-        <MadeUsedChart id={shown.id} />
-        <NetChart id={shown.id} trend={trend} />
+        <MadeUsedChart id={product.id} />
+        <NetChart id={product.id} trend={trend} />
 
         <Sources
-          id={shown.id}
+          id={product.id}
           title="Made by and used by"
           produced="Made by"
           consumed="Used by"
           columns
+          onOpenMachine={(building, recipe, name) => onGo({ kind: "machine", building, recipes: recipe ? [recipe] : [], name })}
           emptyMade={supply?.cause ? <span className={LEVEL_TEXT[supply.level]}>{supply.cause}</span> : undefined}
         />
       </div>
@@ -100,14 +94,13 @@ function SheetBody({ product }: { product: ProductSheetProduct }) {
 }
 
 /** The product's numbers from the same stats as the Products page, so they match there; what the page gave until then. */
-function useProductRow(shown: { id: string; name: string }, fallback: ProductSheetProduct): ProductSheetProduct & Partial<ProductRow> {
+function useProductRow(product: ProductItem): ProductSheetProduct & Partial<ProductRow> {
   const { data } = useStats()
   const names = useNames()
   const speed = useSpeed()
   const rows = useMemo(() => (data ? productRows(data, names, "lastMonth", undefined, speed) : []), [data, names, speed])
-  const row = rows.find((r) => r.id === shown.id)
-  if (row) return row
-  return shown.id === fallback.id ? fallback : { id: shown.id, name: shown.name, stored: 0, made: 0, used: 0 }
+  const row = rows.find((r) => r.id === product.id)
+  return row ?? { stored: 0, made: 0, used: 0, ...product }
 }
 
 /**
@@ -126,7 +119,8 @@ function useWorstSupply(id: string): (VitalsSupply & { area: string }) | undefin
   )
 }
 
-function Tile({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: VitalsLevel }) {
+/** One number in a panel's row of tiles: a label, the value, and an optional line under it. */
+export function Tile({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: VitalsLevel }) {
   return (
     <div className="flex flex-col gap-0.5 rounded-lg border px-3 py-2">
       <dt className="text-xs text-muted-foreground">{label}</dt>

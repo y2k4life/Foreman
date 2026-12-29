@@ -15,9 +15,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   "starts here" marks where the shortage begins) and a list with each building's own state. `/map?select=<id>` opens
   the map centred on one building. `/vitals` now lists those buildings: `entities` (entity id and state) on each
   fix, provider and chain step.
+- **Machine panel, connected to products and the map**: click a machine group (Machines, Overview) for how its time
+  went, what the group costs to run (power, workers, maintenance), its last 12 months or years split by cause (like the
+  game's productivity window), the products it makes and uses with their rate, and each building with its state, a
+  strip of its months and a map link; click a building to see its own months. Products open in the same
+  panel, and so do a product's machines ("Made by / Used by"), with a trail at the top to go back. **Show N on map**
+  lights the group on the map in their status colours (`/map?ids=<ids>&label=<name>`). `/buildings?detail=true` gives
+  each machine its `months` and `years`.
 
 ### Changed
 
+- **Machines**: the Recipe column is gone (Makes and the machine panel say it); the time column is headed **Last month**
+  or **Last 12 months**, its bar says it is the average of the group's buildings, and Makes sorts. The Overview's
+  machine card shows what each group makes instead of its recipe.
+- **Search in every table forgives how you type**: a typo (`coper`), initials (`cp`), 2 or II (`cp2`, `cp ii`), the
+  start of each word (`cons parts 3`). Machines also searches what each group makes.
 - **Terrain is now a layer of the Map** instead of its own page: land, sea depth or one ore under your buildings, with
   the mine tower areas, the ore totals and each ore's richest cells (click one to see it on the map). Off until you turn
   it on, and remembered in your browser; while off, the map does not ask the game for the terrain at all. The Terrain

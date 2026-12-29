@@ -2,6 +2,7 @@
 // real early-game base so the dashboard can be developed and reviewed without the game running. The header shows a
 // "Demo data" badge whenever this is active.
 import type {
+  GameBuilding,
   GameData,
   GameState,
   Balancer,
@@ -189,7 +190,8 @@ function sources(params: URLSearchParams): ProductSources {
     total: rows.reduce((sum, r) => sum + r[1], 0),
     rows: rows.map(([what, quantity, recipe]) => {
       if (what === "construction" || what === "fuel") return { type: what, quantity }
-      const machine = what.replace(/\W/g, "")
+      // The game names a recipe row's machine by its proto id, the same id as the machine groups.
+      const machine = buildings().machines.find((g) => g.name === what && (!recipe || g.recipes.includes(recipe)))?.building ?? what.replace(/\W/g, "")
       names[machine] = what
       if (recipe) names[recipe] = recipe.replace(/(?<=[a-z0-9])(?=[A-Z])|(?<=[a-z])(?=[0-9])/g, " ")
       return recipe ? { type: "recipe", quantity, recipe, machine } : { type: "entity", quantity, entity: machine }
@@ -577,7 +579,7 @@ export function mockResponse(route: string, params: URLSearchParams): Response {
     case "api/v1/products/stats": return json(stats())
     case "api/v1/products/history": return json(history(params))
     case "api/v1/products/sources": return json(sources(params))
-    case "api/v1/mod/foreman/buildings": return json(params.get("detail") === "true" ? { ...buildings(), detail: layoutMachines() } : buildings())
+    case "api/v1/mod/foreman/buildings": return json(params.get("detail") === "true" ? { ...buildings(), detail: machineDetail() } : buildings())
     case "api/v1/mod/foreman/network": return json(network())
     case "api/v1/mod/foreman/ships": return json(ships())
     case "api/v1/mod/foreman/maintenance": return json(maintenance())
@@ -856,7 +858,7 @@ function layout(): Layout {
     return { id, building, name, constructed, length, pivots }
   }
   return {
-    buildings: LAYOUT_BUILDINGS,
+    buildings: [...LAYOUT_BUILDINGS, ...yardMachines().map((m) => m.footprint)],
     transports: [
       belt(901, "LooseMaterialConveyorT1", "U-shape conveyor I", [[59, 22, 2], [57, 22, 2]]),
       belt(902, "LooseMaterialConveyorT1", "U-shape conveyor I", [[48, 22, 2], [44, 22, 2], [44, 24, 2], [40, 24, 2]]),
@@ -888,6 +890,60 @@ function layoutMachines(): MachineDetail[] {
     state: !b.constructed ? "NotConstructed" : b.id === 824 ? "Paused" : "Working",
     lastMonth: b.id === 802 ? time(0, 54, 46) : b.id === 805 ? time(25, 50, 25) : b.id === 811 ? time(30, 65, 5) : time(90, 5, 5),
   }))
+}
+
+/**
+ * The machines the groups count beyond the drawn base, so the Machines page, the machine panel and the map agree: each
+ * gets an id from 9001 and a 6×5 footprint in a yard north of the base, eight to a row, with its group's time and pauses.
+ */
+function yardMachines(): { detail: MachineDetail; footprint: LayoutBuilding }[] {
+  const drawn = LAYOUT_BUILDINGS.filter((b) => b.kind === "machine")
+  const yard: { detail: MachineDetail; footprint: LayoutBuilding }[] = []
+  for (const g of buildings().machines) {
+    const have = drawn.filter((b) => b.building === g.building && (b.recipes ?? []).some((r) => g.recipes.includes(r))).length
+    for (let i = have; i < g.count; i++) {
+      const n = yard.length
+      const id = 9001 + n
+      const minX = 3 + (n % 8) * 8
+      const minY = 64 + Math.floor(n / 8) * 7
+      const paused = i < g.paused
+      yard.push({
+        detail: { id, building: g.building, name: g.name, recipes: g.recipes, constructed: true, paused, state: paused ? "Paused" : "Working", lastMonth: g.lastMonth },
+        footprint: { id, building: g.building, name: g.name, kind: "machine", constructed: true, x: minX + 3, y: minY + 2, z: 2, rotation: 0, minX, minY, maxX: minX + 5, maxY: minY + 4, recipes: g.recipes },
+      })
+    }
+  }
+  return yard
+}
+
+/** One detail row per machine the groups count: the drawn base's machines, then the yard's, each with its history. */
+function machineDetail(): MachineDetail[] {
+  return [...layoutMachines(), ...yardMachines().map((m) => m.detail)].map(withHistory)
+}
+
+/**
+ * A made-up history ending in the machine's last month: healthier the further back, with a wobble per machine, so a
+ * building that went wrong lately shows it, as the game's window would.
+ */
+function withHistory(m: MachineDetail): MachineDetail {
+  if (!m.constructed || !m.lastMonth) return m
+  const last = m.lastMonth
+  const healthy = { working: 92, missingInput: 3, fullOutput: 5, cannotWork: 0 }
+  const at = (age: number, of: number, start: typeof last) => {
+    const t = Math.min(1, age / of)
+    const wobble = ((m.id * 7 + age * 13) % 9) - 4
+    const working = Math.max(0, Math.min(100, start.working + (healthy.working - start.working) * t * 0.85 + wobble))
+    const rest = start.missingInput + start.fullOutput + start.cannotWork || 1
+    const share = (v: number) => Math.round(((100 - working) * v) / rest * 10) / 10
+    return { working: Math.round(working * 10) / 10, missingInput: share(start.missingInput), fullOutput: share(start.fullOutput), cannotWork: share(start.cannotWork) }
+  }
+  // A machine in the yard was placed a few months ago; the drawn base has been there for years.
+  const months = m.id >= 9001 ? 4 + (m.id % 9) : 12
+  return {
+    ...m,
+    months: Array.from({ length: months }, (_, i) => (i === months - 1 ? last : at(months - 1 - i, 11, last))),
+    years: m.id >= 9001 ? undefined : Array.from({ length: 6 }, (_, i) => at(5 - i, 5, m.lastYear ?? last)),
+  }
 }
 
 /** A row whose level comes from its run-out (worse of now and the run-out). */
@@ -1395,6 +1451,52 @@ const MACHINE_MAKES: Record<string, string> = {
   OceanWasteWaterPumping: "Virtual_PollutedWater",
 }
 
+/**
+ * The demo machines' buildings in the game data: crew, power, maintenance and build cost, roughly as the game has them
+ * (the assemblies' tiers too), so the machine panel has its running costs.
+ */
+function demoBuildings(): GameBuilding[] {
+  const known: Record<string, Partial<GameBuilding>> = {
+    AssemblyElectrified: { workers: 6, electricityConsumedKw: 160, maintenancePerMonth: 1.2, tier: 2, nextTier: "AssemblyElectrifiedT2" },
+    AssemblyElectrifiedT2: { workers: 8, electricityConsumedKw: 400, maintenancePerMonth: 2.4, tier: 3 },
+    CasterCooled: { workers: 4, electricityConsumedKw: 0, maintenancePerMonth: 1.5 },
+    AirSeparator: { workers: 4, electricityConsumedKw: 1200, maintenancePerMonth: 3 },
+  }
+  const ids = [...new Set([...buildings().machines.map((g) => g.building), ...LAYOUT_BUILDINGS.filter((b) => b.kind === "machine").map((b) => b.building)])]
+  return ids.map((id) => ({
+    id,
+    name: buildings().machines.find((g) => g.building === id)?.name ?? LAYOUT_BUILDINGS.find((b) => b.building === id)?.name ?? id,
+    kind: "MachineProto",
+    workers: 4,
+    maintenanceProduct: "Product_Maintenance1",
+    maintenancePerMonth: 1,
+    electricityConsumedKw: 100,
+    computingConsumed: 0,
+    buildCosts: [
+      { product: "Product_ConstructionParts", quantity: 40 },
+      { product: "Product_Iron", quantity: 20 },
+    ],
+    ...known[id],
+  }))
+}
+
+/** What the demo machines' recipes take in, for the machine panel's Uses. */
+const MACHINE_USES: Record<string, string[]> = {
+  LabEquipment1Assembly: ["MechanicalParts", "Electronics"],
+  VehicleParts1Assembly: ["MechanicalParts", "Steel"],
+  CpAssemblySteel: ["Steel"],
+  Cp2Assembly: ["ConstructionParts", "Electronics"],
+  Cp3Assembly: ["ConstructionParts2", "Steel"],
+  ElectronicsAssembly: ["Copper", "Rubber"],
+  MechPartsSteelAssembly: ["Steel"],
+  SteelCastingCooled: ["MoltenSteel", "Water"],
+  CopperCasting: ["MoltenCopper"],
+  RubberProductionDiesel: ["Diesel"],
+  CrudeOilRefiningT1: ["CrudeOil"],
+  CrudeOilRefiningT2: ["CrudeOil"],
+  SteelSmelting: ["MoltenIron", "Oxygen"],
+}
+
 /** /api/v1/mod/foreman/recipes: the foods, crops and tofu recipe the Food page reads, and the demo machines' products. */
 function gameData(): GameData {
   const food = (product: string, category: string, per100PopsPerMonth: number, unityProvided: number) =>
@@ -1403,6 +1505,7 @@ function gameData(): GameData {
     ({ farm, crop: `Crop_${name}`, product, yieldPerHarvest, daysToGrow: months * 30, yieldPerMonth: yieldPerHarvest / months, waterPerDay, fertilityPerDayPct })
   return {
     version: "mock",
+    buildings: demoBuildings(),
     recipes: [
       {
         key: "FoodProcessor:TofuProduction",
@@ -1416,8 +1519,9 @@ function gameData(): GameData {
         key: `Machine:${recipeId}`,
         recipeId,
         building: "Machine",
-        inputs: [],
-        outputs: [{ product: `Product_${product}`, quantity: 1 }],
+        durationSec: 20,
+        inputs: (MACHINE_USES[recipeId] ?? []).map((p) => ({ product: `Product_${p}`, quantity: 4 })),
+        outputs: [{ product: `Product_${product}`, quantity: 4 }],
       })),
     ],
     farming: {

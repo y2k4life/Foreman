@@ -21,4 +21,10 @@ public sealed class MachineInfo
     public Productivity? LastMonth { get; set; }
 
     public Productivity? LastYear { get; set; }
+
+    /// <summary>Each of the last full months (up to 12), oldest first: the game's productivity history.</summary>
+    public List<Productivity>? Months { get; set; }
+
+    /// <summary>Each of the last full years (up to 12), oldest first.</summary>
+    public List<Productivity>? Years { get; set; }
 }

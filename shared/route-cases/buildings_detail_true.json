@@ -125,7 +125,35 @@
     "missingInput": 0,
     "fullOutput": 14.1,
     "cannotWork": 0
-   }
+   },
+   "months": [
+    {
+     "working": 80,
+     "missingInput": 10,
+     "fullOutput": 10,
+     "cannotWork": 0
+    },
+    {
+     "working": 91.5,
+     "missingInput": 0,
+     "fullOutput": 8.5,
+     "cannotWork": 0
+    },
+    {
+     "working": 93.3,
+     "missingInput": 0,
+     "fullOutput": 6.7,
+     "cannotWork": 0
+    }
+   ],
+   "years": [
+    {
+     "working": 85.9,
+     "missingInput": 2.1,
+     "fullOutput": 12,
+     "cannotWork": 0
+    }
+   ]
   },
   {
    "id": 142,

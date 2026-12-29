@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { fmt } from "@/lib/coi/derive"
 import type { LayoutBuilding, Terrain, TerrainCell } from "@/lib/coi/types"
 
-import { big, DEEP, DEPTH_SCALE_MAX, DEPTH_VIEW, ORE, oreIn, SHALLOW, type Ore, type Rgba } from "./terrain-shared"
+import { big, DEEP, DEPTH_SCALE_MAX, DEPTH_VIEW, ORE, ORE_ALPHA, oreIn, SHALLOW, type Ore, type Rgba } from "./terrain-shared"
 
 /** The terrain layer under the map: off, land and sea depth, or one ore's product id. */
 export const TERRAIN_OFF = "off"
@@ -101,7 +101,7 @@ export function TerrainLegend({ ore }: { ore?: Ore }) {
           {ore.name}
           <span className="flex items-center gap-2 text-xs text-muted-foreground">
             little
-            <span className="h-2.5 w-28 rounded-sm" style={{ background: ramp([...ORE, 60], [...ORE, 255]) }} aria-hidden />
+            <span className="h-2.5 w-28 rounded-sm" style={{ background: ramp([...ORE, ORE_ALPHA.least], [...ORE, ORE_ALPHA.most]) }} aria-hidden />
             most
           </span>
         </span>
