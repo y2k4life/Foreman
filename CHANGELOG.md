@@ -18,6 +18,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Terrain is now a layer of the Map** instead of its own page: land, sea depth or one ore under your buildings, with
+  the mine tower areas, the ore totals and each ore's richest cells (click one to see it on the map). Off until you turn
+  it on, and remembered in your browser; while off, the map does not ask the game for the terrain at all. The Terrain
+  menu entry is gone; an old `/foreman/terrain` link opens the map with the terrain on.
 - The dashboard is now inside the mod's `Foreman.dll`, not in a `dashboard` folder beside it: Foreman serves only
   what it was built with, never a file someone puts in its mod folder, and reads nothing from disk (the Mod Hub flagged
   "Accesses filesystem" for reading that folder). One file also means the dashboard and the mod are always the same

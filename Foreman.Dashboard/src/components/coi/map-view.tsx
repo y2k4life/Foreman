@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useTheme } from "next-themes"
@@ -15,14 +15,16 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { useLayout, useMachineDetail, useNetwork, useVitals } from "@/hooks/use-coi"
+import { useLayout, useMachineDetail, useNetwork, useTerrain, useVitals } from "@/hooks/use-coi"
 import { FULL, LOW, fmt, machineStatusOf, readableId, type MachineStatus } from "@/lib/coi/derive"
 import { findVitalsContext, mapModeOf, vitalsMapHref, type MapMode, type VitalsMapContext } from "@/lib/coi/map-link"
-import type { LayoutBuilding, LayoutKind, LayoutTransport, MachineDetail, VitalsLevel } from "@/lib/coi/types"
+import type { LayoutBuilding, LayoutKind, LayoutTransport, MachineDetail, TerrainCell, VitalsLevel } from "@/lib/coi/types"
 import { cn } from "@/lib/utils"
 
 import { LiveState } from "./live-state"
 import type { MapFocus, MapSelection, Rgba } from "./map-deck"
+import { OreCells, OreTotals, TERRAIN_OFF, TerrainLegend, TerrainSelect, useTerrainChoice, writeTerrain } from "./map-terrain"
+import { oresOf } from "./terrain-shared"
 
 // WebGL only runs in the browser.
 const MapDeck = dynamic(() => import("./map-deck").then((m) => m.MapDeck), {
@@ -132,6 +134,36 @@ export function MapView() {
   const [focus, setFocus] = useState<MapFocus>({ nonce: 0 })
   const [query, setQuery] = useState("")
   const [notFound, setNotFound] = useState(false)
+
+  // The ground under the base, fetched only while on. Off in Vitals mode whatever the choice: the lit buildings are
+  // the point there. `/map?terrain=depth` (the old Terrain page) turns it on.
+  const [terrainChoice, setTerrainChoice] = useTerrainChoice()
+  const terrainView = vitalsMode ? TERRAIN_OFF : terrainChoice
+  const terrainOn = terrainView !== TERRAIN_OFF
+  const { data: terrainData, error: terrainError } = useTerrain(terrainOn)
+  const terrain = terrainOn ? terrainData : undefined
+  const ores = useMemo(() => (terrain ? oresOf(terrain) : []), [terrain])
+  const ore = ores.find((o) => o.product === terrainView)
+  useEffect(() => {
+    const asked = new URLSearchParams(key).get("terrain")
+    if (asked) writeTerrain(asked)
+  }, [key])
+  // Turning the terrain on frames the whole map (the islands are what it is for); a link to a building keeps its
+  // own framing. Adjusted while rendering, like the link below.
+  const [framedTerrain, setFramedTerrain] = useState(false)
+  if (framedTerrain !== !!terrain) {
+    setFramedTerrain(!!terrain)
+    if (terrain && mode.kind === "plain") setFocus((f) => ({ nonce: f.nonce + 1, whole: true }))
+  }
+  const mapBox = useRef<HTMLDivElement>(null)
+  const [markedCell, setMarkedCell] = useState<TerrainCell>()
+  // A picked cell is outlined and shown with two cells of ground around it, so it is clear where on the map it is.
+  const showCell = (c: TerrainCell) => {
+    const m = 2 * (c.x1 - c.x0 + 1)
+    setMarkedCell(c)
+    setFocus((f) => ({ nonce: f.nonce + 1, box: { x0: c.x0 - m, y0: c.y0 - m, x1: c.x1 + 1 + m, y1: c.y1 + 1 + m } }))
+    mapBox.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+  }
 
   const buildings = useMemo(() => data?.buildings ?? [], [data])
   const transports = useMemo(() => data?.transports ?? [], [data])
@@ -300,117 +332,136 @@ export function MapView() {
         />
       </SectionCards>
       <Section>
-        <Card>
-          <CardHeader>
-            <CardTitle>Base map</CardTitle>
-            <CardDescription>Drag to pan, scroll to zoom. North is up. Click a building or belt for details.</CardDescription>
-            {!vitalsMode && (
-              <CardAction>
-                <ToggleGroup type="single" variant="outline" size="sm" value={colorBy} onValueChange={(v) => v && setColorBy(v as ColorBy)}>
-                  <ToggleGroupItem value="status">Status</ToggleGroupItem>
-                  <ToggleGroupItem value="kind">Type</ToggleGroupItem>
-                </ToggleGroup>
-              </CardAction>
-            )}
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {mode.kind === "vitals" && (
-              <VitalsBanner
-                mode={mode}
-                context={context}
-                loaded={!!vitals}
-                onStep={(ids, step) => router.replace(vitalsMapHref({ ...mode, ids, step }), { scroll: false })}
-                onBack={() => (window.history.length > 1 ? router.back() : router.push("/vitals"))}
-                onExit={exit}
-              />
-            )}
-            {mode.kind === "select" && (
-              <div className="flex">
-                <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 py-0.5 pr-1 pl-3 text-xs">
-                  Showing #{mode.id}
-                  <Button size="icon" variant="ghost" className="size-5 rounded-full" onClick={exit} aria-label="Stop showing this building">
-                    <XIcon className="size-3" />
-                  </Button>
-                </span>
-              </div>
-            )}
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-              <form
-                className="flex items-center gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  search()
-                }}
-              >
-                <Input
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value)
-                    setNotFound(false)
-                  }}
-                  placeholder="Id or name, e.g. 9464 or Copper Lane"
-                  aria-label="Find a building by id or name"
-                  className="h-8 w-64"
+        <div className="flex flex-col gap-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Base map</CardTitle>
+              <CardDescription>Drag to pan, scroll to zoom. North is up. Click a building or belt for details.</CardDescription>
+              {!vitalsMode && (
+                <CardAction className="flex flex-wrap justify-end gap-2">
+                  <TerrainSelect value={terrainChoice} ores={ores} loaded={!!terrain} onChange={setTerrainChoice} />
+                  <ToggleGroup type="single" variant="outline" size="sm" value={colorBy} onValueChange={(v) => v && setColorBy(v as ColorBy)}>
+                    <ToggleGroupItem value="status">Status</ToggleGroupItem>
+                    <ToggleGroupItem value="kind">Type</ToggleGroupItem>
+                  </ToggleGroup>
+                </CardAction>
+              )}
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              {mode.kind === "vitals" && (
+                <VitalsBanner
+                  mode={mode}
+                  context={context}
+                  loaded={!!vitals}
+                  onStep={(ids, step) => router.replace(vitalsMapHref({ ...mode, ids, step }), { scroll: false })}
+                  onBack={() => (window.history.length > 1 ? router.back() : router.push("/vitals"))}
+                  onExit={exit}
                 />
-                <Button type="submit" size="sm" variant="outline" aria-label="Find">
-                  <SearchIcon />
-                </Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => setFocus((f) => ({ nonce: f.nonce + 1 }))} aria-label="Fit the whole base">
-                  <LocateFixedIcon />
-                  Fit
-                </Button>
-                {notFound && <span className="text-sm text-muted-foreground">Not found</span>}
-              </form>
-              <Toggle id="belts" label="Belts" checked={show.belts} onChange={(v) => setShow((s) => ({ ...s, belts: v }))} />
-              <Toggle id="pipes" label="Pipes" checked={show.pipes} onChange={(v) => setShow((s) => ({ ...s, pipes: v }))} />
-              <Toggle id="unbuilt" label="Not built" checked={show.unbuilt} onChange={(v) => setShow((s) => ({ ...s, unbuilt: v }))} />
-              <Toggle id="small" label="Pillars and connectors" checked={show.small} onChange={(v) => setShow((s) => ({ ...s, small: v }))} />
-            </div>
-            <LiveState error={error} isLoading={isLoading} hasData={!!data} rows={8}>
-              <div className="grid gap-4 @5xl/main:grid-cols-[1fr_20rem]">
-                <div className="h-[70vh] min-h-96 overflow-hidden rounded-lg border bg-muted/40">
-                  <MapDeck
-                    buildings={shownBuildings}
-                    transports={shownTransports}
-                    buildingColor={buildingColor}
-                    transportColor={transportColor}
-                    labelColor={labelColor}
-                    selected={selected}
-                    onSelect={setSelected}
-                    focus={focus}
-                    tooltip={tooltip}
-                    ringed={lit}
-                    ringColor={labelColor}
-                    hoverId={hoverId}
-                    pulse={pulse}
-                  />
+              )}
+              {mode.kind === "select" && (
+                <div className="flex">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 py-0.5 pr-1 pl-3 text-xs">
+                    Showing #{mode.id}
+                    <Button size="icon" variant="ghost" className="size-5 rounded-full" onClick={exit} aria-label="Stop showing this building">
+                      <XIcon className="size-3" />
+                    </Button>
+                  </span>
                 </div>
-                <div className="flex flex-col gap-4">
-                  {mode.kind === "vitals" && (
-                    <VitalsList
-                      buildings={litBuildings}
-                      missing={mode.ids.length - litBuildings.length}
-                      stateOf={(b) => context?.states.get(b.id) ?? (statusOf(b) ? STATUS_LABEL[statusOf(b)!] : undefined)}
-                      level={level}
-                      selectedId={selected?.item.id}
-                      onHover={setHoverId}
-                      onShow={showBuilding}
-                    />
+              )}
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                <form
+                  className="flex items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    search()
+                  }}
+                >
+                  <Input
+                    value={query}
+                    onChange={(e) => {
+                      setQuery(e.target.value)
+                      setNotFound(false)
+                    }}
+                    placeholder="Id or name, e.g. 9464 or Copper Lane"
+                    aria-label="Find a building by id or name"
+                    className="h-8 w-64"
+                  />
+                  <Button type="submit" size="sm" variant="outline" aria-label="Find">
+                    <SearchIcon />
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setFocus((f) => ({ nonce: f.nonce + 1 }))} aria-label="Fit the whole base">
+                    <LocateFixedIcon />
+                    Fit
+                  </Button>
+                  {terrain && (
+                    <Button type="button" size="sm" variant="outline" onClick={() => setFocus((f) => ({ nonce: f.nonce + 1, whole: true }))}>
+                      Whole map
+                    </Button>
                   )}
-                  <Details
-                    selected={selected}
-                    machine={selected?.type === "building" ? machines.get(selected.item.id) : undefined}
-                    fill={selected?.type === "building" ? storages.get(selected.item.id) : undefined}
-                    status={selected?.type === "building" ? statusOf(selected.item) : undefined}
-                    onVitals={selected?.type === "building" ? context?.states.get(selected.item.id) : undefined}
-                    onClose={() => setSelected(undefined)}
-                  />
-                  {vitalsMode ? <VitalsLegend level={level} /> : <Legend colorBy={colorBy} />}
-                </div>
+                  {notFound && <span className="text-sm text-muted-foreground">Not found</span>}
+                </form>
+                <Toggle id="belts" label="Belts" checked={show.belts} onChange={(v) => setShow((s) => ({ ...s, belts: v }))} />
+                <Toggle id="pipes" label="Pipes" checked={show.pipes} onChange={(v) => setShow((s) => ({ ...s, pipes: v }))} />
+                <Toggle id="unbuilt" label="Not built" checked={show.unbuilt} onChange={(v) => setShow((s) => ({ ...s, unbuilt: v }))} />
+                <Toggle id="small" label="Pillars and connectors" checked={show.small} onChange={(v) => setShow((s) => ({ ...s, small: v }))} />
               </div>
-            </LiveState>
-          </CardContent>
-        </Card>
+              <LiveState error={error} isLoading={isLoading} hasData={!!data} rows={8}>
+                <div className="grid gap-4 @5xl/main:grid-cols-[1fr_20rem]">
+                  <div ref={mapBox} className="relative h-[70vh] min-h-96 overflow-hidden rounded-lg border bg-muted/40">
+                    <MapDeck
+                      buildings={shownBuildings}
+                      transports={shownTransports}
+                      buildingColor={buildingColor}
+                      transportColor={transportColor}
+                      labelColor={labelColor}
+                      selected={selected}
+                      onSelect={setSelected}
+                      focus={focus}
+                      tooltip={tooltip}
+                      ringed={lit}
+                      ringColor={labelColor}
+                      hoverId={hoverId}
+                      pulse={pulse}
+                      terrain={terrain}
+                      ore={ore}
+                      markedCell={ore ? markedCell : undefined}
+                    />
+                    {terrainOn && !terrain && (
+                      <span className="absolute top-3 left-3 rounded-md border bg-background/90 px-2.5 py-1 text-xs text-muted-foreground shadow-sm">
+                        {terrainError ? "The terrain could not be read" : "Reading the terrain…"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-4">
+                    {mode.kind === "vitals" && (
+                      <VitalsList
+                        buildings={litBuildings}
+                        missing={mode.ids.length - litBuildings.length}
+                        stateOf={(b) => context?.states.get(b.id) ?? (statusOf(b) ? STATUS_LABEL[statusOf(b)!] : undefined)}
+                        level={level}
+                        selectedId={selected?.item.id}
+                        onHover={setHoverId}
+                        onShow={showBuilding}
+                      />
+                    )}
+                    <Details
+                      selected={selected}
+                      machine={selected?.type === "building" ? machines.get(selected.item.id) : undefined}
+                      fill={selected?.type === "building" ? storages.get(selected.item.id) : undefined}
+                      status={selected?.type === "building" ? statusOf(selected.item) : undefined}
+                      onVitals={selected?.type === "building" ? context?.states.get(selected.item.id) : undefined}
+                      onClose={() => setSelected(undefined)}
+                    />
+                    {vitalsMode ? <VitalsLegend level={level} /> : <Legend colorBy={colorBy} />}
+                    {terrain && <TerrainLegend ore={ore} />}
+                  </div>
+                </div>
+              </LiveState>
+            </CardContent>
+          </Card>
+          {terrain &&
+            (ore ? <OreCells terrain={terrain} ore={ore} buildings={buildings} onShow={showCell} /> : <OreTotals terrain={terrain} ores={ores} />)}
+        </div>
       </Section>
     </>
   )

@@ -1,9 +1,11 @@
-import type { Metadata } from "next"
+"use client"
 
-import { TerrainView } from "@/components/coi/terrain-view"
+import { useEffect } from "react"
+import { useRouter } from "next/navigation"
 
-export const metadata: Metadata = { title: "Terrain · Foreman" }
-
+// The Terrain page is now a layer of the Map: an old link or bookmark opens the map with the terrain on.
 export default function TerrainPage() {
-  return <TerrainView />
+  const router = useRouter()
+  useEffect(() => router.replace("/map?terrain=depth"), [router])
+  return null
 }
