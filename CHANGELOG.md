@@ -23,6 +23,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   "Accesses filesystem" for reading that folder). One file also means the dashboard and the mod are always the same
   version. A `dashboard` folder left from an earlier version is no longer read and can be deleted.
 
+### Fixed
+
+- Going to the Overview (its menu link or the wrench) reloaded the whole dashboard, so a folded menu flashed open and
+  shut: the game did not serve the Overview's page data (`/foreman.txt`). It now switches in place like every other page.
+
 ## [0.9.5] - 2026-12-28
 
 Vitals you can trust. Each vital follows its whole chain (demand, the makers, their inputs and where those come from),
