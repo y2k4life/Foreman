@@ -1,9 +1,10 @@
 "use client"
 
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import dynamic from "next/dynamic"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useTheme } from "next-themes"
-import { LocateFixedIcon, SearchIcon, XIcon } from "lucide-react"
+import { ArrowLeftIcon, ChevronRightIcon, LocateFixedIcon, SearchIcon, XIcon } from "lucide-react"
 
 import { Section } from "@/components/dashboard-shell"
 import { SectionCards, StatCard } from "@/components/section-cards"
@@ -14,9 +15,11 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { useLayout, useMachineDetail, useNetwork } from "@/hooks/use-coi"
+import { useLayout, useMachineDetail, useNetwork, useVitals } from "@/hooks/use-coi"
 import { FULL, LOW, fmt, machineStatusOf, readableId, type MachineStatus } from "@/lib/coi/derive"
-import type { LayoutBuilding, LayoutKind, LayoutTransport, MachineDetail } from "@/lib/coi/types"
+import { findVitalsContext, mapModeOf, vitalsMapHref, type MapMode, type VitalsMapContext } from "@/lib/coi/map-link"
+import type { LayoutBuilding, LayoutKind, LayoutTransport, MachineDetail, VitalsLevel } from "@/lib/coi/types"
+import { cn } from "@/lib/utils"
 
 import { LiveState } from "./live-state"
 import type { MapFocus, MapSelection, Rgba } from "./map-deck"
@@ -68,6 +71,21 @@ const STATUS_LABEL: Record<MachineStatus | StorageStatus, string> = {
   unbuilt: "Not built",
 }
 const UNBUILT_ALPHA = 60
+// Vitals mode: the card's buildings in its level colour, the rest of the base faded back (figure and ground).
+const LEVEL_COLOR: Record<VitalsLevel, Rgba> = {
+  critical: [220, 60, 61, 240],
+  watch: [251, 179, 21, 240],
+  ok: [10, 172, 35, 220],
+}
+const LEVEL_LABEL: Record<VitalsLevel, string> = { critical: "Critical", watch: "Watch", ok: "OK" }
+const LEVEL_BORDER: Record<VitalsLevel, string> = {
+  critical: "border-l-status-critical",
+  watch: "border-l-status-warning",
+  ok: "border-l-status-good",
+}
+const DIM: Rgba = [148, 163, 184, 45]
+const DIM_ALPHA = 45
+const PULSE_MS = 700
 
 const transportKind = (t: LayoutTransport): TransportKind => {
   const s = `${t.building} ${t.name}`
@@ -79,12 +97,34 @@ const transportKind = (t: LayoutTransport): TransportKind => {
 const isSmall = (b: LayoutBuilding) => b.kind === "other" && b.minX === b.maxX && b.minY === b.maxY
 const withAlpha = (c: Rgba, a: number): Rgba => [c[0], c[1], c[2], a]
 const center = (b: LayoutBuilding) => ({ x: (b.minX + b.maxX + 1) / 2, y: (b.minY + b.maxY + 1) / 2 })
+const boxOf = (list: LayoutBuilding[]) =>
+  list.length === 0
+    ? undefined
+    : {
+        x0: Math.min(...list.map((b) => b.minX)),
+        y0: Math.min(...list.map((b) => b.minY)),
+        x1: Math.max(...list.map((b) => b.maxX + 1)),
+        y1: Math.max(...list.map((b) => b.maxY + 1)),
+      }
+/** POWER → Power, as the Vitals page writes it. */
+const areaTitle = (area: string) => area.charAt(0) + area.slice(1).toLowerCase()
 
 export function MapView() {
   const { data, error, isLoading } = useLayout()
   const { data: detail } = useMachineDetail()
   const { data: network } = useNetwork()
   const { resolvedTheme } = useTheme()
+  const params = useSearchParams()
+  const router = useRouter()
+  const key = params.toString()
+  const mode = useMemo<MapMode>(() => mapModeOf(new URLSearchParams(key)), [key])
+  const { data: vitals } = useVitals()
+  const context = mode.kind === "vitals" ? findVitalsContext(vitals, mode) : undefined
+  const lit = useMemo(() => new Set(mode.kind === "vitals" ? mode.ids : []), [mode])
+  const vitalsMode = mode.kind === "vitals"
+  const level: VitalsLevel = context?.level ?? "watch"
+  const [hoverId, setHoverId] = useState<number>()
+  const [pulse, setPulse] = useState(false)
 
   const [colorBy, setColorBy] = useState<ColorBy>("status")
   const [show, setShow] = useState({ belts: true, pipes: true, unbuilt: true, small: false })
@@ -95,6 +135,34 @@ export function MapView() {
 
   const buildings = useMemo(() => data?.buildings ?? [], [data])
   const transports = useMemo(() => data?.transports ?? [], [data])
+
+  // Follow the link once the layout is here, and again whenever it changes (a chain step, Exit): frame the card's
+  // buildings with one pulse, or centre and select one building, or fit the whole base. Adjusted while rendering, as
+  // React recommends over an effect, so it never moves the camera on a data refresh.
+  const [appliedKey, setAppliedKey] = useState<string>()
+  if (data && appliedKey !== key) {
+    setAppliedKey(key)
+    setHoverId(undefined)
+    if (mode.kind === "select") {
+      const hit = buildings.find((b) => b.id === mode.id)
+      if (hit) {
+        setSelected({ type: "building", item: hit })
+        setFocus((f) => ({ nonce: f.nonce + 1, ...center(hit), zoom: 3 }))
+      }
+    } else if (mode.kind === "vitals") {
+      setSelected(undefined)
+      setFocus((f) => ({ nonce: f.nonce + 1, box: boxOf(buildings.filter((b) => lit.has(b.id))) }))
+      setPulse(true)
+    } else if (appliedKey !== undefined) {
+      setSelected(undefined)
+      setFocus((f) => ({ nonce: f.nonce + 1 }))
+    }
+  }
+  useEffect(() => {
+    if (!pulse) return
+    const timer = setTimeout(() => setPulse(false), PULSE_MS)
+    return () => clearTimeout(timer)
+  }, [pulse])
 
   const machines = useMemo(() => new Map<number, MachineDetail>((detail?.detail ?? []).map((m) => [m.id, m])), [detail])
   const storages = useMemo(() => {
@@ -122,23 +190,39 @@ export function MapView() {
 
   const buildingColor = useCallback(
     (b: LayoutBuilding): Rgba => {
+      if (vitalsMode) return lit.has(b.id) ? withAlpha(LEVEL_COLOR[level], b.constructed ? 240 : 150) : DIM
       // Status mode colors machines and storages by status; everything else keeps its type color.
       const status = colorBy === "status" && b.constructed ? statusOf(b) : undefined
       const base = status ? STATUS_COLOR[status] : KIND_COLOR[b.kind]
       return b.constructed ? base : withAlpha(base, UNBUILT_ALPHA)
     },
-    [colorBy, statusOf],
+    [colorBy, statusOf, vitalsMode, lit, level],
   )
   const transportColor = useCallback(
-    (t: LayoutTransport): Rgba => (t.constructed ? TRANSPORT_COLOR[transportKind(t)] : withAlpha(TRANSPORT_COLOR[transportKind(t)], UNBUILT_ALPHA)),
-    [],
+    (t: LayoutTransport): Rgba =>
+      vitalsMode
+        ? withAlpha(TRANSPORT_COLOR[transportKind(t)], DIM_ALPHA)
+        : t.constructed
+          ? TRANSPORT_COLOR[transportKind(t)]
+          : withAlpha(TRANSPORT_COLOR[transportKind(t)], UNBUILT_ALPHA),
+    [vitalsMode],
   )
   const labelColor: Rgba = resolvedTheme === "dark" ? [250, 250, 250, 235] : [24, 24, 27, 235]
 
+  // The card's buildings are always drawn, even a placed one while "Not built" is off.
   const shownBuildings = useMemo(
-    () => buildings.filter((b) => (show.unbuilt || b.constructed) && (show.small || !isSmall(b))),
-    [buildings, show],
+    () => buildings.filter((b) => lit.has(b.id) || ((show.unbuilt || b.constructed) && (show.small || !isSmall(b)))),
+    [buildings, show, lit],
   )
+  const litBuildings = useMemo(
+    () => (mode.kind === "vitals" ? mode.ids.map((id) => buildings.find((b) => b.id === id)).filter((b): b is LayoutBuilding => !!b) : []),
+    [mode, buildings],
+  )
+  const exit = () => router.replace("/map", { scroll: false })
+  const showBuilding = (b: LayoutBuilding) => {
+    setSelected({ type: "building", item: b })
+    setFocus((f) => ({ nonce: f.nonce + 1, ...center(b), zoom: 3 }))
+  }
   const shownTransports = useMemo(
     () =>
       transports
@@ -220,14 +304,36 @@ export function MapView() {
           <CardHeader>
             <CardTitle>Base map</CardTitle>
             <CardDescription>Drag to pan, scroll to zoom. North is up. Click a building or belt for details.</CardDescription>
-            <CardAction>
-              <ToggleGroup type="single" variant="outline" size="sm" value={colorBy} onValueChange={(v) => v && setColorBy(v as ColorBy)}>
-                <ToggleGroupItem value="status">Status</ToggleGroupItem>
-                <ToggleGroupItem value="kind">Type</ToggleGroupItem>
-              </ToggleGroup>
-            </CardAction>
+            {!vitalsMode && (
+              <CardAction>
+                <ToggleGroup type="single" variant="outline" size="sm" value={colorBy} onValueChange={(v) => v && setColorBy(v as ColorBy)}>
+                  <ToggleGroupItem value="status">Status</ToggleGroupItem>
+                  <ToggleGroupItem value="kind">Type</ToggleGroupItem>
+                </ToggleGroup>
+              </CardAction>
+            )}
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
+            {mode.kind === "vitals" && (
+              <VitalsBanner
+                mode={mode}
+                context={context}
+                loaded={!!vitals}
+                onStep={(ids, step) => router.replace(vitalsMapHref({ ...mode, ids, step }), { scroll: false })}
+                onBack={() => (window.history.length > 1 ? router.back() : router.push("/vitals"))}
+                onExit={exit}
+              />
+            )}
+            {mode.kind === "select" && (
+              <div className="flex">
+                <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 py-0.5 pr-1 pl-3 text-xs">
+                  Showing #{mode.id}
+                  <Button size="icon" variant="ghost" className="size-5 rounded-full" onClick={exit} aria-label="Stop showing this building">
+                    <XIcon className="size-3" />
+                  </Button>
+                </span>
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
               <form
                 className="flex items-center gap-2"
@@ -273,17 +379,33 @@ export function MapView() {
                     onSelect={setSelected}
                     focus={focus}
                     tooltip={tooltip}
+                    ringed={lit}
+                    ringColor={labelColor}
+                    hoverId={hoverId}
+                    pulse={pulse}
                   />
                 </div>
                 <div className="flex flex-col gap-4">
+                  {mode.kind === "vitals" && (
+                    <VitalsList
+                      buildings={litBuildings}
+                      missing={mode.ids.length - litBuildings.length}
+                      stateOf={(b) => context?.states.get(b.id) ?? (statusOf(b) ? STATUS_LABEL[statusOf(b)!] : undefined)}
+                      level={level}
+                      selectedId={selected?.item.id}
+                      onHover={setHoverId}
+                      onShow={showBuilding}
+                    />
+                  )}
                   <Details
                     selected={selected}
                     machine={selected?.type === "building" ? machines.get(selected.item.id) : undefined}
                     fill={selected?.type === "building" ? storages.get(selected.item.id) : undefined}
                     status={selected?.type === "building" ? statusOf(selected.item) : undefined}
+                    onVitals={selected?.type === "building" ? context?.states.get(selected.item.id) : undefined}
                     onClose={() => setSelected(undefined)}
                   />
-                  <Legend colorBy={colorBy} />
+                  {vitalsMode ? <VitalsLegend level={level} /> : <Legend colorBy={colorBy} />}
                 </div>
               </div>
             </LiveState>
@@ -349,17 +471,179 @@ function Legend({ colorBy }: { colorBy: ColorBy }) {
   )
 }
 
+/**
+ * Why the player is here, carried from the card so they never go back to Vitals to remember: the vital and its level,
+ * what the card said, and its chain to step along. Back and Exit, because a dimmed map must never be mistaken for the
+ * real colours.
+ */
+function VitalsBanner({
+  mode,
+  context,
+  loaded,
+  onStep,
+  onBack,
+  onExit,
+}: {
+  mode: Extract<MapMode, { kind: "vitals" }>
+  context?: VitalsMapContext
+  loaded: boolean
+  onStep: (ids: number[], step: string) => void
+  onBack: () => void
+  onExit: () => void
+}) {
+  // The step whose buildings are the ones lit; none when the card's own few are lit (a part of its step).
+  const lit = [...mode.ids].sort((a, b) => a - b).join(",")
+  const active = context?.chain.find((s) => s.entities.map((e) => e.id).sort((a, b) => a - b).join(",") === lit)?.id
+  return (
+    <div className={cn("flex flex-col gap-2 rounded-lg border border-l-4 bg-muted/30 px-3 py-2.5", LEVEL_BORDER[context?.level ?? "watch"])}>
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          {context ? (
+            <>
+              <span className="text-xs text-muted-foreground">
+                From Vitals: {areaTitle(context.area)} · <span className="font-medium">{LEVEL_LABEL[context.level]}</span>
+              </span>
+              <span className="text-sm font-medium">
+                {context.subject}
+                {context.cause && <>: {context.cause}</>}
+              </span>
+            </>
+          ) : (
+            <span className="text-sm text-muted-foreground">
+              {loaded ? "Vitals no longer shows this card: it may be fixed. The buildings it named are still lit." : "Reading Vitals…"}
+            </span>
+          )}
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <Button size="sm" variant="outline" onClick={onBack}>
+            <ArrowLeftIcon />
+            Vitals
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onExit}>
+            <XIcon />
+            Exit
+          </Button>
+        </div>
+      </div>
+      {/* The chain, source first, as on the card: each step with buildings on the map lights them. */}
+      {context && context.chain.length > 1 && (
+        <nav aria-label="Supply chain" className="flex flex-wrap items-center gap-1 text-xs">
+          {context.chain.map((step, i) => {
+            const ids = step.entities.map((e) => e.id)
+            return (
+              <span key={step.id} className="flex items-center gap-1">
+                {i > 0 && <ChevronRightIcon className="size-3 text-muted-foreground" aria-hidden />}
+                {ids.length > 0 ? (
+                  <Button
+                    size="sm"
+                    variant={step.id === active ? "secondary" : "ghost"}
+                    className="h-6 px-2 text-xs"
+                    aria-current={step.id === active ? "true" : undefined}
+                    onClick={() => onStep(ids, step.id)}
+                  >
+                    {step.name}
+                    <span className="tabular-nums text-muted-foreground">{ids.length}</span>
+                    {step.cause && (
+                      <span className={cn("text-[10px] font-semibold uppercase", context.level === "critical" ? "text-status-critical" : "text-status-warning")}>
+                        starts here
+                      </span>
+                    )}
+                  </Button>
+                ) : (
+                  <span className="px-2 text-muted-foreground">{step.name}</span>
+                )}
+              </span>
+            )
+          })}
+        </nav>
+      )}
+    </div>
+  )
+}
+
+/** The lit buildings to step through: hover lights one on the map, click centres it. Recognition, not recall. */
+function VitalsList({
+  buildings,
+  missing,
+  stateOf,
+  level,
+  selectedId,
+  onHover,
+  onShow,
+}: {
+  buildings: LayoutBuilding[]
+  missing: number
+  stateOf: (b: LayoutBuilding) => string | undefined
+  level: VitalsLevel
+  selectedId?: number
+  onHover: (id: number | undefined) => void
+  onShow: (b: LayoutBuilding) => void
+}) {
+  return (
+    <div className="flex flex-col gap-1 rounded-lg border p-2 text-sm">
+      <span className="px-1 font-medium">
+        {buildings.length} {buildings.length === 1 ? "building" : "buildings"} lit
+      </span>
+      <ul className="flex flex-col" onMouseLeave={() => onHover(undefined)}>
+        {buildings.map((b) => (
+          <li key={b.id}>
+            <button
+              type="button"
+              onMouseEnter={() => onHover(b.id)}
+              onFocus={() => onHover(b.id)}
+              onBlur={() => onHover(undefined)}
+              onClick={() => onShow(b)}
+              className={cn(
+                "flex w-full items-start gap-2 rounded-md px-1 py-1 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
+                b.id === selectedId && "bg-muted",
+              )}
+            >
+              <span className="mt-1 size-2.5 shrink-0 rounded-sm" style={{ background: css(LEVEL_COLOR[level]) }} aria-hidden />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">
+                  {b.title ?? b.name} <span className="font-normal text-muted-foreground">#{b.id}</span>
+                </span>
+                {stateOf(b) && <span className="text-xs text-muted-foreground">{stateOf(b)}</span>}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {missing > 0 && <span className="px-1 text-xs text-muted-foreground">{missing} no longer on the map (removed since)</span>}
+    </div>
+  )
+}
+
+function VitalsLegend({ level }: { level: VitalsLevel }) {
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
+      <span className="flex items-center gap-2">
+        <Swatch color={LEVEL_COLOR[level]} />
+        On the Vitals card
+      </span>
+      <span className="flex items-center gap-2">
+        <Swatch color={DIM} />
+        The rest of the base
+      </span>
+      <span className="text-xs text-muted-foreground">Exit for the usual status and type colours.</span>
+    </div>
+  )
+}
+
 function Details({
   selected,
   machine,
   fill,
   status,
+  onVitals,
   onClose,
 }: {
   selected?: MapSelection
   machine?: MachineDetail
   fill?: { product?: string; quantity: number; capacity: number }
   status?: MachineStatus | StorageStatus
+  /** What the Vitals card says about it, in Vitals mode. */
+  onVitals?: string
   onClose: () => void
 }) {
   if (!selected) {
@@ -373,6 +657,7 @@ function Details({
     rows.push(["Size", `${b.maxX - b.minX + 1} × ${b.maxY - b.minY + 1}, height ${b.z}`])
     rows.push(["Rotation", `${b.rotation}°${b.reflected ? ", mirrored" : ""}`])
     if (b.recipes?.length) rows.push(["Recipes", b.recipes.map(readableId).join(", ")])
+    if (onVitals) rows.push(["On Vitals", onVitals])
     if (status) rows.push(["Status", STATUS_LABEL[status]])
     if (machine?.lastMonth) {
       const t = machine.lastMonth

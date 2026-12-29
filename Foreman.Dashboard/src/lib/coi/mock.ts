@@ -837,6 +837,15 @@ const LAYOUT_BUILDINGS: LayoutBuilding[] = [
   { id: 808, building: "SmeltingFurnaceT2", name: "Blast furnace II", kind: "machine", title: "Steel Lane II", constructed: false, x: 35, y: 33, z: 2, rotation: 180, minX: 31, minY: 31, maxX: 39, maxY: 36, recipes: ["IronSmeltingT2"] },
   { id: 809, building: "SmokeStackLarge", name: "Smoke stack (large)", kind: "machine", constructed: true, x: 29, y: 18, z: 2, rotation: 180, minX: 28, minY: 17, maxX: 29, maxY: 18 },
   { id: 810, building: "ZipperFlat", name: "Flat balancer", kind: "balancer", constructed: true, x: 9, y: 24, z: 2, rotation: 0, minX: 9, minY: 24, maxX: 9, maxY: 24 },
+  // The Vitals demo's chains: diesel (distillation, one placed and not built), the diesel generators (one paused) and
+  // the maintenance depots, north of the steel lane, so Show on map has something to light.
+  { id: 821, building: "DistillationTowerT2", name: "Distillation (stage II)", kind: "machine", constructed: true, x: 24, y: 50, z: 2, rotation: 0, minX: 20, minY: 46, maxX: 27, maxY: 53, recipes: ["CrudeOilRefiningT2"] },
+  { id: 822, building: "DistillationTowerT2", name: "Distillation (stage II)", kind: "machine", constructed: false, x: 34, y: 50, z: 2, rotation: 0, minX: 30, minY: 46, maxX: 37, maxY: 53, recipes: ["CrudeOilRefiningT2"] },
+  { id: 823, building: "StorageFluid", name: "Fluid storage", kind: "storage", title: "Diesel", constructed: true, x: 43, y: 49, z: 2, rotation: 0, minX: 42, minY: 47, maxX: 45, maxY: 50 },
+  { id: 824, building: "DieselGenerator", name: "Diesel generator", kind: "machine", constructed: true, x: 53, y: 48, z: 2, rotation: 0, minX: 52, minY: 46, maxX: 55, maxY: 49 },
+  { id: 825, building: "DieselGenerator", name: "Diesel generator", kind: "machine", constructed: true, x: 53, y: 53, z: 2, rotation: 0, minX: 52, minY: 51, maxX: 55, maxY: 54 },
+  { id: 826, building: "MaintenanceDepotT1", name: "Maintenance depot", kind: "machine", constructed: true, x: 6, y: 47, z: 2, rotation: 0, minX: 3, minY: 44, maxX: 9, maxY: 50 },
+  { id: 827, building: "MaintenanceDepotT1", name: "Maintenance depot", kind: "machine", constructed: true, x: 6, y: 55, z: 2, rotation: 0, minX: 3, minY: 52, maxX: 9, maxY: 58 },
   { id: 811, building: "AssemblyElectrifiedT2", name: "Assembly III", kind: "machine", constructed: true, x: 6, y: 33, z: 2, rotation: 0, minX: 3, minY: 31, maxX: 8, maxY: 35, recipes: ["CpAssemblySteel"] },
 ]
 
@@ -859,6 +868,10 @@ function layout(): Layout {
       belt(908, "FlatConveyorT1", "Flat conveyor I", [[9, 25, 2], [9, 33, 2]]),
       belt(909, "LooseMaterialConveyorT1", "U-shape conveyor I", [[44, 29, 3], [44, 33, 3], [40, 33, 2]], false),
       belt(910, "PipeT2", "Pipe II", [[30, 26, 3], [29, 26, 3], [29, 19, 3]]),
+      belt(911, "PipeT2", "Pipe II", [[28, 49, 2], [41, 49, 2]]),
+      belt(912, "PipeT2", "Pipe II", [[46, 48, 2], [51, 48, 2]]),
+      belt(913, "PipeT2", "Pipe II", [[46, 49, 2], [48, 49, 2], [48, 52, 2], [51, 52, 2]]),
+      belt(914, "FlatConveyorT1", "Flat conveyor I", [[6, 38, 2], [6, 43, 2]]),
     ],
   }
 }
@@ -871,9 +884,9 @@ function layoutMachines(): MachineDetail[] {
     name: b.name,
     recipes: b.recipes ?? [],
     constructed: b.constructed,
-    paused: false,
-    state: b.constructed ? "Working" : "NotConstructed",
-    lastMonth: b.id === 802 ? time(0, 54, 46) : b.id === 805 ? time(25, 50, 25) : b.id === 811 ? time(27, 0, 73) : time(90, 5, 5),
+    paused: b.id === 824,
+    state: !b.constructed ? "NotConstructed" : b.id === 824 ? "Paused" : "Working",
+    lastMonth: b.id === 802 ? time(0, 54, 46) : b.id === 805 ? time(25, 50, 25) : b.id === 811 ? time(30, 65, 5) : time(90, 5, 5),
   }))
 }
 
@@ -1090,10 +1103,16 @@ function demoVitals(): Vitals {
     madePerMonth: 24, usedPerMonth: 38, stored: 1412, fedStraight: false, realMinutesLeft: dieselRun.realMinutesLeft,
     impact: [],
     cause: "Used faster than it is made",
-    fix: { action: "finishBuilding", building: "DistillationTowerT2", buildingName: "Distillation (stage II)", count: 1, of: 2 },
+    fix: {
+      action: "finishBuilding", building: "DistillationTowerT2", buildingName: "Distillation (stage II)", count: 1, of: 2,
+      entities: [{ id: 822, state: "Placed, not built" }],
+    },
     from: [
       { id: "Product_CrudeOil", name: "Crude oil", kind: "product" },
-      { id: "DistillationTowerT2", name: "Distillation (stage II)", kind: "building" },
+      {
+        id: "DistillationTowerT2", name: "Distillation (stage II)", kind: "building",
+        entities: [{ id: 821, state: "Working" }, { id: 822, state: "Placed, not built" }],
+      },
     ],
   }
   // Maintenance follows the demo cycle (DEMO_MAINTENANCE_MONTHS walks every alert): the depots get fewer Mechanical
@@ -1107,10 +1126,13 @@ function demoVitals(): Vitals {
     realMinutesLeft: partsRun.realMinutesLeft,
     impact: ["Maintenance depots slow down", "Maintenance I stock falls faster", "Machines and vehicles break down"],
     cause: "Assembly III starved on Steel",
-    fix: { action: "feedInput", building: "AssemblyElectrifiedT2", buildingName: "Assembly III", count: 1, of: 1, input: "Product_Steel", inputName: "Steel" },
+    fix: {
+      action: "feedInput", building: "AssemblyElectrifiedT2", buildingName: "Assembly III", count: 1, of: 1, input: "Product_Steel", inputName: "Steel",
+      entities: [{ id: 811, state: "Starved on Steel, 65% of last month" }],
+    },
     from: [
-      { id: "Product_Steel", name: "Steel", kind: "product" },
-      { id: "AssemblyElectrifiedT2", name: "Assembly III", kind: "building" },
+      { id: "Product_Steel", name: "Steel", kind: "product", entities: [{ id: 805, state: "Starved on Molten steel, 50% of last month" }] },
+      { id: "AssemblyElectrifiedT2", name: "Assembly III", kind: "building", entities: [{ id: 811, state: "Starved on Steel, 65% of last month" }] },
     ],
   }
   const electronics: VitalsSupply = {
@@ -1191,7 +1213,8 @@ function demoVitals(): Vitals {
             // One paused by the player: the buildings themselves get a card, as a supply in trouble does.
             cause: "Diesel generator (1 of 2) paused",
             impact: ["Less power to spare", "A peak in demand can leave machines short"],
-            fix: { action: "unpause", building: "DieselGenerator", buildingName: "Diesel generator", count: 1, of: 2 },
+            fix: { action: "unpause", building: "DieselGenerator", buildingName: "Diesel generator", count: 1, of: 2, entities: [{ id: 824, state: "Paused" }] },
+            entities: [{ id: 824, state: "Paused" }, { id: 825, state: "Working, 0.4 MW" }],
             supplies: [{ ...diesel, impact: ["Diesel generator stops", "Power 0.2 MW short", "Machines slow down"], impactNote: "Trucks and excavators run on it too: see Fuel" }],
           },
           {
@@ -1217,6 +1240,7 @@ function demoVitals(): Vitals {
         providers: [
           {
             building: "MaintenanceDepotT1", name: "Maintenance depot", count: 2, working: 2, output: maintenanceMade, max: 400, level: partsRun.level,
+            entities: [{ id: 826, state: "Working, short of Mechanical Parts" }, { id: 827, state: "Working, short of Mechanical Parts" }],
             supplies: [mechanicalParts, electronics],
           },
         ],

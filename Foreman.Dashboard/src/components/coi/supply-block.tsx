@@ -1,10 +1,12 @@
 "use client"
 
 import { useMemo } from "react"
-import { ChevronRightIcon, CircleCheckIcon, HourglassIcon, OctagonAlertIcon, TriangleAlertIcon, UtensilsIcon, WrenchIcon } from "lucide-react"
+import Link from "next/link"
+import { ChevronRightIcon, MapPinIcon, CircleCheckIcon, HourglassIcon, OctagonAlertIcon, TriangleAlertIcon, UtensilsIcon, WrenchIcon } from "lucide-react"
 
 import { useNames, useSpeed, useStats } from "@/hooks/use-coi"
 import { fmt, fmtMinutes, productRows } from "@/lib/coi/derive"
+import { vitalsMapHref } from "@/lib/coi/map-link"
 import type { VitalsLevel, VitalsProvider, VitalsSupply, VitalsSupplyFix, VitalsSupplyMember } from "@/lib/coi/types"
 import { cn } from "@/lib/utils"
 
@@ -76,16 +78,36 @@ export function ProductLink({ supply: s, onOpen, quiet = false }: { supply: Vita
   )
 }
 
+/**
+ * Show on map, next to the words that raised "where?": one click to the map with those buildings lit. "Show 4 on map"
+ * says what the map will show; one building needs no number.
+ */
+export function ShowOnMap({ href, count }: { href: string; count: number }) {
+  return (
+    <Link
+      href={href}
+      className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-sm text-xs font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <MapPinIcon className="size-3.5" aria-hidden />
+      {count > 1 ? `Show ${count} on map` : "Show on map"}
+    </Link>
+  )
+}
+
 export function SupplyBlock({
+  area,
   supply: s,
   onOpen,
   onOpenInput,
 }: {
+  area: string
   supply: VitalsSupply
   onOpen: (s: VitalsSupply) => void
   onOpenInput: (id: string, name: string) => void
 }) {
   const short = s.usedPerMonth - s.madePerMonth
+  const ids = s.fix?.entities?.map((e) => e.id) ?? []
+  const map = ids.length > 0 ? <ShowOnMap href={vitalsMapHref({ ids, vital: area, product: s.product })} count={ids.length} /> : undefined
   const Icon = s.stored <= 0 ? ICON[s.level] : HourglassIcon
   const CauseIcon = ICON[s.level]
   return (
@@ -101,9 +123,10 @@ export function SupplyBlock({
 
       {/* Why, right under what: the cause is read with the colour, before the numbers. */}
       {s.cause && (
-        <p className={cn("flex items-center gap-1.5 text-sm font-medium", TEXT[s.level])}>
+        <p className={cn("flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-medium", TEXT[s.level])}>
           <CauseIcon className="size-4 shrink-0" aria-hidden />
-          {s.cause}
+          <span className="min-w-0">{s.cause}</span>
+          {map}
         </p>
       )}
 
@@ -165,7 +188,7 @@ export function SupplyBlock({
       )}
 
       {/* One action. */}
-      {s.fix && <FixLine fix={s.fix} onOpenInput={onOpenInput} />}
+      {s.fix && <FixLine fix={s.fix} onOpenInput={onOpenInput} map={s.cause ? undefined : map} />}
     </div>
   )
 }
@@ -247,13 +270,17 @@ function Figure({ label, value, className }: { label: string; value: string; cla
  * them the same way: what and how many, why, what happens meanwhile, the one fix.
  */
 export function ProviderBlock({
+  area,
   provider: p,
   onOpenInput,
 }: {
+  area: string
   provider: VitalsProvider
   onOpenInput: (id: string, name: string) => void
 }) {
   const CauseIcon = ICON[p.level]
+  const ids = p.fix?.entities?.map((e) => e.id) ?? []
+  const map = ids.length > 0 ? <ShowOnMap href={vitalsMapHref({ ids, vital: area, building: p.building })} count={ids.length} /> : undefined
   return (
     <div className={cn("flex flex-col gap-2 rounded-lg border-l-4 bg-muted/30 px-3 py-2.5", p.level === "critical" ? "border-l-status-critical" : "border-l-status-warning")}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -267,9 +294,10 @@ export function ProviderBlock({
       </div>
 
       {p.cause && (
-        <p className={cn("flex items-center gap-1.5 text-sm font-medium", TEXT[p.level])}>
+        <p className={cn("flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-medium", TEXT[p.level])}>
           <CauseIcon className="size-4 shrink-0" aria-hidden />
-          {p.cause}
+          <span className="min-w-0">{p.cause}</span>
+          {map}
         </p>
       )}
 
@@ -287,12 +315,13 @@ export function ProviderBlock({
         </div>
       )}
 
-      {p.fix && <FixLine fix={p.fix} onOpenInput={onOpenInput} />}
+      {p.fix && <FixLine fix={p.fix} onOpenInput={onOpenInput} map={p.cause ? undefined : map} />}
     </div>
   )
 }
 
-function FixLine({ fix, onOpenInput }: { fix: VitalsSupplyFix; onOpenInput: (id: string, name: string) => void }) {
+/** The one action; `map` is Show on map, here only when there is no cause line to carry it. */
+function FixLine({ fix, onOpenInput, map }: { fix: VitalsSupplyFix; onOpenInput: (id: string, name: string) => void; map?: React.ReactNode }) {
   const of = fix.of != null && fix.of > 1 ? ` (${fix.count} of ${fix.of})` : ""
   let body: React.ReactNode
   switch (fix.action) {
@@ -367,6 +396,7 @@ function FixLine({ fix, onOpenInput }: { fix: VitalsSupplyFix; onOpenInput: (id:
         )}
         {body}
       </span>
+      {map}
     </div>
   )
 }

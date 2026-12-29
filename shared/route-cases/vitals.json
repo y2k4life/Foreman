@@ -143,7 +143,13 @@
       "building": "DieselGenerator",
       "buildingName": "Diesel generator",
       "count": 1,
-      "of": 2
+      "of": 2,
+      "entities": [
+       {
+        "id": 15210,
+        "state": "Paused"
+       }
+      ]
      },
      "supplies": [
       {
@@ -175,14 +181,40 @@
         {
          "id": "Product_CrudeOil",
          "name": "Crude oil",
-         "kind": "product"
+         "kind": "product",
+         "entities": [
+          {
+           "id": 9464,
+           "state": "Working 96% of last month"
+          }
+         ]
         },
         {
          "id": "DistillationTowerT2",
          "name": "Distillation (stage II)",
-         "kind": "building"
+         "kind": "building",
+         "entities": [
+          {
+           "id": 9464,
+           "state": "Working 96% of last month"
+          },
+          {
+           "id": 20117,
+           "state": "Starved on Crude oil, worked 12% of last month"
+          }
+         ]
         }
        ]
+      }
+     ],
+     "entities": [
+      {
+       "id": 15210,
+       "state": "Paused"
+      },
+      {
+       "id": 15388,
+       "state": "Working"
       }
      ]
     },
@@ -294,7 +326,13 @@
         "count": 1,
         "of": 2,
         "input": "Product_Steel",
-        "inputName": "Steel"
+        "inputName": "Steel",
+        "entities": [
+         {
+          "id": 4021,
+          "state": "Starved on Steel, worked 30% of last month"
+         }
+        ]
        },
        "from": [
         {
@@ -308,6 +346,16 @@
          "kind": "building"
         }
        ]
+      }
+     ],
+     "entities": [
+      {
+       "id": 3110,
+       "state": "Working"
+      },
+      {
+       "id": 3111,
+       "state": "Idle: the stock is full"
       }
      ]
     }

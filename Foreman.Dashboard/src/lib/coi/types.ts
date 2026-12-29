@@ -692,6 +692,9 @@ export type VitalsFood = {
  * addBuildings (they work flat out: `count` more close the gap), build (nothing makes it), finishBuilding (`count`
  * makers placed but not built, `of` with the built ones; `reason` says how many more to build when they do not close the gap).
  */
+/** One building a card counts: its entity id (for Show on map) and its own state ("Starved on Steel", "Paused"). */
+export type VitalsEntity = { id: number; state: string }
+
 export type VitalsSupplyFix = {
   /** addStorage / raiseKeepFull / storageFull: made but stuck in its maker while it runs short where it is needed. */
   action: "feedInput" | "unpause" | "restore" | "addBuildings" | "build" | "finishBuilding" | "addStorage" | "raiseKeepFull" | "storageFull"
@@ -714,6 +717,8 @@ export type VitalsSupplyFix = {
   /** For a group supply: the member to make more of ("Make more Tofu: ..."). */
   product?: string
   productName?: string
+  /** The buildings it is about (the `count` of them), for Show on map. */
+  entities?: VitalsEntity[]
 }
 
 /** One product a provider runs on (diesel for a generator, Mechanical Parts for a depot), per game month (= per minute at 1x). */
@@ -757,7 +762,13 @@ export type VitalsSupplyMember = {
 }
 
 /** One step up a supply's chain: a product (opens its flyout) or a building. */
-export type VitalsChainStep = { id: string; name: string; kind: "product" | "building" }
+export type VitalsChainStep = {
+  id: string
+  name: string
+  kind: "product" | "building"
+  /** Its buildings (a product: the ones making it), for Show on map. */
+  entities?: VitalsEntity[]
+}
 
 /** One kind of building that meets a demand: Diesel generator ×2, making 0.8 of 0.8 MW, burning diesel. */
 export type VitalsProvider = {
@@ -779,6 +790,8 @@ export type VitalsProvider = {
   fix?: VitalsSupplyFix
   /** What it burns; none for solar. */
   supplies: VitalsSupply[]
+  /** Each of its buildings, for Show on map. */
+  entities?: VitalsEntity[]
 }
 
 /** A vital as demand ← providers ← supplies ← chain. Power first. */

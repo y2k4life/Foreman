@@ -10,6 +10,85 @@ public sealed class FixRulesTests
     private static MakerState Assembly(string state, bool paused = false, string? starvedOn = null) =>
         new MakerState("AssemblyElectrifiedT2", "Assembly III", state, paused, 6, starvedOn, starvedOn is null ? null : "Steel");
 
+    private static MakerState Placed(int id, string state, bool paused = false, string? starvedOn = null, double? worked = null) =>
+        new MakerState("AssemblyElectrifiedT2", "Assembly III", state, paused, 6, starvedOn, starvedOn is null ? null : "Steel",
+            workedShare: worked, entityId: id);
+
+    [Fact]
+    public void FixNamesTheBuildingsItIsAbout()
+    {
+        var makers = new List<MakerState>
+        {
+            Placed(11, "Working"),
+            Placed(12, "NotEnoughInput", starvedOn: "Product_Steel", worked: 0.3),
+            Placed(13, "NotEnoughInput", starvedOn: "Product_Steel"),
+        };
+
+        VitalsSupplyFix fix = FixRules.Choose(makers, 4, null)!;
+
+        Assert.Equal(VitalsFixAction.FeedInput, fix.Action);
+        Assert.Equal(new[] { 12, 13 }, fix.Entities!.Select(e => e.Id));
+        Assert.Equal("Starved on Steel, worked 30% of last month", fix.Entities![0].State);
+        Assert.Equal("Starved on Steel", fix.Entities![1].State);
+    }
+
+    [Fact]
+    public void PausedFixNamesOnlyThePausedOnes()
+    {
+        var makers = new List<MakerState> { Placed(21, "Working"), Placed(22, "Working", paused: true) };
+
+        VitalsSupplyFix fix = FixRules.Choose(makers, 0, null)!;
+
+        Assert.Equal(new[] { 22 }, fix.Entities!.Select(e => e.Id));
+        Assert.Equal("Paused", fix.Entities![0].State);
+    }
+
+    [Fact]
+    public void FixWithoutEntityIdsHasNoList()
+    {
+        VitalsSupplyFix fix = FixRules.Choose(new List<MakerState> { Assembly("Paused", paused: true) }, 0, null)!;
+
+        Assert.Null(fix.Entities);
+    }
+
+    [Fact]
+    public void FinishNamesThePlacedOnes()
+    {
+        var placed = new PlacedMakers("DistillationTowerT2", "Distillation (stage II)", 1, 24, new[] { 822 });
+
+        VitalsSupplyFix fix = FixRules.Choose(new List<MakerState>(), 4, null, placed: placed)!;
+
+        Assert.Equal(VitalsFixAction.FinishBuilding, fix.Action);
+        VitalsEntity entity = Assert.Single(fix.Entities!);
+        Assert.Equal(822, entity.Id);
+        Assert.Equal("Placed, not built", entity.State);
+    }
+
+    [Fact]
+    public void AddBuildingsNamesNone()
+    {
+        VitalsSupplyFix fix = FixRules.Choose(new List<MakerState> { Placed(31, "Working") }, 4, null)!;
+
+        Assert.Equal(VitalsFixAction.AddBuildings, fix.Action);
+        Assert.Null(fix.Entities);
+    }
+
+    [Theory]
+    [InlineData("Working", false, null, null, 0.82, "Working 82% of last month")]
+    [InlineData("Working", false, null, null, null, "Working")]
+    [InlineData("Broken", false, null, null, null, "Broken")]
+    [InlineData("NotEnoughWorkers", false, null, null, null, "Short of workers")]
+    [InlineData("OutputFull", false, "Exhaust", null, null, "Blocked: Exhaust has nowhere to go")]
+    [InlineData(MakerState.MainOutputFull, false, "Diesel", null, null, "Full of Diesel: not taken away")]
+    [InlineData("Working", true, null, null, null, "Paused")]
+    [InlineData("WaitingForTruck", false, null, null, null, "Waiting for truck")]
+    public void StateTextReadsLikeTheCard(string state, bool paused, string? full, string? starved, double? worked, string expected)
+    {
+        var maker = new MakerState("X", "X", state, paused, 1, starved, starved, full, workedShare: worked);
+
+        Assert.Equal(expected, FixRules.StateText(maker));
+    }
+
     [Fact]
     public void NothingMakesItBuildsOne()
     {

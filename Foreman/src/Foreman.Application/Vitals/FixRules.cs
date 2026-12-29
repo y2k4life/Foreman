@@ -12,8 +12,9 @@ public sealed class MakerState
     public const string MainOutputFull = "MainOutputFull";
 
     public MakerState(string building, string name, string state, bool paused, double perMonthAtFull, string? starvedOn = null,
-        string? starvedOnName = null, string? fullOutputName = null, bool rainFed = false, double? workedShare = null)
+        string? starvedOnName = null, string? fullOutputName = null, bool rainFed = false, double? workedShare = null, int? entityId = null)
     {
+        EntityId = entityId;
         WorkedShare = workedShare;
         RainFed = rainFed;
         FullOutputName = fullOutputName;
@@ -51,6 +52,9 @@ public sealed class MakerState
 
     /// <summary>The share of last month it worked (0 to 1), for a machine not paused; null otherwise.</summary>
     public double? WorkedShare { get; }
+
+    /// <summary>The game's entity id, for Show on map; null when not known.</summary>
+    public int? EntityId { get; }
 }
 
 /// <summary>
@@ -114,7 +118,7 @@ public static class FixRules
         List<MakerState> paused = makers.Where(m => m.Paused).ToList();
         if (paused.Count > 0)
         {
-            return Fix(VitalsFixAction.Unpause, paused[0], paused.Count, all);
+            return Fix(VitalsFixAction.Unpause, paused[0], paused.Count, all, paused);
         }
 
         IGrouping<string, MakerState>? stopped = makers
@@ -125,7 +129,7 @@ public static class FixRules
         if (stopped is not null)
         {
             MakerState first = stopped.First();
-            VitalsSupplyFix fix = Fix(VitalsFixAction.Restore, first, stopped.Count(), all);
+            VitalsSupplyFix fix = Fix(VitalsFixAction.Restore, first, stopped.Count(), all, stopped);
             fix.Reason = stopped.Key == "OutputFull" && first.FullOutputName is string by
                 ? $"move {by} away: pipe it to a dump, a treatment plant or a tank"
                 : RainFedOutOfWater(stopped)
@@ -140,7 +144,7 @@ public static class FixRules
         if (starved.Count > 0)
         {
             MakerState one = starved.FirstOrDefault(m => m.StarvedOn is not null) ?? starved[0];
-            VitalsSupplyFix fix = Fix(VitalsFixAction.FeedInput, one, starved.Count, all);
+            VitalsSupplyFix fix = Fix(VitalsFixAction.FeedInput, one, starved.Count, all, starved);
             fix.Input = one.StarvedOn;
             fix.InputName = one.StarvedOnName;
             return fix;
@@ -150,7 +154,7 @@ public static class FixRules
         List<MakerState> full = makers.Where(m => m.State == MakerState.MainOutputFull).ToList();
         if (full.Count > 0 && consumersStarved)
         {
-            return Fix(VitalsFixAction.AddStorage, full[0], full.Count, all);
+            return Fix(VitalsFixAction.AddStorage, full[0], full.Count, all, full);
         }
 
         // All of them work. Placed but not built: finish those first (seen 2026-12-26: a second Distillation II placed,
@@ -169,6 +173,75 @@ public static class FixRules
 
     /// <summary>A state the fix rules count as making what it should.</summary>
     public static bool IsWorking(string state) => s_working.Contains(state);
+
+    /// <summary>
+    /// One building's state in a few words, for the map's list: "Paused", "Starved on Steel", "Broken",
+    /// "Working, 82% of last month". The same words the cause uses, so the map reads like the card.
+    /// </summary>
+    public static string StateText(MakerState maker)
+    {
+        if (maker.Paused)
+        {
+            return "Paused";
+        }
+
+        string? share = maker.WorkedShare is double worked ? $"{Math.Round(worked * 100)}% of last month" : null;
+        if (maker.State == "NotEnoughInput")
+        {
+            return $"Starved on {maker.StarvedOnName ?? "an input"}{(share is null ? "" : $", worked {share}")}";
+        }
+
+        if (maker.State == MakerState.MainOutputFull)
+        {
+            return maker.FullOutputName is string product ? $"Full of {product}: not taken away" : "Output full: not taken away";
+        }
+
+        if (maker.State == "OutputFull" && maker.FullOutputName is string by)
+        {
+            return $"Blocked: {by} has nowhere to go";
+        }
+
+        if (maker.State == "NotEnoughWater" && maker.RainFed)
+        {
+            return "Out of water, no irrigation";
+        }
+
+        if (s_stopped.TryGetValue(maker.State, out var stopped))
+        {
+            return Capital(stopped.Cause);
+        }
+
+        return IsWorking(maker.State) ? (share is null ? maker.State : $"{maker.State} {share}") : Words(maker.State);
+    }
+
+    /// <summary>Each maker that has an entity id, with its state; null when none has one.</summary>
+    public static List<VitalsEntity>? EntitiesOf(IEnumerable<MakerState> makers)
+    {
+        List<VitalsEntity> list = makers
+            .Where(m => m.EntityId.HasValue)
+            .Select(m => new VitalsEntity { Id = m.EntityId!.Value, State = StateText(m) })
+            .ToList();
+        return list.Count > 0 ? list : null;
+    }
+
+    /// <summary>A game state name as words: "NotEnoughComputing" → "Not enough computing".</summary>
+    private static string Words(string state)
+    {
+        var text = new System.Text.StringBuilder();
+        foreach (char c in state)
+        {
+            if (char.IsUpper(c) && text.Length > 0)
+            {
+                text.Append(' ').Append(char.ToLowerInvariant(c));
+            }
+            else
+            {
+                text.Append(c);
+            }
+        }
+
+        return text.ToString();
+    }
 
     /// <summary>
     /// Every building that makes it is paused or stopped: nothing comes in now, whatever was made before. False when
@@ -264,6 +337,9 @@ public static class FixRules
             BuildingName = placed.Name,
             Count = placed.Count,
             Of = built + placed.Count,
+            Entities = placed.EntityIds is { Count: > 0 } ids
+                ? ids.Select(id => new VitalsEntity { Id = id, State = "Placed, not built" }).ToList()
+                : null,
         };
         if (placed.PerMonthEach > 0 && shortPerMonth > 0)
         {
@@ -277,12 +353,13 @@ public static class FixRules
         return fix;
     }
 
-    private static VitalsSupplyFix Fix(VitalsFixAction action, MakerState maker, int count, int of) => new VitalsSupplyFix
+    private static VitalsSupplyFix Fix(VitalsFixAction action, MakerState maker, int count, int of, IEnumerable<MakerState>? about = null) => new VitalsSupplyFix
     {
         Action = action,
         Building = maker.Building,
         BuildingName = maker.Name,
         Count = count,
         Of = of,
+        Entities = about is null ? null : EntitiesOf(about),
     };
 }

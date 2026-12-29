@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Foreman.Application.Domain.Vitals;
 
 /// <summary>The one thing to do about a supply running out, worked out from the state of the buildings that make it.</summary>
@@ -38,4 +40,7 @@ public sealed class VitalsSupplyFix
     public string? Product { get; set; }
 
     public string? ProductName { get; set; }
+
+    /// <summary>The buildings it is about (the <see cref="Count"/> of them), for Show on map; null for buildings still to add.</summary>
+    public List<VitalsEntity>? Entities { get; set; }
 }

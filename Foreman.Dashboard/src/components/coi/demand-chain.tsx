@@ -120,7 +120,7 @@ export function DemandChain({ demand, compact = false }: { demand: VitalsDemand;
         ) : (
           <ul className="flex flex-col gap-2">
             {providers.map((p) => (
-              <ProviderItem key={p.building} provider={p} unit={demand.unit} onOpen={show} onOpenId={showId} />
+              <ProviderItem key={p.building} area={demand.area} provider={p} unit={demand.unit} onOpen={show} onOpenId={showId} />
             ))}
           </ul>
         )}
@@ -132,11 +132,13 @@ export function DemandChain({ demand, compact = false }: { demand: VitalsDemand;
 
 /** One kind of provider: name and count, what it gives of its most, how it is doing; its supply block when in trouble. */
 function ProviderItem({
+  area,
   provider: p,
   unit,
   onOpen,
   onOpenId,
 }: {
+  area: string
   provider: VitalsProvider
   unit: VitalsDemand["unit"]
   onOpen: (s: VitalsSupply) => void
@@ -199,13 +201,13 @@ function ProviderItem({
       {/* The buildings themselves first: a stopped generator is the cause, before anything it burns. */}
       {p.level !== "ok" && p.cause && (
         <div className="ml-6">
-          <ProviderBlock provider={p} onOpenInput={onOpenId} />
+          <ProviderBlock area={area} provider={p} onOpenInput={onOpenId} />
         </div>
       )}
       {/* Nested under its provider: the supply belongs to it (common region), not to a list of its own. */}
       {trouble.map((s) => (
         <div key={s.product} className="ml-6">
-          <SupplyBlock supply={s} onOpen={onOpen} onOpenInput={onOpenId} />
+          <SupplyBlock area={area} supply={s} onOpen={onOpen} onOpenInput={onOpenId} />
         </div>
       ))}
     </li>

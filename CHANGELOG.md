@@ -8,6 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Show on map** on the Vitals cards: one click opens the map with the buildings the card is about lit (the rest
+  faded), what the card said kept in a banner, its supply chain to step along (each step lights its own buildings,
+  "starts here" marks where the shortage begins) and a list with each building's own state. `/map?select=<id>` opens
+  the map centred on one building. `/vitals` now lists those buildings: `entities` (entity id and state) on each
+  fix, provider and chain step.
+
 ### Changed
 
 - The dashboard is now inside the mod's `Foreman.dll`, not in a `dashboard` folder beside it: Foreman serves only

@@ -73,7 +73,7 @@ function SheetBody({ product }: { product: ProductSheetProduct }) {
       <div className="flex flex-col gap-6 overflow-y-auto p-4">
         {/* The answer first: the same card as Vitals, so it reads the same here. It has the numbers, so no tiles. */}
         {card ? (
-          <SupplyBlock supply={card} onOpen={() => undefined} onOpenInput={(id, name) => setShown({ id, name })} />
+          <SupplyBlock area={card.area} supply={card} onOpen={() => undefined} onOpenInput={(id, name) => setShown({ id, name })} />
         ) : (
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Tile label="Stock" value={fmt(row.stored, 0)} />
@@ -110,14 +110,16 @@ function useProductRow(shown: { id: string; name: string }, fallback: ProductShe
   return shown.id === fallback.id ? fallback : { id: shown.id, name: shown.name, stored: 0, made: 0, used: 0 }
 }
 
-/** The product as a supply on Vitals, the worst where it feeds more than one chain; undefined when it is none. */
-function useWorstSupply(id: string): VitalsSupply | undefined {
+/**
+ * The product as a supply on Vitals, the worst where it feeds more than one chain, with its vital (for Show on map);
+ * undefined when it is none.
+ */
+function useWorstSupply(id: string): (VitalsSupply & { area: string }) | undefined {
   const { data } = useVitals()
   return useMemo(
     () =>
       (data?.demands ?? [])
-        .flatMap((d) => d.providers)
-        .flatMap((p) => p.supplies)
+        .flatMap((d) => d.providers.flatMap((p) => p.supplies.map((s) => ({ ...s, area: d.area }))))
         .filter((s) => s.product === id && !s.members)
         .sort((a, b) => RANK[a.level] - RANK[b.level])[0],
     [data, id],
