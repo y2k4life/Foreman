@@ -5,6 +5,7 @@
    "building": "Shipyard2",
    "name": "Shipyard",
    "kind": "other",
+   "built": false,
    "ports": []
   },
   {
@@ -63,7 +64,8 @@
       {
        "id": 12287,
        "port": "A",
-       "type": "input"
+       "type": "input",
+       "built": false
       },
       {
        "id": 12289,

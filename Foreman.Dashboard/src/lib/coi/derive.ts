@@ -44,21 +44,8 @@ export const nodeName = (n: Pick<NetworkNode, "title" | "name">) => n.title ?? n
 
 // ---------------------------------------------------------------- network
 
-export type Graph = {
-  byId: Map<number, NetworkNode>
-  downstream: (n: NetworkNode) => NetworkNode[]
-  upstream: (n: NetworkNode) => NetworkNode[]
-}
-
-export function graphOf(network: Network): Graph {
-  const byId = new Map(network.nodes.map((n) => [n.id, n]))
-  const resolve = (ids: number[]) => [...new Set(ids)].map((id) => byId.get(id)).filter((n): n is NetworkNode => !!n)
-  return {
-    byId,
-    downstream: (n) => resolve(n.ports.flatMap((p) => p.to.map((t) => t.id))),
-    upstream: (n) => resolve(n.ports.flatMap((p) => p.from.map((t) => t.id))),
-  }
-}
+export { graphOf, type Graph } from "./graph"
+import { graphOf, type Graph } from "./graph"
 
 export type StorageStatus = "full" | "empty" | "low" | "ok"
 export type StorageView = {
@@ -67,6 +54,9 @@ export type StorageView = {
   status: StorageStatus
   fedBy: NetworkNode[]
   feeds: NetworkNode[]
+  /** Linked by a belt or pipe placed but not built yet. */
+  placedFrom: NetworkNode[]
+  placedTo: NetworkNode[]
   /** No belt or pipe at all: only trucks reach it. */
   trucksOnly: boolean
 }
@@ -80,7 +70,7 @@ export function storagesOf(network: Network, graph: Graph = graphOf(network)): S
       const status: StorageStatus = fill >= FULL ? "full" : (node.quantity ?? 0) === 0 ? "empty" : fill < LOW ? "low" : "ok"
       const fedBy = graph.upstream(node)
       const feeds = graph.downstream(node)
-      return { node, fill, status, fedBy, feeds, trucksOnly: fedBy.length === 0 && feeds.length === 0 }
+      return { node, fill, status, fedBy, feeds, placedFrom: graph.placedUpstream(node), placedTo: graph.placedDownstream(node), trucksOnly: fedBy.length === 0 && feeds.length === 0 }
     })
 }
 

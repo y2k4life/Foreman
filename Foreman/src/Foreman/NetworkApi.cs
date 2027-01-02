@@ -6,6 +6,7 @@ using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Buildings.Storages;
 using Mafi.Core.Entities;
+using Mafi.Core.Entities.Static;
 using Mafi.Core.Factory.Lifts;
 using Mafi.Core.Factory.Machines;
 using Mafi.Core.Factory.Transports;
@@ -56,6 +57,7 @@ internal sealed class NetworkApi
                 Building = e.Prototype.Id.Value,
                 Name = e.Prototype.Strings.Name.TranslatedString,
                 Kind = e is Machine ? "machine" : e is StorageBase ? "storage" : "other",
+                Built = NotBuiltYet(e) ? false : null,
                 // The name the player gave the building in game, if any.
                 Title = e is IObjectWithCustomTitle t && t.CustomTitle.HasValue && !string.IsNullOrWhiteSpace(t.CustomTitle.Value)
                     ? t.CustomTitle.Value : null,
@@ -139,12 +141,14 @@ internal sealed class NetworkApi
     {
         IoPortType exit = forward ? IoPortType.Output : IoPortType.Input;
         var found = new Dictionary<string, LinkEnd>();
-        var seen = new HashSet<int>();
-        var queue = new Queue<IoPort>();
-        queue.Enqueue(start);
+        // A port is walked once with everything built so far and once past something unbuilt, so an end reached both
+        // ways counts as built.
+        var seen = new HashSet<long>();
+        var queue = new Queue<(IoPort Port, bool Built)>();
+        queue.Enqueue((start, true));
         while (queue.Count > 0)
         {
-            IoPort from = queue.Dequeue();
+            (IoPort from, bool builtSoFar) = queue.Dequeue();
             if (!from.ConnectedPort.HasValue)
             {
                 continue;
@@ -157,19 +161,23 @@ internal sealed class NetworkApi
                 continue;
             }
 
+            bool built = builtSoFar && !NotBuiltYet(owner);
             if (!IsTransport(owner))
             {
                 // A building at the end; it must accept that direction.
                 if (entry.Type == IoPortType.Any || entry.Type != exit)
                 {
-                    found[owner.Id.Value + ":" + entry.Name] =
-                        new LinkEnd { Id = owner.Id.Value, Port = entry.Name.ToString(), Type = TypeName(entry.Type) };
+                    string key = owner.Id.Value + ":" + entry.Name;
+                    if (!found.TryGetValue(key, out LinkEnd? end) || (built && end.Built == false))
+                    {
+                        found[key] = new LinkEnd { Id = owner.Id.Value, Port = entry.Name.ToString(), Type = TypeName(entry.Type), Built = built ? null : false };
+                    }
                 }
 
                 continue;
             }
 
-            if (!seen.Add(owner.Id.Value * 32 + entry.PortIndex))
+            if (!seen.Add(((long)owner.Id.Value * 32 + entry.PortIndex) * 2 + (built ? 1 : 0)))
             {
                 continue;
             }
@@ -178,13 +186,17 @@ internal sealed class NetworkApi
             {
                 if (p.PortIndex != entry.PortIndex && (p.Type == exit || p.Type == IoPortType.Any))
                 {
-                    queue.Enqueue(p);
+                    queue.Enqueue((p, built));
                 }
             }
         }
 
         return found.Values.ToList();
     }
+
+    /// <summary>Placed but not built yet: nothing moves through it (being upgraded or taken down is not this).</summary>
+    internal static bool NotBuiltYet(IEntityWithPorts e) =>
+        e is IStaticEntity s && (s.ConstructionState == ConstructionState.InConstruction || s.ConstructionState == ConstructionState.NotInitialized);
 
     private static string TypeName(IoPortType t) => t == IoPortType.Input ? "input" : t == IoPortType.Output ? "output" : "any";
 }

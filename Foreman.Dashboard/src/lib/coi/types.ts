@@ -59,12 +59,15 @@ export type MachineGroup = {
 export type OtherBuildingGroup = { building: string; name: string; count: number; constructed: number; paused: number }
 export type Buildings = { note: string; machines: MachineGroup[]; others: OtherBuildingGroup[] }
 
-export type LinkEnd = { id: number; port: string; type: string }
+/** built: false when every way to it passes a belt or pipe placed but not built yet (nothing moves). */
+export type LinkEnd = { id: number; port: string; type: string; built?: boolean }
 export type NodePort = { name: string; type: "input" | "output" | "any"; to: LinkEnd[]; from: LinkEnd[] }
 export type NetworkNode = {
   id: number
   building: string
   name: string
+  /** False while the building is placed but not built. */
+  built?: boolean
   title?: string
   kind: "machine" | "storage" | "other"
   recipes?: string[]

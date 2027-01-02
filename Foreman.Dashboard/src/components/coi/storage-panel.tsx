@@ -133,11 +133,21 @@ export function StoragePanel({ item, onGo }: { item: StorageItem; onGo: (item: P
             </dl>
 
             {storage.trucksOnly ? (
-              <StatusBadge icon={TruckIcon}>No belt or pipe: only trucks reach it</StatusBadge>
+              <StatusBadge icon={TruckIcon}>
+                {storage.placedFrom.length + storage.placedTo.length > 0
+                  ? "Belt or pipe placed, not built yet: only trucks until it is"
+                  : "No belt or pipe: only trucks reach it"}
+              </StatusBadge>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2">
                 <LinkGroup title="Fed by">{storage.fedBy.map(linkOf)}</LinkGroup>
                 <LinkGroup title="Feeds">{storage.feeds.map(linkOf)}</LinkGroup>
+              </div>
+            )}
+            {storage.placedFrom.length + storage.placedTo.length > 0 && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {storage.placedFrom.length > 0 && <LinkGroup title="Placed, not built yet: from">{storage.placedFrom.map(linkOf)}</LinkGroup>}
+                {storage.placedTo.length > 0 && <LinkGroup title="Placed, not built yet: to">{storage.placedTo.map(linkOf)}</LinkGroup>}
               </div>
             )}
 

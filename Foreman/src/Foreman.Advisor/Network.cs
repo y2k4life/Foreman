@@ -69,11 +69,26 @@ internal sealed class Network
     public IEnumerable<BalancerInfo> BalancersTouching(IReadOnlySet<int> ids) =>
         Balancers.Where(balancer => balancer.Ports.Any(port => port.Ends.Any(end => ids.Contains(end.Id))));
 
-    /// <summary>Buildings this node sends to.</summary>
-    public IEnumerable<NetworkNodeInfo> Downstream(NetworkNodeInfo node) => Resolve(node.Ports.SelectMany(port => port.To));
+    /// <summary>Buildings this node sends to, over belts and pipes that are built.</summary>
+    public IEnumerable<NetworkNodeInfo> Downstream(NetworkNodeInfo node) => Resolve(node.Ports.SelectMany(port => port.To).Where(end => end.Built != false));
 
-    /// <summary>Buildings that send to this node.</summary>
-    public IEnumerable<NetworkNodeInfo> Upstream(NetworkNodeInfo node) => Resolve(node.Ports.SelectMany(port => port.From));
+    /// <summary>Buildings that send to this node, over belts and pipes that are built.</summary>
+    public IEnumerable<NetworkNodeInfo> Upstream(NetworkNodeInfo node) => Resolve(node.Ports.SelectMany(port => port.From).Where(end => end.Built != false));
+
+    /// <summary>Buildings this node will send to once what is placed between them is built: nothing moves yet.</summary>
+    public IEnumerable<NetworkNodeInfo> PlacedDownstream(NetworkNodeInfo node) =>
+        Resolve(node.Ports.SelectMany(port => port.To).Where(end => end.Built == false)).Except(Downstream(node));
+
+    /// <summary>Buildings that will send to this node once what is placed between them is built.</summary>
+    public IEnumerable<NetworkNodeInfo> PlacedUpstream(NetworkNodeInfo node) =>
+        Resolve(node.Ports.SelectMany(port => port.From).Where(end => end.Built == false)).Except(Upstream(node));
+
+    /// <summary>"placed, not built yet: to Unit storage (8244)", or empty when nothing placed is waiting.</summary>
+    public string PlacedNote(NetworkNodeInfo node, bool downstream)
+    {
+        var placed = (downstream ? PlacedDownstream(node) : PlacedUpstream(node)).Select(other => other.Label).ToList();
+        return placed.Count == 0 ? "" : $"placed, not built yet: {(downstream ? "to" : "from")} {string.Join(", ", placed)}";
+    }
 
     /// <summary>Machines of a building group (same building and same recipes).</summary>
     public IEnumerable<NetworkNodeInfo> MachinesOf(string building, IReadOnlyCollection<string> recipes) => Nodes.Values.Where(node =>

@@ -600,6 +600,16 @@ public static class LiveTools
         {
             text.AppendLine("      feeds: " + string.Join("; ", to.Select(other => net.Describe(other, data))));
         }
+
+        foreach (string placed in new[] { net.PlacedNote(node, downstream: false), net.PlacedNote(node, downstream: true) }.Where(note => note.Length > 0))
+        {
+            text.AppendLine("      " + placed);
+        }
+
+        if (!node.IsBuilt)
+        {
+            text.AppendLine("      the building itself is placed, not built yet");
+        }
     }
 
     /// <summary>
