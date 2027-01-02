@@ -14,6 +14,7 @@ public sealed class ResearchResponse
 
     public double StepsPerMonthAtFullSpeed { get; set; }
 
+    /// <summary>What the labs made last month, paused time included (a lab paused half the month made half).</summary>
     public double StepsPerMonthLastMonth { get; set; }
 
     public ResearchNodeInfo? Current { get; set; }

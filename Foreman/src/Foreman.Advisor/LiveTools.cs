@@ -677,9 +677,13 @@ public static class LiveTools
             + (flags.Count > 0 ? "  <- " + string.Join(", ", flags) : "");
     }
 
-    private static string ProductivityText(Productivity? productivity) => productivity is not { } month
-        ? "no full month yet"
-        : $"{Fmt(month.Working)}% / {Fmt(month.MissingInput)}% / {Fmt(month.FullOutput)}% / {Fmt(month.CannotWork)}%";
+    private static string ProductivityText(Productivity? productivity) => productivity switch
+    {
+        null => "no full month yet",
+        { PausedThroughout: true } => "paused all month",
+        { } month => $"{Fmt(month.Working)}% / {Fmt(month.MissingInput)}% / {Fmt(month.FullOutput)}% / {Fmt(month.CannotWork)}%"
+            + (month.Paused > 0 ? $" of the time not paused ({MachineTimeExtensions.PausedNote(month.Paused)})" : ""),
+    };
 
     private static string ShortName(string series) => series
         .Replace("producedBy", "").Replace("consumedBy", "").Replace("consumedAs", "as ").ToLowerInvariant();

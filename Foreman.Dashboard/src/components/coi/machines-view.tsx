@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useBuildings, useGameData, useNames, useRecipeNames } from "@/hooks/use-coi"
 import { groupsOf, pct, totalTime, type GroupView } from "@/lib/coi/derive"
+import { pausedThroughout } from "@/lib/coi/machine-history"
 import { outputsByRecipe, productsMade } from "@/lib/coi/recipe-outputs"
 
 import { FilterSelect, SortableHead, TableSearch, matches, useSorted, type SortColumns } from "./data-table"
@@ -239,7 +240,7 @@ export function GroupRow({ group: g, compact }: { group: GroupView; compact?: bo
           </span>
         </Hint>
       </TableCell>
-      {!compact && <TableCell className="text-right tabular-nums">{g.time ? pct(g.time.working) : "–"}</TableCell>}
+      {!compact && <TableCell className="text-right tabular-nums">{g.time ? (pausedThroughout(g.time) ? "Paused" : pct(g.time.working)) : "–"}</TableCell>}
       <TableCell>
         <div className="flex flex-wrap gap-1">
           {g.disposal && <DisposalBadge />}

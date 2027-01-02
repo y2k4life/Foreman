@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useGameData, useGameState, useMachineDetail, useNames, useRecipeNames } from "@/hooks/use-coi"
 import { MACHINE_STATUS_LABEL, fmt, groupsOf, machineStatusOf, pct, totalTime, type MachineStatus } from "@/lib/coi/derive"
-import { averageHistory, groupRate, perMinute } from "@/lib/coi/machine-history"
+import { averageHistory, groupRate, pausedThroughout, perMinute } from "@/lib/coi/machine-history"
 import { groupMapHref, selectMapHref } from "@/lib/coi/map-link"
 import type { PanelItem } from "@/lib/coi/panel-trail"
 import type { GameBuilding, GameRecipe, MachineDetail, Productivity } from "@/lib/coi/types"
@@ -141,8 +141,8 @@ export function MachinePanel({ item, onGo }: { item: MachineItem; onGo: (item: P
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Tile
                 label={picked ? `Working, #${picked.id}` : "Working"}
-                value={(picked ? picked.lastMonth : time) ? pct((picked ? picked.lastMonth! : time!).working) : "–"}
-                sub="last month"
+                value={workingText(picked ? picked.lastMonth : time)}
+                sub={pausedSub(picked ? picked.lastMonth : time)}
               />
               <Tile label="Power" value={kw > 0 ? power(kw * running.length) : "None"} sub={kw > 0 ? `${running.length} × ${power(kw)}` : undefined} />
               <Tile
@@ -294,7 +294,7 @@ function BuildingRow({ machine: m, period, picked, onPick }: { machine: Machine;
         <span className="w-28 shrink-0">{MACHINE_STATUS_LABEL[m.status]}</span>
         <span className="w-14 shrink-0 text-muted-foreground tabular-nums">#{m.id}</span>
         <Strip history={m[period] ?? []} />
-        <span className="ml-auto w-12 text-right text-muted-foreground tabular-nums">{m.lastMonth ? pct(m.lastMonth.working) : "–"}</span>
+        <span className="ml-auto w-12 text-right text-muted-foreground tabular-nums">{workingText(m.lastMonth)}</span>
       </button>
       <Link
         href={selectMapHref(m.id)}
@@ -306,6 +306,16 @@ function BuildingRow({ machine: m, period, picked, onPick }: { machine: Machine;
       </Link>
     </li>
   )
+}
+
+/** Last month's working share of the time not paused, or "Paused" when it was paused throughout. */
+function workingText(t: Productivity | undefined): string {
+  return !t ? "–" : pausedThroughout(t) ? "Paused" : pct(t.working)
+}
+
+function pausedSub(t: Productivity | undefined): string {
+  if (!t || !t.paused) return "last month"
+  return pausedThroughout(t) ? "all last month" : `last month, of the time not paused (${pct(t.paused)} paused)`
 }
 
 /** Twelve tiny bars, newest on the right, each split like the chart: a glance at how a building's months went. */

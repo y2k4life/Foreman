@@ -14,6 +14,10 @@ test("a building placed later counts only in the months it has, lined up at the 
   assert.deepEqual(averageHistory([[p(100), p(100), p(80, 20)], [p(40, 60)]]), [p(100), p(100), p(60, 40)])
 })
 
+test("a building paused all month leaves the states to the ones that ran, and counts in paused", () => {
+  assert.deepEqual(averageHistory([[p(80, 20)], [{ ...p(0), paused: 100 }]]), [{ ...p(80, 20), paused: 50 }])
+})
+
 test("no buildings, no history", () => {
   assert.deepEqual(averageHistory([]), [])
 })

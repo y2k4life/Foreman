@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Foreman.Application.Domain.Research;
 using Foreman.Application.Http;
+using Foreman.Application.Machines;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core.Buildings.ResearchLab;
@@ -102,7 +103,7 @@ internal sealed class ResearchApi
 
         response.StepsPerMonthAtFullSpeed = Round(response.Labs.Where(l => l.Constructed && !l.Paused).Sum(l => l.StepsPerMonth));
         response.StepsPerMonthLastMonth = Round(response.Labs.Where(l => l.LastMonth != null)
-            .Sum(l => l.StepsPerMonth * l.LastMonth!.Working / 100));
+            .Sum(l => l.StepsPerMonth * MachineTime.ShareOfPeriod(l.LastMonth!.Working, l.LastMonth.Paused)));
         return RouteJson.Response(response, timer);
     }
 
@@ -128,17 +129,13 @@ internal sealed class ResearchApi
     private static LabTime ToLabTime(ProductivityCounterHistory.Data data)
     {
         double total = data.Total;
-        if (total <= 0)
-        {
-            return default;
-        }
-
         return new LabTime
         {
-            Working = Round(100 * data.CategoryA / total),
-            MissingInput = Round(100 * data.CategoryB / total),
-            Idle = Round(100 * data.CategoryC / total),
-            CannotWork = Round(100 * data.CategoryD / total),
+            Working = total > 0 ? Round(100 * data.CategoryA / total) : 0,
+            MissingInput = total > 0 ? Round(100 * data.CategoryB / total) : 0,
+            Idle = total > 0 ? Round(100 * data.CategoryC / total) : 0,
+            CannotWork = total > 0 ? Round(100 * data.CategoryD / total) : 0,
+            Paused = Round(MachineTime.PausedPercent(data.Total, MachineTime.TicksPerMonth)),
         };
     }
 }

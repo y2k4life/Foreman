@@ -43,7 +43,11 @@ export type ProductSources = {
   names: Record<string, string>
 }
 
-export type Productivity = { working: number; missingInput: number; fullOutput: number; cannotWork: number }
+/**
+ * A machine's time in a period: the four states are % of the time not paused (as the game's bar, since 0.8.9 a paused
+ * tick counts in none), `paused` is % of the whole period (100: paused throughout).
+ */
+export type Productivity = { working: number; missingInput: number; fullOutput: number; cannotWork: number; paused?: number }
 
 export type MachineGroup = {
   building: string
@@ -292,8 +296,12 @@ export type WellPump = {
   paused: boolean
   /** Output per month at full speed. */
   maxPerMonth: number
+  /** % of the time not paused. */
   workingLastMonth?: number
+  /** Draw a month while it runs. */
   drawPerMonth?: number
+  /** Time paused last month, % of the month. */
+  pausedLastMonth?: number
 }
 export type WellReserve = {
   product: string
@@ -552,7 +560,7 @@ export type ResearchNode = {
   inQueue?: number
   lockedByCondition: boolean
 }
-export type ResearchLabTime = { working: number; missingInput: number; idle: number; cannotWork: number }
+export type ResearchLabTime = { working: number; missingInput: number; idle: number; cannotWork: number; paused?: number }
 export type ResearchLab = {
   id: number
   building: string

@@ -26,7 +26,7 @@ export const TONE_BG: Record<Tone, string> = {
 }
 
 /** Machine time states, in the order the bars stack them. */
-export type TimeState = keyof Productivity
+export type TimeState = Exclude<keyof Productivity, "paused">
 export const TIME_STATES: { key: TimeState; label: string; short: string; tone: Tone; icon: LucideIcon }[] = [
   { key: "working", label: "Working", short: "Working", tone: "good", icon: CircleCheckIcon },
   { key: "fullOutput", label: "Output full", short: "Full", tone: "warning", icon: ArrowDownToLineIcon },

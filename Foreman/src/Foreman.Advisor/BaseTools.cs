@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text;
+using Foreman.Advisor.Extensions;
 using Foreman.Application.Domain.Alerts;
 using Foreman.Application.Domain.Farms;
 using Foreman.Application.Domain.Maintenance;
@@ -7,8 +8,8 @@ using Foreman.Application.Domain.Research;
 using Foreman.Application.Domain.Unity;
 using Foreman.Application.Domain.Wells;
 using Foreman.Application.Domain.World;
-using ModelContextProtocol.Server;
 using Foreman.Application.World;
+using ModelContextProtocol.Server;
 using static Foreman.Advisor.Planner;
 
 namespace Foreman.Advisor;
@@ -293,7 +294,8 @@ public static class BaseTools
         {
             text.AppendLine("  " + ReserveLine(new ReserveSummary(reserve), data));
             text.AppendLine("      pumps: " + string.Join(", ", reserve.Pumps.Select(pump => Labels.Of(pump.Title, pump.Name, pump.Id)
-                + (pump.Paused ? " paused" : pump.WorkingLastMonth is double working ? $" {Fmt(working)}% working" : ""))));
+                + (pump.Paused ? " paused" : pump.WorkingLastMonth is double working ? $" {Fmt(working)}% working" : "")
+                + (pump.PausedLastMonth is > 0 and double paused ? $" (last month {MachineTimeExtensions.PausedNote(paused)})" : ""))));
         }
 
         return text.ToString();

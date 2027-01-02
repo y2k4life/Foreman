@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Foreman.Application.Domain.Wells;
 using Foreman.Application.Http;
+using Foreman.Application.Machines;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
 using Mafi.Core;
@@ -103,9 +104,13 @@ internal sealed class WellsApi
                 ProductivityCounterHistory.Data month = history.MonthlyRecordsBuffer[history.MonthlyRecordsBufferIndex];
                 if (month.Total > 0)
                 {
+                    // Of the time not paused (0.8.9: a paused tick counts in no state): its draw while it runs, which
+                    // the reserve's draw sums over the pumps running now.
                     pumpInfo.WorkingLastMonth = Round(100.0 * month.CategoryA / month.Total);
                     pumpInfo.DrawPerMonth = Round(pumpInfo.MaxPerMonth * month.CategoryA / month.Total);
                 }
+
+                pumpInfo.PausedLastMonth = Round(MachineTime.PausedPercent(month.Total, MachineTime.TicksPerMonth));
             }
 
             IVirtualTerrainResource resource = _resources.HasValue

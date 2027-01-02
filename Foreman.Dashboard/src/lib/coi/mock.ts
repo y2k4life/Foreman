@@ -920,8 +920,12 @@ function yardMachines(): { detail: MachineDetail; footprint: LayoutBuilding }[] 
       const minX = 3 + (n % 8) * 8
       const minY = 64 + Math.floor(n / 8) * 7
       const paused = i < g.paused
+      // Paused all last month (0.8.9: nothing counted, paused 100); the first one running again was paused 40 % of it.
+      const lastMonth = paused
+        ? { working: 0, missingInput: 0, fullOutput: 0, cannotWork: 0, paused: 100 }
+        : i === g.paused && g.paused > 0 && g.lastMonth ? { ...g.lastMonth, paused: 40 } : g.lastMonth
       yard.push({
-        detail: { id, building: g.building, name: g.name, recipes: g.recipes, constructed: true, paused, state: paused ? "Paused" : "Working", lastMonth: g.lastMonth },
+        detail: { id, building: g.building, name: g.name, recipes: g.recipes, constructed: true, paused, state: paused ? "Paused" : "Working", lastMonth },
         footprint: { id, building: g.building, name: g.name, kind: "machine", constructed: true, x: minX + 3, y: minY + 2, z: 2, rotation: 0, minX, minY, maxX: minX + 5, maxY: minY + 4, recipes: g.recipes },
       })
     }

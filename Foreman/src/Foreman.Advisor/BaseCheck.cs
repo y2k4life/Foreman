@@ -1,10 +1,11 @@
 using System.Text;
-using Foreman.Application.Domain.Recipes;
-using Foreman.Application.Domain.Game;
 using Foreman.Advisor.Extensions;
 using Foreman.Application.Domain;
 using Foreman.Application.Domain.Buildings;
+using Foreman.Application.Domain.Game;
 using Foreman.Application.Domain.Network;
+using Foreman.Application.Domain.Recipes;
+using Foreman.Application.Machines;
 using Foreman.Application.Trends;
 using Foreman.Application.Vitals;
 using static Foreman.Advisor.Planner;
@@ -86,6 +87,7 @@ internal sealed class BaseCheck
                 MissingInput = month?.MissingInput ?? 0,
                 FullOutput = month?.FullOutput ?? 0,
                 CannotWork = month?.CannotWork ?? 0,
+                Paused = month?.Paused ?? 0,
                 HasMonth = month != null,
                 Producers = producers,
                 // Smoke stacks and dumps: everything they put out is pollution.
@@ -713,7 +715,15 @@ internal sealed class BaseCheck
                 continue;
             }
 
-            head += $": {Fmt(g.Working)}/{Fmt(g.MissingInput)}/{Fmt(g.FullOutput)}/{Fmt(g.CannotWork)}%, effective {Fmt(g.Effective)}";
+            if (MachineTime.PausedThroughout(g.Paused))
+            {
+                sb.AppendLine(head + ": paused all last month");
+                continue;
+            }
+
+            head += $": {Fmt(g.Working)}/{Fmt(g.MissingInput)}/{Fmt(g.FullOutput)}/{Fmt(g.CannotWork)}%"
+                + (g.Paused > 0 ? $" of the time not paused ({MachineTimeExtensions.PausedNote(g.Paused)})" : "")
+                + $", effective {Fmt(g.Effective)}";
             if (g.IsSink)
             {
                 sb.AppendLine(head + " (disposal; idle is normal)");
@@ -918,6 +928,9 @@ internal sealed class BaseCheck
         public double FullOutput { get; init; }
 
         public double CannotWork { get; init; }
+
+        /// <summary>Time paused last month, % of the month, averaged over the machines; the states are of the rest.</summary>
+        public double Paused { get; init; }
 
         /// <summary>The game has a full month of measurements for it.</summary>
         public bool HasMonth { get; init; }
