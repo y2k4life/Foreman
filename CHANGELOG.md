@@ -52,6 +52,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Game icons on the maps**: zoomed in, each box on the Map page shows the game's icon for what it is (a machine's
+  building, a storage's product) on a small disc, with its name when closer; a corner mark (! cannot work, ↓ starved,
+  ■ output full) says a problem without relying on colour. On the World map, an explored mine or oil rig shows the
+  icon of what it gives.
 - **Machines**: the Recipe column is gone (Makes and the machine panel say it); the time column is headed **Last month**
   or **Last 12 months**, its bar says it is the average of the group's buildings, and Makes sorts. The Overview's
   machine card shows what each group makes instead of its recipe.

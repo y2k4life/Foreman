@@ -130,7 +130,9 @@ game** and **When using an app in full-screen mode**.
 
 Your buildings, belts and pipes from above. Color by **status** or by **type**. In status colours a working building
 is faint and only the ones in trouble are bright (starved, output full, cannot work), and storages have their own
-colours (violet full, pink low), so each colour means one thing. A name shows where it fits; zoom in for the rest.
+colours (violet full, pink low), so each colour means one thing. A corner mark says the same without colour (**!** cannot work, **↓** starved, **■**
+output full). Zoom in and each box shows the game's icon for what it is (a machine's building, a storage's product);
+closer still, its name.
 Search by building id or name (including names you gave in game), zoom with Ctrl + wheel or the **+** / **−** buttons
 in the map's corner (the third button fits the whole base, as on the World map), and click a building for its details. **Light them on the map** under **Need a look** lights the buildings in trouble.
 
@@ -227,7 +229,8 @@ away before you explore: a site once explored or scanned by radar, an enemy once
 
 The **map** at the top is laid out like the game's world map, so a location is easy to find in both: each revealed
 location where the game draws it, the routes between them and your ship. Its icon is what the game's pin shows
-(home, oil rig, mine, wreck, settlement, enemy, treasure, or **?** while unexplored), its colour the state: green
+(home, oil rig, mine, wreck, settlement, enemy, treasure, or **?** while unexplored; an explored mine or oil rig shows
+the game's icon of what it gives), its colour the state: green
 repaired, orange to repair, an enemy by the battle verdict. Click a location and its card opens beside the map, as on
 the Map page: the enemy and your odds first, then the site and what its repair costs, then the round trip and fuel. Each location carries its name when there is room for it (zoom in
 for the rest), a dashed ring marks where your ship is, and the legend under the card says what the icons and colours

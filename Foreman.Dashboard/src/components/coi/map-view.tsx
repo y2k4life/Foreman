@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { useGameData, useLayout, useMachineDetail, useNames, useNetwork, useTerrain, useVitals } from "@/hooks/use-coi"
+import { useGameData, useIconUrl, useLayout, useMachineDetail, useNames, useNetwork, useTerrain, useVitals } from "@/hooks/use-coi"
 import { FULL, LOW, MACHINE_STATUS_LABEL, fmt, machineStatusOf, readableId, type MachineStatus } from "@/lib/coi/derive"
 import { findVitalsContext, groupMapHref, mapModeOf, vitalsMapHref, type MapMode, type VitalsMapContext } from "@/lib/coi/map-link"
 import { PANEL_PARAM, type PanelItem } from "@/lib/coi/panel-trail"
@@ -67,6 +67,8 @@ const STATUS_COLOR: Record<MachineStatus | StorageStatus, Rgba> = {
   paused: [120, 120, 130, 180],
   unbuilt: [148, 163, 184, 60],
 }
+// The problem states also get a mark in the box's corner, so they do not rest on colour alone (WCAG 1.4.1).
+const STATUS_MARK: Partial<Record<MachineStatus | StorageStatus, string>> = { cannotWork: "!", starved: "↓", backedUp: "■" }
 const STATUS_LABEL: Record<MachineStatus | StorageStatus, string> = { ...MACHINE_STATUS_LABEL, full: "Storage full", low: "Storage low" }
 const UNBUILT_ALPHA = 60
 // Vitals mode: the card's buildings in its level colour, the rest of the base faded back (figure and ground).
@@ -243,6 +245,27 @@ export function MapView() {
       return b.constructed ? base : withAlpha(base, UNBUILT_ALPHA)
     },
     [colorBy, statusOf, vitalsMode, groupMode, lit, level],
+  )
+  // What a box is, in the game's own icon: a storage's product, a machine's building.
+  const iconUrl = useIconUrl()
+  const iconOf = useCallback(
+    (b: LayoutBuilding) => {
+      if (b.kind === "storage") {
+        const product = storages.get(b.id)?.product
+        return product ? iconUrl(product) : undefined
+      }
+      return b.kind === "machine" ? iconUrl(b.building) : undefined
+    },
+    [storages, iconUrl],
+  )
+  // Marks only where the box shows its status colour: status mode, or lit in a group.
+  const markOf = useCallback(
+    (b: LayoutBuilding) => {
+      if (vitalsMode || (groupMode && !lit.has(b.id)) || (!groupMode && colorBy !== "status") || !b.constructed) return undefined
+      const s = statusOf(b)
+      return s ? STATUS_MARK[s] : undefined
+    },
+    [colorBy, statusOf, vitalsMode, groupMode, lit],
   )
   const transportColor = useCallback(
     (t: LayoutTransport): Rgba =>
@@ -445,6 +468,8 @@ export function MapView() {
                   <div ref={mapBox} className="relative h-[70vh] min-h-96 overflow-hidden rounded-lg border bg-muted/40">
                     <MapDeck
                       onFit={() => setFocus((f) => ({ nonce: f.nonce + 1 }))}
+                      iconOf={iconOf}
+                      markOf={markOf}
                       buildings={shownBuildings}
                       transports={shownTransports}
                       buildingColor={buildingColor}
@@ -524,6 +549,15 @@ function Swatch({ color, line }: { color: Rgba; line?: boolean }) {
   )
 }
 
+/** A box as it looks on the map with its corner mark, for the legend. */
+function MarkSwatch({ color, mark }: { color: Rgba; mark: string }) {
+  return (
+    <span className="relative inline-block size-6 shrink-0 rounded-sm border" style={{ background: css(color) }} aria-hidden>
+      <span className="absolute top-0.5 left-0.5 rounded-[2px] bg-black/75 px-[3px] text-[10px] leading-3 font-bold text-white">{mark}</span>
+    </span>
+  )
+}
+
 function Legend({ colorBy }: { colorBy: ColorBy }) {
   const fills: [string, Rgba][] =
     colorBy === "status"
@@ -538,7 +572,22 @@ function Legend({ colorBy }: { colorBy: ColorBy }) {
           {label}
         </span>
       ))}
-      {colorBy === "status" && <span className="text-xs text-muted-foreground">Other buildings use their type color.</span>}
+      {colorBy === "status" && (
+        <>
+          <span className="text-xs text-muted-foreground">Other buildings use their type color.</span>
+          <span className="mt-1 font-medium">Corner marks</span>
+          {(["cannotWork", "starved", "backedUp"] as const).map((s) => (
+            <span key={s} className="flex items-center gap-2">
+              <MarkSwatch color={STATUS_COLOR[s]} mark={STATUS_MARK[s]!} />
+              {STATUS_LABEL[s]}
+            </span>
+          ))}
+          <span className="text-xs text-muted-foreground">
+            The same problem without relying on colour. Zoom in for the game&apos;s icon of what each box is (a storage: its
+            product), closer still for its name.
+          </span>
+        </>
+      )}
       <span className="mt-1 font-medium">Transports</span>
       {(
         [

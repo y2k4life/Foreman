@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import { useIconUrl } from "@/hooks/use-coi"
 import { CtrlZoomHint, useCtrlZoom } from "./ctrl-zoom"
 import { MapZoomButtons, ZOOM_STEP } from "./map-zoom-buttons"
 import type { MainShip, World } from "@/lib/coi/types"
@@ -71,6 +72,14 @@ export function WorldMap({
 }) {
   const height = world.mapHeight ?? 0
   const markers = useMemo(() => world.locations.map((l) => markerOf(l, world.homeId, world.ship)).filter((m): m is Marker => !!m), [world])
+  // A mine or oil rig shows the game's icon of what it gives (coal, crude oil), so the resource is seen without a click;
+  // the lucide glyph stays when the icon is missing.
+  const iconUrl = useIconUrl()
+  const [noIcon, setNoIcon] = useState<ReadonlySet<string>>(new Set())
+  const productOf = useMemo(
+    () => new Map(world.locations.filter((l) => l.site?.product && l.site.kind === "mine").map((l) => [l.id, l.site!.product!])),
+    [world],
+  )
   const routes = useMemo(() => routesOf(world.routes ?? [], markers), [world.routes, markers])
   // The svg is there only with markers: the wheel listener is attached once it is.
   const hasMarkers = markers.length > 0
@@ -233,7 +242,19 @@ export function WorldMap({
                   strokeDasharray={`${3 * unit} ${2.5 * unit}`}
                 />
               )}
-              <Icon x={m.x - r * 0.6} y={svgY(m.y) - r * 0.6} width={r * 1.2} height={r * 1.2} color={COLOR[m.tone]} strokeWidth={2.25} aria-hidden />
+              {productOf.has(m.id) && !noIcon.has(productOf.get(m.id)!) ? (
+                <image
+                  href={iconUrl(productOf.get(m.id)!)}
+                  x={m.x - r * 0.7}
+                  y={svgY(m.y) - r * 0.7}
+                  width={r * 1.4}
+                  height={r * 1.4}
+                  aria-hidden
+                  onError={() => setNoIcon((s) => new Set(s).add(productOf.get(m.id)!))}
+                />
+              ) : (
+                <Icon x={m.x - r * 0.6} y={svgY(m.y) - r * 0.6} width={r * 1.2} height={r * 1.2} color={COLOR[m.tone]} strokeWidth={2.25} aria-hidden />
+              )}
               {(isSelected || (nearest.get(m.id) ?? Infinity) / unit >= LABEL_ROOM) && (
                 <text
                   x={m.x}
@@ -301,8 +322,8 @@ function fitView(markers: readonly Marker[], ship: MainShip | undefined, height:
 export function WorldMapLegend() {
   const icons: [MarkerIcon, string][] = [
     ["home", "Home"],
-    ["oilRig", "Oil rig"],
-    ["mine", "Mine"],
+    ["oilRig", "Oil rig (once explored: the crude oil icon)"],
+    ["mine", "Mine (once explored: what it mines)"],
     ["wreck", "Cargo ship wreck"],
     ["settlement", "Settlement"],
     ["enemy", "Enemy"],
