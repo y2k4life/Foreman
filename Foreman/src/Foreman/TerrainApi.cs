@@ -105,8 +105,9 @@ internal sealed class TerrainApi
             }
 
             TerrainMaterialProto proto = ids.ResolveOrPhantom(new TerrainMaterialSlimId((byte)slim));
-            double mult = proto.MinedQuantityMult.RawValue / 100000.0;
-            perTileCubed[slim] = TerrainMaterialProto.MINED_QUANTITY_PER_TILE_CUBED.Value.ToDouble() * mult;
+            // The game's own amount: the base 2 per tile³ × the material's multiplier × the save's mining multiplier
+            // (difficulty, research), kept up to date by the proto itself when that property changes.
+            perTileCubed[slim] = proto.MinedQuantityPerTileCubed.Value.ToDouble();
             index[slim] = materials.Count;
             materials.Add(new MaterialInfo
             {
