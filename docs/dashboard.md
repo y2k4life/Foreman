@@ -218,7 +218,9 @@ what one more ship would change.
 
 ### World
 
-The main ship, map locations, enemies (your battle score against theirs) and what repairs cost.
+The main ship, map locations, enemies (your battle score against theirs) and what repairs cost. The game's battle
+score assumes a full hull, so World takes the damage off (about 1 point per 20 HP missing) and says **Repair first**
+when a full hull would change the verdict.
 
 ## Your own tools
 

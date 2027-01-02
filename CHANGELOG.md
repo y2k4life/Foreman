@@ -62,6 +62,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A damaged main ship no longer "should win"**: the game's battle score counts the ship at full HP. World and the
+  Foreman Advisor's `live_world` now judge each enemy with the damage taken off (HP counts as HP ÷ 20 in the score),
+  say "repair first" when a full hull would change the verdict, and "repair to sail" below the HP the ship needs to
+  leave.
 - **Terrain ore amounts include the mining multiplier**: the map's Terrain layer, the Terrain page and the
   Foreman Advisor's `live_terrain` now count ore as the game does, with the save's mining multiplier (difficulty,
   research), instead of the base amount.
