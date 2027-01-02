@@ -65,6 +65,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   what it was built with, never a file someone puts in its mod folder, and reads nothing from disk (the Mod Hub flagged
   "Accesses filesystem" for reading that folder). One file also means the dashboard and the mod are always the same
   version. A `dashboard` folder left from an earlier version is no longer read and can be deleted.
+- **Map page easier to read**: a building's name shows only where it fits (zoom in for the rest), so names no longer
+  run into each other; working buildings are faint so those in trouble stand out; storage full and low have their own
+  colours (violet, pink) instead of sharing output full's and starved's; "Need a look" links to those buildings lit on
+  the map; + / − / fit buttons in the map's corner, the same as the World map's (they replace the Fit button); the
+  description says Ctrl + scroll to zoom.
 
 ### Fixed
 
