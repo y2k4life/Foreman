@@ -253,7 +253,8 @@ internal sealed class BaseCheck
     {
         var sb = new StringBuilder();
         sb.AppendLine($"Base check from the running game: last month against {_yearLabel}. Rates per minute (1 game month = 1 minute).");
-        sb.AppendLine("A product only counts as running out when it was short in both. Ship deliveries, harvests and mining come "
+        sb.AppendLine("A product counts as running out when it was short in both, or short in one with its stock falling in a "
+            + "steady line (the trend). Ship deliveries, harvests and mining come "
             + "in batches, so one month alone is not a trend. No countdown when its makers wait on full output (they can make "
             + $"more) or when the stock lasts {Fmt(DriftMinutes / 60)}+ hours.");
         RunningOut(sb);
@@ -264,6 +265,14 @@ internal sealed class BaseCheck
         _notes.Distinct().ToList().ForEach(x => sb.AppendLine("NOTE: " + x));
         return sb.ToString();
     }
+
+    /// <summary>
+    /// RUNNING OUT's heading: both ways onto the list, since a product short in only one period whose trend empties the
+    /// stock is listed too (Construction Parts, +0.75/min over lastYear, found 2026-12-18); each such line says so.
+    /// </summary>
+    internal static string RunningOutHeading(string yearLabel) =>
+        $"RUNNING OUT (the stock empties: used more than made last month and {yearLabel}, or in one of them with the stock "
+        + "falling steadily at the trend; and something downstream would run short), soonest first:";
 
     private void RunningOut(StringBuilder sb)
     {
@@ -286,7 +295,7 @@ internal sealed class BaseCheck
         var items = all.Where(x => x.down?.Buffered != true).ToList();
         _runningOut.UnionWith(items.Select(x => x.id));
         var buffered = all.Where(x => x.down?.Buffered == true).Select(x => (x.id, x.b, x.minutes, note: x.down!.Note)).ToList();
-        sb.AppendLine().AppendLine($"RUNNING OUT (used more than made, last month and {_yearLabel}, and something downstream would run short), soonest first:");
+        sb.AppendLine().AppendLine(RunningOutHeading(_yearLabel));
         if (items.Count == 0)
         {
             sb.AppendLine("  nothing");

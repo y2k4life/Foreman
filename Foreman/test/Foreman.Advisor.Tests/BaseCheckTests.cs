@@ -10,6 +10,17 @@ public class BaseCheckTests
         Assert.Equal("in stock", BaseCheck.InputState(24000, isShort: true, runningOut: false));
     }
 
+    [Fact]
+    public void RunningOutHeadingNamesBothWaysOntoTheList()
+    {
+        // Construction Parts (2026-12-18): short over lastYear only, listed because its trend empties the stock, under
+        // a heading that said "used more than made, last month and lastYear".
+        string heading = BaseCheck.RunningOutHeading("lastYear");
+
+        Assert.Contains("last month and lastYear", heading);
+        Assert.Contains("or in one of them with the stock falling steadily at the trend", heading);
+    }
+
     [Theory]
     [InlineData(500, true, true, "running out")]
     [InlineData(0, true, true, "EMPTY")]
