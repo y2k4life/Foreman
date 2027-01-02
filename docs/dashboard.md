@@ -223,6 +223,17 @@ score assumes a full hull, so World takes the damage off (about 1 point per 20 H
 when a full hull would change the verdict. It shows only what the game's own world map shows, so nothing is given
 away before you explore: a site once explored or scanned by radar, an enemy once the game knows it.
 
+The **map** at the top is laid out like the game's world map, so a location is easy to find in both: each revealed
+location where the game draws it, the routes between them and your ship. Its icon is what the game's pin shows
+(home, oil rig, mine, wreck, settlement, enemy, treasure, or **?** while unexplored), its colour the state: green
+repaired, orange to repair, an enemy by the battle verdict. Click a location and its card opens beside the map, as on
+the Map page: the enemy and your odds first, then the site and what its repair costs, then the round trip and fuel. Each location carries its name when there is room for it (zoom in
+for the rest), a dashed ring marks where your ship is, and the legend under the card says what the icons and colours
+mean. A row's **Map** link in the table below brings the map up with that location picked. Drag to pan; Ctrl + scroll or the
+buttons to zoom (a plain scroll moves the page).
+
+![World map](images/world.png)
+
 ## Your own tools
 
 Every number on these pages comes from read-only JSON routes under `http://localhost:3073/api/v1/mod/foreman/`.

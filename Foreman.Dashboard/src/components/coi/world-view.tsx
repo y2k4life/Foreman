@@ -1,10 +1,12 @@
 "use client"
 
-import { useMemo, useState } from "react"
-import { CircleAlertIcon, CircleCheckIcon, CircleHelpIcon, SwordsIcon, TriangleAlertIcon, type LucideIcon } from "lucide-react"
+import { useCallback, useMemo, useRef, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { CircleAlertIcon, CircleCheckIcon, CircleHelpIcon, MapPinIcon, SwordsIcon, TriangleAlertIcon, XIcon, type LucideIcon } from "lucide-react"
 
 import { Section } from "@/components/dashboard-shell"
 import { SectionCards, StatCard } from "@/components/section-cards"
+import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useNames, useWorld } from "@/hooks/use-coi"
@@ -17,6 +19,9 @@ import { FillMeter } from "./fill-meter"
 import { LiveState } from "./live-state"
 import { ProtoIcon } from "./proto-icon"
 import { StatusBadge, type Tone } from "./status"
+import { WorldMap, WorldMapLegend } from "./world-map"
+import { usePanel } from "./detail-panel"
+import { PANEL_LINK } from "./node-link"
 
 type Filter = "sites" | "repair" | "enemies" | "all"
 
@@ -53,6 +58,10 @@ export function WorldView() {
   const names = useNames()
   const [filter, setFilter] = useState<Filter>("sites")
   const [query, setQuery] = useState("")
+  const router = useRouter()
+  const selectParam = useSearchParams().get("select")
+  const selected = selectParam != null && selectParam !== "" ? Number(selectParam) : undefined
+  const select = useCallback((id: number) => router.replace(`/world?select=${id}`, { scroll: false }), [router])
 
   const visible = useMemo(() => (data?.locations ?? []).filter((l) => l.state !== "Hidden" && l.id !== data?.homeId), [data])
   const hidden = useMemo(() => (data?.locations ?? []).filter((l) => l.state === "Hidden"), [data])
@@ -64,6 +73,22 @@ export function WorldView() {
     [visible, filter, query, names],
   )
   const sorted = useSorted(rows, LOCATION_COLUMNS)
+  const describe = useCallback(
+    (id: number) => {
+      const l = data?.locations.find((x) => x.id === id)
+      return l ? describeLocation(l, l.id === data?.homeId, data?.ship, names) : `Location ${id}`
+    },
+    [data, names],
+  )
+
+  // A row's "Map" link: select it and bring the map, with its card beside it, into view, so the click and its result
+  // are on screen together (as the Map page's Show on map does).
+  const mapCard = useRef<HTMLDivElement>(null)
+  const showOnMap = (id: number) => {
+    select(id)
+    mapCard.current?.scrollIntoView({ block: "start", behavior: "smooth" })
+  }
+  const picked = selected != null ? data?.locations.find((l) => l.id === selected) : undefined
   const enemies = visible.filter((l) => l.enemy)
   const toRepair = visible.filter((l) => l.site?.repaired === false)
 
@@ -106,6 +131,35 @@ export function WorldView() {
       <Section>
         <LiveState error={error} isLoading={isLoading} hasData={!!data} rows={6}>
           <div className="flex flex-col gap-4">
+            {data && data.mapWidth != null && (
+              <Card ref={mapCard} className="scroll-mt-4">
+                <CardHeader>
+                  <CardTitle>Map</CardTitle>
+                  <CardDescription>Laid out like the game&apos;s world map, with only what it shows</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid gap-4 @5xl/main:grid-cols-[1fr_20rem]">
+                    <WorldMap
+                      world={data}
+                      selected={selected}
+                      onSelect={select}
+                      describe={describe}
+                      nameOf={(id) => (id === data.homeId ? "Home" : (data.locations.find((l) => l.id === id)?.name ?? `Location ${id}`))}
+                    />
+                    <div className="flex flex-col gap-4">
+                      <LocationCard
+                        location={picked}
+                        home={picked != null && picked.id === data.homeId}
+                        ship={data.ship}
+                        names={names}
+                        onClose={() => router.replace("/world", { scroll: false })}
+                      />
+                      <WorldMapLegend />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
             {data?.ship && <ShipCard ship={data.ship} names={names} />}
             <Card>
               <CardHeader>
@@ -149,7 +203,9 @@ export function WorldView() {
                           </TableCell>
                         </TableRow>
                       ) : (
-                        sorted.rows.map((l) => <LocationRow key={l.id} location={l} ship={data?.ship} names={names} />)
+                        sorted.rows.map((l) => (
+                          <LocationRow key={l.id} location={l} ship={data?.ship} names={names} selected={l.id === selected} onSelect={showOnMap} />
+                        ))
                       )}
                     </TableBody>
                   </Table>
@@ -217,15 +273,168 @@ function ShipCard({ ship: s, names }: { ship: MainShip; names: Names }) {
   )
 }
 
-function LocationRow({ location: l, ship, names }: { location: WorldLocation; ship?: MainShip; names: Names }) {
+/**
+ * The location picked on the map, beside it (as the Map page's details): what decides a trip, in that order. An enemy
+ * first (danger stands out), then what is there and what the repair costs, then the round trip.
+ */
+function LocationCard({
+  location: l,
+  home,
+  ship,
+  names,
+  onClose,
+}: {
+  location?: WorldLocation
+  home: boolean
+  ship?: MainShip
+  names: Names
+  onClose: () => void
+}) {
+  const { open } = usePanel()
+  if (!l) return <div className="self-start rounded-lg border p-3 text-sm text-muted-foreground">Click a location to see what is there.</div>
+  const s = l.site
+  const verdict = l.enemy ? verdictOf(ship, l.enemy.known ? l.enemy.battleScore : undefined) : null
+  const rows: [string, React.ReactNode][] = []
+  if (verdict && l.enemy) {
+    rows.push([
+      "Enemy",
+      <span key="enemy" className="flex flex-col items-start gap-1">
+        <OddsBadge odds={verdict.odds} />
+        {l.enemy.known && (
+          <span className="text-xs text-muted-foreground">
+            score {fmt(l.enemy.battleScore ?? 0)} vs yours {fmt(ship?.battleScore ?? 0)}
+            {verdict.scoreNow < (ship?.battleScore ?? 0) && ` (about ${fmt(verdict.scoreNow)} at ${verdict.hpPercent} % HP)`} ·{" "}
+            {shipsText(l.enemy.ships)}
+          </span>
+        )}
+        {verdict.repairChangesIt && (
+          <span className="text-xs text-status-warning">Repair first: {ODDS[verdict.repaired].label.toLowerCase()} with a full hull</span>
+        )}
+      </span>,
+    ])
+  }
+  if (s) {
+    rows.push([
+      "Site",
+      <span key="site" className="inline-flex items-center gap-2">
+        {s.product && <ProtoIcon id={s.product} />}
+        {s.kind === "mine" && s.product ? (
+          <span>
+            {s.name} (
+            <button
+              type="button"
+              className={PANEL_LINK}
+              onClick={() =>
+                open({
+                  kind: "product",
+                  id: s.product!,
+                  name: names(s.product),
+                })
+              }
+            >
+              {names(s.product)}
+            </button>
+            )
+          </span>
+        ) : (
+          siteName(s, names)
+        )}
+      </span>,
+    ])
+    if (s.kind === "mine" && s.perMonth != null)
+      rows.push(["Makes", `${fmt(s.perMonth)}/min · level ${s.level} · ${fmt(s.unityPerMonth ?? 0)} Unity/min`])
+    if (s.repaired != null)
+      rows.push([
+        "Repair",
+        s.repaired
+          ? "Repaired"
+          : s.beingRepaired
+            ? `Repairing ${s.repairProgress ?? 0}%`
+            : s.repairCost?.map((c) => `${fmt(c.quantity)} ${names(c.product)}`).join(", ") || "Not repaired",
+      ])
+  } else if (!home)
+    rows.push([
+      "Site",
+      <span key="site" className="text-muted-foreground">
+        {l.state === "Explored" ? "Nothing here" : "Explore to find out"}
+      </span>,
+    ])
+  if (l.hasLoot) rows.push(["Loot", "Yes"])
+  if (l.roundTrip) rows.push(["Round trip", `${fmt(l.roundTrip.months)} min · ${fmt(l.roundTrip.fuel)} fuel`])
+  return (
+    <div className="flex flex-col gap-2 self-start rounded-lg border p-3 text-sm">
+      <div className="flex items-start justify-between gap-2">
+        <span className="font-medium">
+          {home ? "Home" : (l.name ?? `Location ${l.id}`)}
+          {!home && <span className="block text-xs font-normal text-muted-foreground">{l.state === "Explored" ? "Explored" : "Not explored"}</span>}
+        </span>
+        <Button size="icon" variant="ghost" className="size-6" onClick={onClose} aria-label="Clear selection">
+          <XIcon />
+        </Button>
+      </div>
+      {rows.length > 0 && (
+        <dl className="grid grid-cols-[5.5rem_1fr] gap-x-2 gap-y-1.5">
+          {rows.map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  )
+}
+
+const shipsText = (n?: number) => (n === 1 ? "1 ship" : `${n ?? 0} ships`)
+
+/** One line for a location's marker: the same facts as its table row. */
+function describeLocation(l: WorldLocation, home: boolean, ship: MainShip | undefined, names: Names): string {
+  if (home) return "Home"
+  const parts = [`${l.name ?? `Location ${l.id}`} · ${l.state === "Explored" ? "explored" : "not explored"}`]
+  const s = l.site
+  if (s) {
+    const repair = s.repaired ? "repaired" : s.beingRepaired ? `repairing ${s.repairProgress ?? 0}%` : s.repaired === false ? "not repaired" : ""
+    parts.push(siteName(s, names) + (repair ? `, ${repair}` : ""))
+  }
+  if (l.hasLoot) parts.push("has loot")
+  if (l.enemy) parts.push(`Enemy: ${ODDS[verdictOf(ship, l.enemy.known ? l.enemy.battleScore : undefined).odds].label.toLowerCase()}`)
+  if (l.roundTrip) parts.push(`Round trip ${fmt(l.roundTrip.months)} min, ${fmt(l.roundTrip.fuel)} fuel`)
+  return parts.join("\n")
+}
+
+function LocationRow({
+  location: l,
+  ship,
+  names,
+  selected,
+  onSelect,
+}: {
+  location: WorldLocation
+  ship?: MainShip
+  names: Names
+  selected: boolean
+  onSelect: (id: number) => void
+}) {
   const s = l.site
   const verdict: BattleVerdict | null = l.enemy ? verdictOf(ship, l.enemy.known ? l.enemy.battleScore : undefined) : null
   const odds = verdict?.odds ?? null
   const myScore = ship?.battleScore
   return (
-    <TableRow>
+    <TableRow id={`location-${l.id}`} data-state={selected ? "selected" : undefined}>
       <TableCell className="font-medium">
-        {l.name ?? `Location ${l.id}`}
+        <span className="inline-flex items-center gap-2">
+          {l.name ?? `Location ${l.id}`}
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground hover:text-foreground"
+            onClick={() => onSelect(l.id)}
+            aria-label={`Show ${l.name ?? `Location ${l.id}`} on the map`}
+          >
+            <MapPinIcon className="size-3.5" />
+            Map
+          </button>
+        </span>
         <div className="text-xs text-muted-foreground">
           {l.state === "Explored" ? "Explored" : "Not explored"}
           {l.hasLoot && " · has loot"}
@@ -266,7 +475,7 @@ function LocationRow({ location: l, ship, names }: { location: WorldLocation; sh
             {l.enemy?.known && (
               <span className="text-xs text-muted-foreground">
                 score {fmt(l.enemy.battleScore ?? 0)} vs {fmt(myScore ?? 0)}
-                {verdict && verdict.scoreNow < (myScore ?? 0) && ` (about ${fmt(verdict.scoreNow)} at ${verdict.hpPercent} % HP)`} · {l.enemy.ships} ships
+                {verdict && verdict.scoreNow < (myScore ?? 0) && ` (about ${fmt(verdict.scoreNow)} at ${verdict.hpPercent} % HP)`} · {shipsText(l.enemy.ships)}
               </span>
             )}
             {verdict?.repairChangesIt && (

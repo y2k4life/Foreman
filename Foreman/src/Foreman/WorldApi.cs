@@ -58,10 +58,24 @@ internal sealed class WorldApi
         {
             WorldMap map = _worldMap.Value.Map;
             response.HomeId = map.HomeLocation.Id.Value;
+            response.MapWidth = map.Size.X;
+            response.MapHeight = map.Size.Y;
             foreach (WorldMapLocation loc in map.Locations.OrderBy(l => l.Id.Value))
             {
                 response.Locations.Add(DescribeLocation(loc));
             }
+
+            // The game's map draws a route only when neither end is hidden (WorldMapWindow.ConnectionsDrawer, 0.8.9).
+            foreach (WorldMapConnection route in map.Connections)
+            {
+                if (route.Location1.State != WorldMapLocationState.Hidden && route.Location2.State != WorldMapLocationState.Hidden)
+                {
+                    int a = route.Location1.Id.Value, b = route.Location2.Id.Value;
+                    response.Routes.Add(new WorldRoute { From = Math.Min(a, b), To = Math.Max(a, b) });
+                }
+            }
+
+            response.Routes.Sort((x, y) => x.From != y.From ? x.From.CompareTo(y.From) : x.To.CompareTo(y.To));
         }
 
         return RouteJson.Response(response, timer);
@@ -76,6 +90,8 @@ internal sealed class WorldApi
             Title = ship.GetTitle(),
             Status = ship.GetShipStatus(out StateForUi _).Value,
             LocationId = ship.CurrentLocationId?.Value,
+            X = ship.WorldPosition.X.ToDouble(),
+            Y = ship.WorldPosition.Y.ToDouble(),
             AtHome = ship.IsAtHomeCell,
             AtWorld = ship.IsAtWorld,
             Docked = ship.IsDocked,
@@ -125,6 +141,8 @@ internal sealed class WorldApi
         }
 
         info.Name = loc.Name;
+        info.X = loc.Position.X;
+        info.Y = loc.Position.Y;
         bool explored = loc.State == WorldMapLocationState.Explored;
         bool siteKnown = explored || loc.IsScannedByRadar;
         if (siteKnown && loc.Entity.HasValue)

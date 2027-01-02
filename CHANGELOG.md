@@ -10,6 +10,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **World map**: the World page draws the game's world map in its own layout, so "Location 47" is easy to find in the
+  game: every revealed location where the game draws it, the routes between them and your ship, each with the icon
+  the game's pin shows and a colour for its state (repaired, to repair, an enemy by the battle verdict). Click a
+  location for its card beside the map, as on the Map page (enemy and odds, site and repair cost, round trip), with names on the
+  map, a ring where your ship is and a legend; a table row's Map link picks it on the map. Drag to pan, Ctrl + scroll to zoom. Nothing the game's map
+  keeps hidden. `/world` gives the map size, positions and routes.
 - **Settings, by the question you are asking**: pick **Calm**, **Normal** or **Strict** (Custom once you change a
   number), and see at once which Vitals rows would alert with those numbers, before Save, with the ones they take off
   the list greyed. The settings are grouped: when to warn, how Critical reaches you, what else pops up, how often.

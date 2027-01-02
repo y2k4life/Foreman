@@ -12,6 +12,11 @@ public sealed class MainShipInfo
 
     public int? LocationId { get; set; }
 
+    /// <summary>Where the game's map draws the ship, also while it sails (x to the right, y up).</summary>
+    public double X { get; set; }
+
+    public double Y { get; set; }
+
     public bool AtHome { get; set; }
 
     public bool AtWorld { get; set; }
