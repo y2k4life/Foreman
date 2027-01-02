@@ -10,6 +10,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Settings, by the question you are asking**: pick **Calm**, **Normal** or **Strict** (Custom once you change a
+  number), and see at once which Vitals rows would alert with those numbers, before Save, with the ones they take off
+  the list greyed. The settings are grouped: when to warn, how Critical reaches you, what else pops up, how often.
+  One short line under each; "How alerts work" is folded at the bottom.
+- **Real minutes in game time**: under Watch and Critical, what those minutes are in the game's calendar at the
+  speed it really runs ("30 real min = about 10 game months"), and a table of game time in real time (a day, a
+  month, a year) at 1× and in your game now.
+
 - **The map opens the panel, and the panel is in the address**: a building clicked on the map links to its panel, and
   what it makes or stores to the product's. The open panel is `?panel=<key>` on any page (e.g.
   `/storages?panel=storage:806`), so the browser's Back steps back through it like ←, and a link or a reload opens
