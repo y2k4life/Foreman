@@ -62,6 +62,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **`check_base` says why a product is running out**: RUNNING OUT's heading and the report's opening said "short
+  last month and over the year", yet the list also holds products short in only one whose stock falls steadily (the
+  trend). Both now name the two ways onto the list.
 - **No more spoilers on World**: Foreman showed what the game keeps for exploring: the sites of hidden locations
   ("Still hidden: 1× Quartz mine"), the site and loot of unexplored ones, and enemies the game does not know yet.
   The `/world` route, World and the Foreman Advisor's `live_world` now show only what the game's own world map
