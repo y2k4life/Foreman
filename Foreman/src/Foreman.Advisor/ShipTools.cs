@@ -176,6 +176,7 @@ public static class ShipTools
                     Stored = stored,
                     IslandCapacity = islandCapacity,
                     MineRate = mineRate,
+                    MineStock = mines.Sum(mine => mine.Stock),
                     Hold = averageHold,
                     RoundTrip = averageTrip.Value,
                 };
@@ -190,8 +191,8 @@ public static class ShipTools
                 }
             }
 
-            // Fuel for the importing ships, from their depots. A ship sails once per round trip at most, and no more
-            // often than its share of the mine output fills its hold.
+            // Fuel for the importing ships, from their depots. A ship sails once per round trip at most; while the mines
+            // hold a load it sails as often as the base uses a load (ImportRules), else as often as the mines fill it.
             foreach (ShipInfo ship in importers.Where(ship => ship.Fuel.PerJourney is > 0 && ship.RoundTripMonths is > 0))
             {
                 DepotInfo? depot = fleet.Depots.FirstOrDefault(depot => depot.Id == ship.DepotId);
@@ -199,13 +200,28 @@ public static class ShipTools
                 double mineFill = ship.Cargo.Select(cargo => cargo.Product).OfType<string>().Distinct()
                     .Select(id =>
                     {
-                        double rate = fleet.Mines.Where(mine => mine.Product == id && mine.Producing).Sum(mine => mine.PerMonth);
+                        var producing = fleet.Mines.Where(mine => mine.Product == id && mine.Producing).ToList();
                         double holds = sharing.Sum(other => other.Hold(id));
+                        if (producing.Sum(mine => mine.Stock) >= ship.Hold(id))
+                        {
+                            double use = usePerMinute ?? stats.Of(id).Get("consumed", Period.LastMonth);
+                            return use > 0 ? holds / use : double.NaN;
+                        }
+
+                        double rate = producing.Sum(mine => mine.PerMonth);
                         return rate > 0 ? holds / rate : double.PositiveInfinity;
                     })
                     .DefaultIfEmpty(0)
                     .Min();
                 double roundTrip = ship.RoundTripMonths!.Value;
+                if (double.IsNaN(mineFill))
+                {
+                    text.AppendLine();
+                    text.AppendLine($"Fuel, {ship.Label}: no trips while nothing is used (it waits for room); {Fmt(ship.Fuel.PerJourney!.Value)} per round trip when it sails, "
+                        + $"on board {Fmt(ship.Fuel.Quantity)}/{Fmt(ship.Fuel.Capacity)}.");
+                    continue;
+                }
+
                 double cycle = Math.Max(roundTrip, double.IsFinite(mineFill) ? mineFill : roundTrip);
                 double perJourney = ship.Fuel.PerJourney!.Value;
                 text.AppendLine();
@@ -225,49 +241,55 @@ public static class ShipTools
 
     internal static Task<ShipsResponse> LoadFleetAsync() => s_client.GetAsync<ShipsResponse>("/api/v1/mod/foreman/ships");
 
-    /// <summary>
-    /// Average supply and wait between deliveries for a number of ships of the given hold and round trip on mines
-    /// making <see cref="ImportSupply.MineRate"/>. A ship leaves only with a full hold, so deliveries per minute are
-    /// limited both by the ships (ships / round trip) and by the mines (mine rate / hold). Island storage has to last
-    /// from one delivery to the next.
-    /// </summary>
+    /// <summary>The supply for a number of ships (<see cref="ImportRules.Plan"/>), as text.</summary>
     private static void Analyse(StringBuilder text, ImportSupply supply, int ships, string title)
     {
-        double shipDeliveries = ships / supply.RoundTrip;
-        double mineDeliveries = supply.Hold > 0 ? supply.MineRate / supply.Hold : 0;
-        double deliveries = Math.Min(shipDeliveries, mineDeliveries);
-        double average = deliveries * supply.Hold;
-        bool shipLimited = shipDeliveries <= mineDeliveries;
-        string limit = shipLimited ? "the ships (hold / round trip)" : "the mines / oil rigs (ships wait to fill up)";
-        if (deliveries <= 0)
+        ImportPlan plan = ImportRules.Plan(supply, ships);
+        if (plan.Limit == ImportLimit.NothingUsed)
         {
-            text.AppendLine($"  {title}: no deliveries: {(supply.MineRate <= 0 ? "no owned, running mine or oil rig makes it" : "no ship hold for it")}.");
+            text.AppendLine($"  {title}: nothing used last month, so the {(ships > 1 ? "ships wait" : "ship waits")} at the depot for room: no trips. "
+                + $"The {Fmt(supply.MineStock)} at the mines / oil rigs would fill a hold at once. Ask again with usePerMinute to plan for a use.");
             return;
         }
 
-        double gap = 1 / deliveries;
-        double needed = supply.Used * gap;
-
-        text.AppendLine($"  {title}: {ships} ship{(ships > 1 ? "s" : "")} bring {Fmt(average)}/min on average, limited by {limit}; "
-            + $"a load of {Fmt(supply.Hold)} about every {Fmt(gap)} min.");
-        if (average + 1e-6 < supply.Used)
+        if (plan.Average <= 0)
         {
-            double runOut = supply.Used - average > 0 ? supply.Stored / (supply.Used - average) : double.PositiveInfinity;
-            text.AppendLine($"    NOT ENOUGH: {Fmt(supply.Used - average)}/min short; the {Fmt(supply.Stored)} stored lasts about {Fmt(runOut)} min. "
-                + (shipLimited ? "More ships (depots) or faster trips would help." : "More ships won't help: upgrade or add mines / oil rigs, or use less."));
+            text.AppendLine($"  {title}: no deliveries: {(supply.MineRate <= 0 && supply.MineStock < supply.Hold ? "no owned, running mine or oil rig makes it" : "no ship hold for it")}.");
+            return;
+        }
+
+        string limit = plan.Limit switch
+        {
+            ImportLimit.Ships => "the ships (hold / round trip)",
+            ImportLimit.Use => $"what the base uses (the {Fmt(supply.MineStock)} at the mines / oil rigs fill a hold at once; ships wait for room)",
+            _ => "the mines / oil rigs (they hold less than a load, so ships wait to fill up)",
+        };
+        text.AppendLine($"  {title}: {ships} {(ships > 1 ? "ships bring" : "ship brings")} {Fmt(plan.Average)}/min on average, limited by {limit}; "
+            + $"a load of {Fmt(supply.Hold)} about every {Fmt(plan.Gap)} min.");
+        if (plan.Average + 1e-6 < supply.Used)
+        {
+            double runOut = supply.Stored / (supply.Used - plan.Average);
+            text.AppendLine($"    NOT ENOUGH: {Fmt(supply.Used - plan.Average)}/min short; the {Fmt(supply.Stored)} stored lasts about {Fmt(runOut)} min. "
+                + (plan.Limit == ImportLimit.Ships ? "More ships (depots) or faster trips would help." : "More ships won't help: upgrade or add mines / oil rigs, or use less."));
         }
         else
         {
-            text.AppendLine($"    Enough on average ({Fmt(average - supply.Used)}/min spare).");
+            text.AppendLine(plan.Limit == ImportLimit.Use ? "    Enough: the ships keep up with use." : $"    Enough on average ({Fmt(plan.Average - supply.Used)}/min spare).");
+        }
+
+        if (plan.MinesLimitIn is double minutes)
+        {
+            text.AppendLine($"    The mines / oil rigs make {Fmt(supply.MineRate)}/min, less than the ships take: their stock falls {Fmt(plan.MineStockFalls)}/min, "
+                + $"so in about {Fmt(minutes)} min they hold less than a load and set the pace.");
         }
 
         if (supply.Used > 0 && supply.IslandCapacity > 0)
         {
-            text.AppendLine(needed <= supply.IslandCapacity
-                ? $"    Storage OK: between deliveries the base uses about {Fmt(needed)}, island storage holds {Fmt(supply.IslandCapacity)}."
-                : $"    STORAGE TOO SMALL: between deliveries the base uses about {Fmt(needed)}, island storage holds only {Fmt(supply.IslandCapacity)}, "
-                    + $"so it runs dry for about {Fmt((needed - supply.IslandCapacity) / supply.Used)} min each cycle. Add about {Fmt(needed - supply.IslandCapacity)} of storage"
-                    + (shipLimited ? ", or more ships." : ", or more mine / oil rig output (more ships won't shorten the wait)."));
+            text.AppendLine(!plan.StorageTooSmall
+                ? $"    Storage OK: until the next ship arrives the base uses about {Fmt(plan.Needed)}, island storage holds {Fmt(supply.IslandCapacity)}."
+                : $"    STORAGE TOO SMALL: until the next ship arrives the base uses about {Fmt(plan.Needed)}, island storage holds only {Fmt(supply.IslandCapacity)}, "
+                    + $"so it runs dry for about {Fmt((plan.Needed - supply.IslandCapacity) / supply.Used)} min each cycle. Add about {Fmt(plan.Needed - supply.IslandCapacity)} of storage"
+                    + (plan.Limit == ImportLimit.Mines ? ", or more mine / oil rig output (more ships won't shorten the wait)." : ", or more ships."));
         }
 
         if (supply.Hold > supply.IslandCapacity && supply.IslandCapacity > 0)
@@ -275,26 +297,5 @@ public static class ShipTools
             text.AppendLine($"    Note: a full load ({Fmt(supply.Hold)}) is more than island storage ({Fmt(supply.IslandCapacity)}), so the ship waits at the depot "
                 + "until there is room, which makes the round trip longer.");
         }
-    }
-
-    /// <summary>What one imported product needs and what its ships and mines can bring.</summary>
-    private sealed class ImportSupply
-    {
-        /// <summary>Use per minute.</summary>
-        public double Used { get; init; }
-
-        public double Stored { get; init; }
-
-        /// <summary>Storage on the island that holds it, depot modules included.</summary>
-        public double IslandCapacity { get; init; }
-
-        /// <summary>What the owned, running mines make per minute.</summary>
-        public double MineRate { get; init; }
-
-        /// <summary>Average hold per ship.</summary>
-        public double Hold { get; init; }
-
-        /// <summary>Average round trip in minutes.</summary>
-        public double RoundTrip { get; init; }
     }
 }

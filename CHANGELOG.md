@@ -62,6 +62,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **`check_imports` no longer blames a full oil rig**: a ship fills at once while the rig holds a load, so the trips
+  follow what the base uses; the rig sets the pace only once its stock is under a load (it now says when that will
+  be), and island storage is too small only when it does not last until the next ship. The fuel per minute follows
+  the same trips.
 - **`check_base` says why a product is running out**: RUNNING OUT's heading and the report's opening said "short
   last month and over the year", yet the list also holds products short in only one whose stock falls steadily (the
   trend). Both now name the two ways onto the list.
