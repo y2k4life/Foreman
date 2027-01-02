@@ -7,6 +7,24 @@ namespace Foreman.Advisor.Tests;
 public class VitalsCheckTests
 {
     [Fact]
+    public void MapLinkIsTheVitalsCardsShowOnMap()
+    {
+        var entities = new List<VitalsEntity> { new VitalsEntity { Id = 811 }, new VitalsEntity { Id = 812 } };
+
+        Assert.Equal("; MAP: http://127.0.0.1:3073/foreman/map?ids=811,812&vital=MAINTENANCE&product=Product_MechanicalParts",
+            VitalsCheck.MapSuffix("http://127.0.0.1:3073", entities, "MAINTENANCE", product: "Product_MechanicalParts"));
+        Assert.Equal("; MAP: http://127.0.0.1:3073/foreman/map?ids=5&vital=POWER&building=DieselGenerator",
+            VitalsCheck.MapSuffix("http://127.0.0.1:3073", new List<VitalsEntity> { new VitalsEntity { Id = 5 } }, "POWER", building: "DieselGenerator"));
+    }
+
+    [Fact]
+    public void NoBuildingsNoMapLink()
+    {
+        Assert.Equal("", VitalsCheck.MapSuffix("http://127.0.0.1:3073", null, "FOOD", product: "Product_Potato"));
+        Assert.Equal("", VitalsCheck.MapSuffix("http://127.0.0.1:3073", new List<VitalsEntity>(), "FOOD"));
+    }
+
+    [Fact]
     public void DefaultsSayNothing()
     {
         Assert.Null(VitalsCheck.SettingsText(VitalsSettings.Default));

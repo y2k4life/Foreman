@@ -69,14 +69,16 @@ internal sealed class VitalsCheck
             foreach (VitalsProvider provider in _vitals.Demands.Where(d => d.Area == row.Area).SelectMany(d => d.Providers)
                 .Where(p => p.Cause is not null && p.Level != VitalsLevel.Ok))
             {
-                text.AppendLine($"  {"",-12} {"",-8} -> {ProviderText(provider)}");
+                text.AppendLine($"  {"",-12} {"",-8} -> {ProviderText(provider)}" +
+                    MapSuffix(s_client.BaseUrl, provider.Fix?.Entities, row.Area, building: provider.Building));
             }
 
             // The supplies this row runs on that are running out, each with what stops and the one fix.
             foreach (VitalsSupply supply in _vitals.Demands.Where(d => d.Area == row.Area).SelectMany(d => d.Providers)
                 .SelectMany(p => p.Supplies).Where(s => s.Level != VitalsLevel.Ok))
             {
-                text.AppendLine($"  {"",-12} {"",-8} -> {SupplyText(supply)}");
+                text.AppendLine($"  {"",-12} {"",-8} -> {SupplyText(supply)}" +
+                    MapSuffix(s_client.BaseUrl, supply.Fix?.Entities, row.Area, product: supply.Product));
             }
         }
 
@@ -87,6 +89,33 @@ internal sealed class VitalsCheck
         }
 
         return text.ToString();
+    }
+
+    /// <summary>
+    /// "; MAP: http://127.0.0.1:3073/foreman/map?ids=811,812&amp;vital=MAINTENANCE&amp;product=Product_MechanicalParts": the
+    /// dashboard's Show on map for the buildings the fix names, the same link as the Vitals card's (<c>vitalsMapHref</c>
+    /// in <c>map-link.ts</c>), so the player goes from the chat straight to them; empty when the fix names none.
+    /// </summary>
+    internal static string MapSuffix(string baseUrl, IReadOnlyCollection<VitalsEntity>? entities, string area, string? product = null,
+        string? building = null)
+    {
+        if (entities is not { Count: > 0 })
+        {
+            return "";
+        }
+
+        var url = new StringBuilder($"{baseUrl}/foreman/map?ids={string.Join(",", entities.Select(e => e.Id))}&vital={Uri.EscapeDataString(area)}");
+        if (product is not null)
+        {
+            url.Append("&product=").Append(Uri.EscapeDataString(product));
+        }
+
+        if (building is not null)
+        {
+            url.Append("&building=").Append(Uri.EscapeDataString(building));
+        }
+
+        return "; MAP: " + url;
     }
 
     /// <summary>"Diesel generator WATCH because Diesel generator (2 of 3) paused: 1 of 3 working; ...; FIX: unpause 2 ..."</summary>

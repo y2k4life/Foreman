@@ -235,6 +235,7 @@ public static class LiveTools
         "It starts with a VITALS table: the things that start a death spiral (power, maintenance, fuel, workers, " +
         "food, health, Unity, housing, needs, waste), always the same rows, each CRITICAL / WATCH / OK from what is happening now and from when it runs out at its trend, " +
         "in real minutes at the game's measured speed (WATCH under 60, CRITICAL under 30). " +
+        "A line in trouble ends with 'MAP: <url>', the dashboard's map with those buildings lit: give it to the player as a link. " +
         "Use this for 'check my base'. Report the VITALS rows in the order given, with their verdicts, before the details; " +
         "check_settlement has the food, health and Unity detail.")]
     public static async Task<string> CheckBase(DataStore store)
