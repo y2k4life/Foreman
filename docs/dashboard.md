@@ -100,6 +100,16 @@ show notifications after one allow: **Settings → This browser → Turn on soun
 With several dashboard tabs open, one of them plays the sound; all show the same pop-ups. The alert list (the bell)
 is kept in your browser.
 
+The **Settings** page starts with one choice, **How much do you want to hear?**: **Calm** (Watch 30 and Critical 15
+minutes, fewer pop-ups, the same row again after 15 minutes), **Normal** (the defaults) or **Strict** (120 and 60,
+a pop-up for every Watch, again after 3 minutes). Under it, **With these settings, now** shows which Vitals rows
+would alert with those numbers before you save, and greys the ones they take off the list. Volume, muted rows and
+the on/off switches are yours: a preset leaves them alone.
+
+Watch and Critical are real minutes: a clock on your desk. Under each, the page says what that is in the game's
+calendar at the speed the game really runs (at a true 1× one game day is 2 seconds and one game month one minute;
+a big base can run slower than the speed button), with a table of a day, a month and a year in real time.
+
 Every alert setting is kept in the save, in Foreman's mod settings, and explained on the **Settings** page: when a row
 turns yellow (60 real minutes by default) and red (30), whether alerts come at all, what a red row does (pop-up,
 sound, volume, notification), which other changes make a pop-up, how often a row may alert again, and the muted
