@@ -15,14 +15,18 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { useLayout, useMachineDetail, useNetwork, useTerrain, useVitals } from "@/hooks/use-coi"
+import { useGameData, useLayout, useMachineDetail, useNames, useNetwork, useTerrain, useVitals } from "@/hooks/use-coi"
 import { FULL, LOW, MACHINE_STATUS_LABEL, fmt, machineStatusOf, readableId, type MachineStatus } from "@/lib/coi/derive"
 import { findVitalsContext, mapModeOf, vitalsMapHref, type MapMode, type VitalsMapContext } from "@/lib/coi/map-link"
+import { PANEL_PARAM, type PanelItem } from "@/lib/coi/panel-trail"
+import { outputsByRecipe, productsMade } from "@/lib/coi/recipe-outputs"
 import type { LayoutBuilding, LayoutKind, LayoutTransport, MachineDetail, TerrainCell, VitalsLevel } from "@/lib/coi/types"
 import { cn } from "@/lib/utils"
 
+import { usePanel } from "./detail-panel"
 import { LiveState } from "./live-state"
 import type { MapFocus, MapSelection, Rgba } from "./map-deck"
+import { PANEL_LINK } from "./node-link"
 import { OreCells, OreTotals, TERRAIN_OFF, TerrainLegend, TerrainSelect, useTerrainChoice, writeTerrain } from "./map-terrain"
 import { oresOf } from "./terrain-shared"
 
@@ -109,7 +113,12 @@ export function MapView() {
   const { resolvedTheme } = useTheme()
   const params = useSearchParams()
   const router = useRouter()
-  const key = params.toString()
+  // The map's own view from the URL; the side panel's ?panel= is left out, so opening a panel never moves the map.
+  const key = useMemo(() => {
+    const own = new URLSearchParams(params.toString())
+    own.delete(PANEL_PARAM)
+    return own.toString()
+  }, [params])
   const mode = useMemo<MapMode>(() => mapModeOf(new URLSearchParams(key)), [key])
   const { data: vitals } = useVitals()
   const context = mode.kind === "vitals" ? findVitalsContext(vitals, mode) : undefined
@@ -715,24 +724,60 @@ function Details({
   onVitals?: string
   onClose: () => void
 }) {
+  const { open } = usePanel()
+  const names = useNames()
+  const { data: gameData } = useGameData()
+  const byRecipe = useMemo(() => outputsByRecipe(gameData?.recipes), [gameData])
   if (!selected) {
     return <div className="rounded-lg border p-3 text-sm text-muted-foreground">Click a building or belt to see its details.</div>
   }
   const rows: [string, React.ReactNode][] = []
+  // The building's own panel: a machine opens its group (building and recipes), a storage its storage panel.
+  let item: PanelItem | undefined
   if (selected.type === "building") {
     const b = selected.item
+    if (b.kind === "machine") item = { kind: "machine", building: b.building, recipes: b.recipes ?? [], name: b.name }
+    if (b.kind === "storage") item = { kind: "storage", id: b.id, name: b.title ?? b.name }
     rows.push(["Building", b.title ? `${b.name}` : b.building])
     rows.push(["Tiles", `x ${b.minX}..${b.maxX}, y ${b.minY}..${b.maxY}`])
     rows.push(["Size", `${b.maxX - b.minX + 1} × ${b.maxY - b.minY + 1}, height ${b.z}`])
     rows.push(["Rotation", `${b.rotation}°${b.reflected ? ", mirrored" : ""}`])
-    if (b.recipes?.length) rows.push(["Recipes", b.recipes.map(readableId).join(", ")])
+    const made = productsMade(b.recipes ?? [], byRecipe)
+    if (made.length) {
+      rows.push([
+        "Makes",
+        <span key="makes" className="flex flex-wrap gap-x-2">
+          {made.map((id) => (
+            <button key={id} type="button" className={PANEL_LINK} onClick={() => open({ kind: "product", id, name: names(id) })}>
+              {names(id)}
+            </button>
+          ))}
+        </span>,
+      ])
+    } else if (b.recipes?.length) rows.push(["Recipes", b.recipes.map(readableId).join(", ")])
     if (onVitals) rows.push(["On Vitals", onVitals])
     if (status) rows.push(["Status", STATUS_LABEL[status]])
     if (machine?.lastMonth) {
       const t = machine.lastMonth
       rows.push(["Last month", `${fmt(t.working, 0)}% working, ${fmt(t.missingInput, 0)}% missing input, ${fmt(t.fullOutput, 0)}% output full`])
     }
-    if (fill) rows.push(["Stored", `${fill.product ? readableId(fill.product.replace(/^Product_/, "")) + ": " : ""}${fmt(fill.quantity, 0)} / ${fmt(fill.capacity, 0)}`])
+    if (fill) {
+      const product = fill.product
+      rows.push([
+        "Stored",
+        <span key="stored">
+          {product && (
+            <>
+              <button type="button" className={PANEL_LINK} onClick={() => open({ kind: "product", id: product, name: names(product) })}>
+                {names(product)}
+              </button>
+              {": "}
+            </>
+          )}
+          {fmt(fill.quantity, 0)} / {fmt(fill.capacity, 0)}
+        </span>,
+      ])
+    }
   } else {
     const t = selected.item
     const first = t.pivots[0]
@@ -747,7 +792,14 @@ function Details({
     <div className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
       <div className="flex items-start justify-between gap-2">
         <span className="font-medium">
-          {title} <span className="text-muted-foreground">({selected.item.id})</span>
+          {item ? (
+            <button type="button" className={PANEL_LINK} onClick={() => open(item)}>
+              {title}
+            </button>
+          ) : (
+            title
+          )}{" "}
+          <span className="text-muted-foreground">({selected.item.id})</span>
         </span>
         <Button size="icon" variant="ghost" className="size-6" onClick={onClose} aria-label="Clear selection">
           <XIcon />
