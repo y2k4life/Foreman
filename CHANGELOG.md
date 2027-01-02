@@ -10,6 +10,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Map links from the Foreman Advisor**: in the VITALS table of `check_base` and `check_settlement`, each building
+  or supply in trouble ends with a link to the dashboard's map with those buildings lit, the same as the Vitals card's
+  Show on map.
 - **World map**: the World page draws the game's world map in its own layout, so "Location 47" is easy to find in the
   game: every revealed location where the game draws it, the routes between them and your ship, each with the icon
   the game's pin shows and a colour for its state (repaired, to repair, an enemy by the battle verdict). Click a
