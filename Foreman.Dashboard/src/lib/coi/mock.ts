@@ -323,15 +323,20 @@ const WIRES: Wire[] = [
   [1686, 1639], [1636, 1640], [1639, 1697], [1640, 1697], [1686, 1636], [352, 84], [352, 1102],
 ]
 
+/** Belts placed but not built yet: the ports are joined, nothing moves. */
+const PLACED: Wire[] = [[142, 573]]
+
 function network(): Network {
   const byId = new Map(NODES.map((n) => [n.id, structuredClone(n)]))
-  for (const [from, to] of WIRES) {
+  for (const [from, to] of [...WIRES, ...PLACED]) {
+    const built = !PLACED.some(([f, t]) => f === from && t === to)
     const a = byId.get(from)!
     const b = byId.get(to)!
     const out = a.kind === "storage" ? "any" : "output"
     const inp = b.kind === "storage" ? "any" : "input"
-    a.ports.push({ name: String.fromCharCode(65 + a.ports.length), type: out, to: [{ id: to, port: "A", type: inp }], from: [] })
-    b.ports.push({ name: String.fromCharCode(65 + b.ports.length), type: inp, to: [], from: [{ id: from, port: "A", type: out }] })
+    const mark = built ? {} : { built: false }
+    a.ports.push({ name: String.fromCharCode(65 + a.ports.length), type: out, to: [{ id: to, port: "A", type: inp, ...mark }], from: [] })
+    b.ports.push({ name: String.fromCharCode(65 + b.ports.length), type: inp, to: [], from: [{ id: from, port: "A", type: out, ...mark }] })
   }
   const end = (id: number) => ({ id, port: "A", type: "input" })
   const balancers: Balancer[] = [

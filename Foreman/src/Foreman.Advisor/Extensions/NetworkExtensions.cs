@@ -19,7 +19,11 @@ internal static class NetworkExtensions
 
         public double FillPct => node.StorageCapacity > 0 ? 100 * node.Stored / node.StorageCapacity : 0;
 
+        /// <summary>Any belt or pipe placed on its ports, built or not.</summary>
         public bool HasLinks => node.Ports.Any(port => port.To.Count > 0 || port.From.Count > 0);
+
+        /// <summary>False while the building itself is placed but not built.</summary>
+        public bool IsBuilt => node.Built != false;
     }
 
     extension(BalancerInfo balancer)

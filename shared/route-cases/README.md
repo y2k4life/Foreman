@@ -12,6 +12,8 @@ and written with both the Foreman writer and Newtonsoft, which must give the sam
 - `vitals_inputs.json` is made up from numbers seen in game (the Maintenance I chain up to Iron, a rain-fed food, Coal
   dug by excavators): the route was added after the answers were taken.
 - `buildings_detail_true.json`: the first machine's `months` and `years` are made up (added with the route change).
+- `network.json`: the first node and the first link end it sends to are marked `built: false` by hand (added with the
+  route change: placed, not built yet).
 - `world.json`: locations 22 (unexplored, enemy known), 23 (unexplored, not scanned: no site, no loot) and 24 (hidden: id and
   state only) are made up for the rule that the route shows only what the game's world map shows.
 - `settings.json` is made up from `config.json` (all 15 settings, `redMinutes` and `mutedRows` changed) plus a decimal setting (`zScale`) Foreman does

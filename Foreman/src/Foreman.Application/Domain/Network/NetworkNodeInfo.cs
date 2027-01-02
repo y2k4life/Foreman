@@ -12,6 +12,9 @@ public sealed class NetworkNodeInfo
 
     public string Kind { get; set; } = "";
 
+    /// <summary>False while the building is placed but not built yet; left out once built.</summary>
+    public bool? Built { get; set; }
+
     public string? Title { get; set; }
 
     public List<string>? Recipes { get; set; }

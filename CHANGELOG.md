@@ -62,6 +62,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **A belt or pipe placed but not built yet is no longer a working link**: the game joins the ports when it is
+  placed, so `/network` walked through it as if goods moved. Links now carry `built: false` when they pass something
+  not built yet (buildings too); the Foreman Advisor says "placed, not built yet: to …" instead of counting it as a
+  link or saying "not connected", and a storage's panel lists it apart from Fed by / Feeds.
 - **`check_imports` no longer blames a full oil rig**: a ship fills at once while the rig holds a load, so the trips
   follow what the base uses; the rig sets the pace only once its stock is under a load (it now says when that will
   be), and island storage is too small only when it does not last until the next ship. The fuel per minute follows

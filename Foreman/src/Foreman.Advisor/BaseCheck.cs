@@ -648,7 +648,8 @@ internal sealed class BaseCheck
     private string FullStoragesText(List<NetworkNodeInfo> full) => string.Join("; ", full.Select(s =>
     {
         var onward = Network!.Downstream(s).Select(n => n.Label).ToList();
-        return $"{s.Label} full, feeds {(onward.Count > 0 ? string.Join(", ", onward) : "nothing connected: trucks only")}";
+        string placed = Network.PlacedNote(s, downstream: true);
+        return $"{s.Label} full, feeds {(onward.Count > 0 ? string.Join(", ", onward) : placed.Length > 0 ? $"nothing yet ({placed}): trucks only until then" : "nothing connected: trucks only")}";
     }));
 
     /// <summary>Short in only one of last month and the year: no countdown, just what each period says.</summary>
@@ -803,12 +804,19 @@ internal sealed class BaseCheck
         }
 
         var linked = machines.SelectMany(m => downstream ? Network.Downstream(m) : Network.Upstream(m)).Distinct().ToList();
-        int unconnected = machines.Count(m => !(downstream ? Network.Downstream(m) : Network.Upstream(m)).Any());
+        var notLinked = machines.Where(m => !(downstream ? Network.Downstream(m) : Network.Upstream(m)).Any()).ToList();
+        var waiting = notLinked.Where(m => Network.PlacedNote(m, downstream).Length > 0).ToList();
+        int unconnected = notLinked.Count - waiting.Count;
         var parts = linked.Select(n => Network.Describe(n, _data)
             + (n.IsStorage && n.FillPct >= 95 ? " <- FULL" : n.IsStorage && n.Stored == 0 ? " <- EMPTY" : "")).ToList();
         if (unconnected > 0)
         {
             parts.Add($"{unconnected} of {machines.Count} not connected {(downstream ? "onward" : "to a supply")}: trucks only");
+        }
+
+        foreach (NetworkNodeInfo m in waiting)
+        {
+            parts.Add($"{m.Label} {Network.PlacedNote(m, downstream)} (trucks only until it is)");
         }
 
         return string.Join("; ", parts);

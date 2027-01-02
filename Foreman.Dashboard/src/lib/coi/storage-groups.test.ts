@@ -10,6 +10,8 @@ const storage = (id: number, building: string, product: string | undefined, quan
   status,
   fedBy: [],
   feeds: [],
+  placedFrom: [],
+  placedTo: [],
   trucksOnly: true,
 })
 
