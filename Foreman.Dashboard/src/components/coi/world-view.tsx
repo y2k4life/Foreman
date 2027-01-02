@@ -66,7 +66,6 @@ export function WorldView() {
   const sorted = useSorted(rows, LOCATION_COLUMNS)
   const enemies = visible.filter((l) => l.enemy)
   const toRepair = visible.filter((l) => l.site?.repaired === false)
-  const hiddenSites = hidden.filter((l) => l.site)
 
   return (
     <>
@@ -100,8 +99,8 @@ export function WorldView() {
           loading={!data}
           label="Not revealed"
           value={hidden.length}
-          headline={hiddenSites.length ? `${hiddenSites.length} hold a site` : "Nothing more to find"}
-          detail="Explore nearby locations to reveal them"
+          headline={hidden.length ? "Explore nearby locations" : "Nothing more to find"}
+          detail="What they hold shows once explored or scanned by radar"
         />
       </SectionCards>
       <Section>
@@ -155,11 +154,6 @@ export function WorldView() {
                     </TableBody>
                   </Table>
                 </div>
-                {hiddenSites.length > 0 && (
-                  <p className="text-sm text-muted-foreground">
-                    Still hidden: {summarize(hiddenSites.map((l) => siteName(l.site!, names)))}. Explore the locations next to the ones you know to find them.
-                  </p>
-                )}
               </CardContent>
             </Card>
           </div>
@@ -167,12 +161,6 @@ export function WorldView() {
       </Section>
     </>
   )
-}
-
-function summarize(items: string[]) {
-  const counts = new Map<string, number>()
-  for (const i of items) counts.set(i, (counts.get(i) ?? 0) + 1)
-  return [...counts.entries()].map(([k, n]) => `${n}× ${k}`).join(", ")
 }
 
 function ShipCard({ ship: s, names }: { ship: MainShip; names: Names }) {

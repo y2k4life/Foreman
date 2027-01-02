@@ -220,7 +220,8 @@ what one more ship would change.
 
 The main ship, map locations, enemies (your battle score against theirs) and what repairs cost. The game's battle
 score assumes a full hull, so World takes the damage off (about 1 point per 20 HP missing) and says **Repair first**
-when a full hull would change the verdict.
+when a full hull would change the verdict. It shows only what the game's own world map shows, so nothing is given
+away before you explore: a site once explored or scanned by radar, an enemy once the game knows it.
 
 ## Your own tools
 

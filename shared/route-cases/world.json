@@ -1,5 +1,5 @@
 {
- "note": "times in game months; hidden locations only show what kind of site they hold",
+ "note": "times in game months; only what the game's world map shows: no site on a hidden location, a site on an unexplored one once radar has scanned it, an enemy once it is known",
  "homeId": 1,
  "ship": {
   "id": 3,
@@ -103,14 +103,32 @@
    "name": "Location 47",
    "state": "NotExplored",
    "enemy": {
-    "known": false
+    "known": true,
+    "battleScore": 340,
+    "hp": 2600,
+    "ships": 2
    },
-   "hasLoot": true,
+   "hasLoot": false,
    "roundTrip": {
     "distance": 1275,
     "months": 6.1,
     "fuel": 72
    }
+  },
+  {
+   "id": 23,
+   "name": "Location 65",
+   "state": "NotExplored",
+   "hasLoot": false,
+   "roundTrip": {
+    "distance": 1410,
+    "months": 6.74,
+    "fuel": 76
+   }
+  },
+  {
+   "id": 24,
+   "state": "Hidden"
   }
  ]
 }

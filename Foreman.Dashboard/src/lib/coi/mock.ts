@@ -573,7 +573,7 @@ function world(): World {
         hasLoot: true,
         roundTrip: { distance: 8, months: 8.8, fuel: 64 },
       },
-      { id: 15, state: "Hidden", site: { kind: "mine", name: "Quartz mine", product: "Product_Quartz" } },
+      { id: 15, state: "Hidden" },
     ],
   }
 }

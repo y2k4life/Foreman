@@ -184,7 +184,8 @@ public static class BaseTools
         "World map and main ship in the running game. The ship: status, where it is, HP, fuel, crew, battle score, " +
         "weapons and parts. Locations: explored or not, what is there (mine / oil rig with product, output and Unity " +
         "cost, cargo ship wreck, settlement), repair cost, a known enemy's battle score against the ship's, and the " +
-        "round trip from home. Hidden locations only say what kind of site they hold. 'product' filters to one product.")]
+        "round trip from home. Only what the game's world map shows: nothing about hidden locations, the site of an " +
+        "unexplored one once radar has scanned it, enemies once known. 'product' filters to one product.")]
     public static async Task<string> LiveWorld(DataStore store,
         [Description("Optional product ID or name: only locations with a mine or oil rig for it")] string? product = null)
     {
@@ -233,7 +234,6 @@ public static class BaseTools
             if (only != null)
             {
                 locations = locations.Where(location => location.Site?.Product == only).ToList();
-                hidden = hidden.Where(location => location.Site?.Product == only).ToList();
             }
 
             text.AppendLine($"LOCATIONS you can see ({locations.Count}):");
@@ -242,12 +242,9 @@ public static class BaseTools
                 text.AppendLine("  " + LocationLine(location, data, ship));
             }
 
-            if (hidden.Count > 0)
+            if (hidden.Count > 0 && only == null)
             {
-                var kinds = hidden.Select(location => location.Site).OfType<SiteInfo>()
-                    .GroupBy(site => SiteKind(site, data)).Select(group => $"{group.Count()} x {group.Key}").ToList();
-                text.AppendLine($"NOT REVEALED YET: {hidden.Count} locations" + (kinds.Count > 0 ? $", holding {string.Join(", ", kinds)}" : "")
-                    + ". Explore nearby locations with the main ship to reveal them.");
+                text.AppendLine($"NOT REVEALED YET: {hidden.Count} locations. Explore nearby locations with the main ship to reveal them.");
             }
 
             return text.ToString();

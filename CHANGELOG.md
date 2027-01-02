@@ -62,6 +62,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **No more spoilers on World**: Foreman showed what the game keeps for exploring: the sites of hidden locations
+  ("Still hidden: 1× Quartz mine"), the site and loot of unexplored ones, and enemies the game does not know yet.
+  The `/world` route, World and the Foreman Advisor's `live_world` now show only what the game's own world map
+  shows: a site once explored or scanned by radar, loot as the game's treasure icon, an enemy once known.
 - **A damaged main ship no longer "should win"**: the game's battle score counts the ship at full HP. World and the
   Foreman Advisor's `live_world` now judge each enemy with the damage taken off (HP counts as HP ÷ 20 in the score),
   say "repair first" when a full hull would change the verdict, and "repair to sail" below the HP the ship needs to
