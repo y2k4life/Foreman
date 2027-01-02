@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import { OrthographicView, type OrthographicViewState, type PickingInfo } from "@deck.gl/core"
-import { PathLayer, PolygonLayer, TextLayer } from "@deck.gl/layers"
+import { IconLayer, PathLayer, PolygonLayer, ScatterplotLayer, TextLayer } from "@deck.gl/layers"
 import DeckGL from "@deck.gl/react"
 
 import type { LayoutBuilding, LayoutTransport, MineTowerArea, Terrain, TerrainCell } from "@/lib/coi/types"
@@ -32,6 +32,17 @@ const labelSize = (b: LayoutBuilding) => {
   const h = b.maxY - b.minY + 1
   return Math.min(Math.min(w, h) * 0.28, (w * 0.9) / (Math.max(1, (b.title ?? b.name).length) * GLYPH_WIDTH))
 }
+// The game's icon for what a box is (a storage's product, a machine's building): once it is this many pixels, about
+// where a name does not fit yet, so colour only far out, the icon at middle zoom, the name under it close up.
+const ICON_MIN_PX = 14
+// Large enough that an icon keeps growing with its box while zooming in, instead of stopping early and looking smaller
+// and smaller inside it.
+const ICON_MAX_PX = 72
+const iconSize = (b: LayoutBuilding) => Math.min(b.maxX - b.minX + 1, b.maxY - b.minY + 1) * 0.42
+// The corner mark that says a problem without colour (WCAG 1.4.1): once it is this many pixels.
+const MARK_MIN_PX = 7
+const markSize = (b: LayoutBuilding) => Math.min(b.maxX - b.minX + 1, b.maxY - b.minY + 1) * 0.2
+const centre = (b: LayoutBuilding): [number, number] => [(b.minX + b.maxX + 1) / 2, (b.minY + b.maxY + 1) / 2]
 const BOX_MAX_ZOOM = 3.5 // fitting one small building should not fill the screen with it
 const PULSE_WIDTH = 10 // pixels: the outline of ringed buildings when they arrive, shrinking back to RING_WIDTH
 const RING_WIDTH = 3
@@ -63,6 +74,8 @@ export function MapDeck({
   ore,
   markedCell,
   onFit,
+  iconOf,
+  markOf,
 }: {
   buildings: LayoutBuilding[]
   transports: LayoutTransport[]
@@ -87,6 +100,10 @@ export function MapDeck({
   markedCell?: TerrainCell
   /** The fit button: the same as the caller's own fit (the whole base). */
   onFit: () => void
+  /** The game icon's URL for a building (a storage's product, a machine's building), or none. */
+  iconOf?: (b: LayoutBuilding) => string | undefined
+  /** The problem mark for a building (! cannot work, ↓ starved, ■ output full), or none. */
+  markOf?: (b: LayoutBuilding) => string | undefined
 }) {
   const box = useRef<HTMLDivElement>(null)
   const zoomHint = useCtrlZoom(box)
@@ -137,6 +154,19 @@ export function MapDeck({
   const selectedId = selected?.item.id
   const maxOre = useMemo(() => (terrain ? maxOreOf(terrain, ore) : 1), [terrain, ore])
   const zoom = typeof viewState.zoom === "number" ? viewState.zoom : 0
+
+  const scale = 2 ** zoom
+  const named = (b: LayoutBuilding) => (b.kind === "machine" || b.kind === "storage") && labelSize(b) * scale >= LABEL_MIN_PX
+  const iconShown = (b: LayoutBuilding) => (b.kind === "machine" || b.kind === "storage") && !!iconOf?.(b) && iconSize(b) * scale >= ICON_MIN_PX
+  const withLabel = buildings.filter(named)
+  const withIcon = buildings.filter(iconShown)
+  const withMark = markOf ? buildings.filter((b) => !!markOf(b) && markSize(b) * scale >= MARK_MIN_PX) : []
+  // Above the name when the name shows, else in the middle.
+  const iconPosition = (b: LayoutBuilding): [number, number] => {
+    const [x, y] = centre(b)
+    return named(b) ? [x, y + (b.maxY - b.minY + 1) * 0.12] : [x, y]
+  }
+  const disc: Rgba = labelColor[0] > 128 ? [24, 24, 27, 225] : [255, 255, 255, 235]
 
   const layers = [
     terrain &&
@@ -212,12 +242,63 @@ export function MapDeck({
         lineWidthUnits: "pixels",
         updateTriggers: { getLineColor: [labelColor] },
       }),
+    // The icon on a neutral disc, so a full-colour game icon does not fight the status colour around it (figure and ground).
+    new ScatterplotLayer<LayoutBuilding>({
+      id: "icon-discs",
+      data: withIcon,
+      getPosition: iconPosition,
+      getRadius: (b) => iconSize(b) * 0.62,
+      radiusUnits: "common",
+      radiusMaxPixels: ICON_MAX_PX * 0.62,
+      getFillColor: (b) => (ringed && ringed.size > 0 && !ringed.has(b.id) ? [disc[0], disc[1], disc[2], 90] : disc),
+      updateTriggers: { getPosition: [zoom], getFillColor: [disc, ringed] },
+    }),
+    new IconLayer<LayoutBuilding>({
+      id: "icons",
+      data: withIcon,
+      getPosition: iconPosition,
+      getIcon: (b) => {
+        const url = iconOf!(b)!
+        return { id: url, url, width: 128, height: 128 }
+      },
+      getSize: (b) => iconSize(b) * 0.9,
+      sizeUnits: "common",
+      sizeMaxPixels: ICON_MAX_PX * 0.9,
+      getColor: (b) => [255, 255, 255, ringed && ringed.size > 0 && !ringed.has(b.id) ? 80 : 255],
+      updateTriggers: { getPosition: [zoom], getColor: [ringed] },
+    }),
+    new TextLayer<LayoutBuilding>({
+      id: "marks",
+      data: withMark,
+      getPosition: (b) => {
+        const m = Math.min(markSize(b), 14 / 2 ** zoom)
+        return [b.minX + m * 1.1, b.maxY + 1 - m * 1.1]
+      },
+      getText: (b) => markOf!(b)!,
+      getSize: markSize,
+      sizeUnits: "common",
+      sizeMaxPixels: 14,
+      getColor: [255, 255, 255, 255],
+      background: true,
+      getBackgroundColor: [0, 0, 0, 190],
+      backgroundPadding: [3, 1],
+      characterSet: "auto",
+      fontFamily: "system-ui, sans-serif",
+      fontWeight: 700,
+      getTextAnchor: "middle",
+      getAlignmentBaseline: "center",
+      updateTriggers: { getPosition: [zoom] },
+    }),
     new TextLayer<LayoutBuilding>({
       id: "labels",
       // Only names that fit at this zoom, the ringed buildings too: too small to read is noise, and the list beside the
       // map names them.
-      data: buildings.filter((b) => (b.kind === "machine" || b.kind === "storage") && labelSize(b) * 2 ** zoom >= LABEL_MIN_PX),
-      getPosition: (b) => [(b.minX + b.maxX + 1) / 2, (b.minY + b.maxY + 1) / 2],
+      data: withLabel,
+      // Under the icon when it shows, else in the middle.
+      getPosition: (b) => {
+        const [x, y] = centre(b)
+        return iconShown(b) ? [x, y - (b.maxY - b.minY + 1) * 0.24] : [x, y]
+      },
       getText: (b) => b.title ?? b.name,
       getSize: labelSize,
       sizeUnits: "common",
@@ -229,7 +310,7 @@ export function MapDeck({
       fontWeight: 600,
       getTextAnchor: "middle",
       getAlignmentBaseline: "center",
-      updateTriggers: { getColor: [labelColor, ringed] },
+      updateTriggers: { getColor: [labelColor, ringed], getPosition: [zoom] },
     }),
   ]
 
