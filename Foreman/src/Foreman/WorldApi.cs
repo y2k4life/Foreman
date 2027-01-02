@@ -107,39 +107,41 @@ internal sealed class WorldApi
         };
     }
 
+    /// <summary>
+    /// A location as the game's own world map shows it, nothing more, so Foreman never scouts for the player
+    /// (<c>WorldMapWindow.setLocationIcon</c>, 0.8.9): a hidden location is only there; an unexplored one shows its site
+    /// once radar has scanned it, and loot only as a treasure on a scanned one; an enemy once it is known.
+    /// </summary>
     private LocationInfo DescribeLocation(WorldMapLocation loc)
     {
-        bool hidden = loc.State == WorldMapLocationState.Hidden;
         var info = new LocationInfo
         {
             Id = loc.Id.Value,
-            Name = hidden ? null : loc.Name,
             State = loc.State.ToString(),
         };
-        if (loc.Entity.HasValue)
-        {
-            IWorldMapEntity entity = loc.Entity.Value;
-            info.Site = DescribeSite(entity, brief: hidden);
-        }
-        else if (loc.EntityProto.HasValue && !hidden)
-        {
-            info.Site = new SiteInfo { Kind = "other", Name = loc.EntityProto.Value.Strings.Name.TranslatedString };
-        }
-
-        if (hidden)
+        if (loc.State == WorldMapLocationState.Hidden)
         {
             return info;
         }
 
-        if (loc.Enemy.HasValue)
+        info.Name = loc.Name;
+        bool explored = loc.State == WorldMapLocationState.Explored;
+        bool siteKnown = explored || loc.IsScannedByRadar;
+        if (siteKnown && loc.Entity.HasValue)
         {
-            bool known = loc.IsEnemyKnown || loc.IsScannedByRadar || loc.State == WorldMapLocationState.Explored;
-            info.Enemy = known
-                ? new EnemyInfo { Known = true, BattleScore = loc.Enemy.Value.GetBattleScore(), Hp = loc.Enemy.Value.GetHpSum(), Ships = loc.Enemy.Value.Entities.Count }
-                : new EnemyInfo { Known = false };
+            info.Site = DescribeSite(loc.Entity.Value);
+        }
+        else if (siteKnown && loc.EntityProto.HasValue)
+        {
+            info.Site = new SiteInfo { Kind = "other", Name = loc.EntityProto.Value.Strings.Name.TranslatedString };
         }
 
-        info.HasLoot = loc.Loot.HasValue;
+        if (loc.Enemy.HasValue && (loc.IsEnemyKnown || explored))
+        {
+            info.Enemy = new EnemyInfo { Known = true, BattleScore = loc.Enemy.Value.GetBattleScore(), Hp = loc.Enemy.Value.GetHpSum(), Ships = loc.Enemy.Value.Entities.Count };
+        }
+
+        info.HasLoot = loc.Loot.HasValue && (explored || (loc.IsScannedByRadar && loc.Loot.Value.IsTreasure));
         if (_fleet.HasValue && _fleet.Value.ComputeRoundtripPathAndCosts(loc.Id, out int distance, out RelGameDate duration, out Quantity fuel))
         {
             info.RoundTrip = new TripInfo { Distance = distance, Months = Round(duration.TotalDays / 30.0), Fuel = fuel.Value };
@@ -148,7 +150,7 @@ internal sealed class WorldApi
         return info;
     }
 
-    private static SiteInfo DescribeSite(IWorldMapEntity entity, bool brief)
+    private static SiteInfo DescribeSite(IWorldMapEntity entity)
     {
         var site = new SiteInfo
         {
@@ -159,11 +161,6 @@ internal sealed class WorldApi
         if (entity is WorldMapMine mine)
         {
             site.Product = mine.Product.Id.Value;
-        }
-
-        if (brief)
-        {
-            return site;
         }
 
         site.Title = entity.GetTitle();
