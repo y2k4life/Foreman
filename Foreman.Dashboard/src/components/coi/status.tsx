@@ -119,11 +119,12 @@ const STORAGE: Record<StorageStatus, { label: string; tone?: Tone; icon: LucideI
   ok: { label: "OK", icon: CircleCheckIcon },
 }
 
-export function StorageBadge({ status }: { status: StorageStatus }) {
+/** A storage's state; with a count, how many storages of a group are in it ("2 Full"). */
+export function StorageBadge({ status, count }: { status: StorageStatus; count?: number }) {
   const s = STORAGE[status]
   return (
     <StatusBadge icon={s.icon} tone={s.tone}>
-      {s.label}
+      {count != null ? `${count} ${s.label}` : s.label}
     </StatusBadge>
   )
 }

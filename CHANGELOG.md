@@ -10,6 +10,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Storages grouped by what they hold**, like Machines: one row per product (7 Coal storages are one row) with the
+  count, the total fill and how many are Full, Empty or Low. Click it for the group's panel: totals, the tier mix,
+  their belts' combined port limit, and each storage with its fill, what feeds it, what it feeds and a map pin.
+- **Storage panel**: click a storage in a group for how full it is, its tier's port limit a minute (400 to 3,600)
+  and power, its share of the product's stock, what feeds it and what it feeds (each opens in the panel), the
+  product's stock over the year and a map pin. A product's panel lists the storages it is **Stored in**, each with
+  its fill, and lights them on the map.
+
 - **Show on map** on the Vitals cards: one click opens the map with the buildings the card is about lit (the rest
   faded), what the card said kept in a banner, its supply chain to step along (each step lights its own buildings,
   "starts here" marks where the shortage begins) and a list with each building's own state. `/map?select=<id>` opens

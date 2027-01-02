@@ -31,3 +31,12 @@ test("a long trail keeps its first and last three crumbs", () => {
   assert.deepEqual(crumbsOf(trail), [{ item: "a", index: 0 }, "gap", { item: "d", index: 3 }, { item: "e", index: 4 }, { item: "f", index: 5 }])
   assert.equal(crumbsOf(["a", "b", "c", "d"]).length, 4)
 })
+
+test("a storage is the same storage by its id, whatever its name", () => {
+  const trail = trailAfter<PanelItem>([{ kind: "storage", id: 806, name: "Iron storage" }, { kind: "product", id: "Product_Iron", name: "Iron" }], {
+    kind: "storage",
+    id: 806,
+    name: "Storage",
+  })
+  assert.deepEqual(trail.map(panelKey), ["storage:806"])
+})

@@ -10,6 +10,8 @@ import { crumbsOf, panelKey, trailAfter, type PanelItem } from "@/lib/coi/panel-
 
 import { MachinePanel } from "./machine-panel"
 import { ProductPanel } from "./product-sheet"
+import { StorageGroupPanel } from "./storage-group-panel"
+import { StoragePanel } from "./storage-panel"
 
 type PanelApi = {
   /** Opens a thing from the page: a fresh trail. */
@@ -53,6 +55,8 @@ export function DetailPanelProvider({ children }: { children: ReactNode }) {
           {trail.length > 1 && <Trail trail={trail} onBack={() => setTrail((t) => t.slice(0, -1))} onJump={(i) => setTrail((t) => t.slice(0, i + 1))} />}
           {current?.kind === "product" && <ProductPanel key={panelKey(current)} product={current} onGo={go} />}
           {current?.kind === "machine" && <MachinePanel key={panelKey(current)} item={current} onGo={go} />}
+          {current?.kind === "storage" && <StoragePanel key={panelKey(current)} item={current} onGo={go} />}
+          {current?.kind === "storages" && <StorageGroupPanel key={panelKey(current)} item={current} onGo={go} />}
         </SheetContent>
       </Sheet>
     </PanelContext.Provider>

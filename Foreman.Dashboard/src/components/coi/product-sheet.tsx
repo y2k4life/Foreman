@@ -16,6 +16,7 @@ import type { VitalsLevel, VitalsSupply } from "@/lib/coi/types"
 import { cn } from "@/lib/utils"
 
 import { ProtoIcon } from "./proto-icon"
+import { StoredIn } from "./stored-in"
 import { Sources } from "./source-list"
 import { StatusBadge } from "./status"
 import { RANK, SupplyBlock } from "./supply-block"
@@ -88,6 +89,8 @@ export function ProductPanel({ product, onGo }: { product: ProductItem; onGo: (i
           onOpenMachine={(building, recipe, name) => onGo({ kind: "machine", building, recipes: recipe ? [recipe] : [], name })}
           emptyMade={supply?.cause ? <span className={LEVEL_TEXT[supply.level]}>{supply.cause}</span> : undefined}
         />
+
+        <StoredIn id={product.id} onGo={onGo} />
       </div>
     </>
   )
