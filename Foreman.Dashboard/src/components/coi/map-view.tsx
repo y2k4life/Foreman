@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
+import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useTheme } from "next-themes"
-import { ArrowLeftIcon, ChevronRightIcon, LocateFixedIcon, SearchIcon, XIcon } from "lucide-react"
+import { ArrowLeftIcon, ChevronRightIcon, SearchIcon, XIcon } from "lucide-react"
 
 import { Section } from "@/components/dashboard-shell"
 import { SectionCards, StatCard } from "@/components/section-cards"
@@ -17,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useGameData, useLayout, useMachineDetail, useNames, useNetwork, useTerrain, useVitals } from "@/hooks/use-coi"
 import { FULL, LOW, MACHINE_STATUS_LABEL, fmt, machineStatusOf, readableId, type MachineStatus } from "@/lib/coi/derive"
-import { findVitalsContext, mapModeOf, vitalsMapHref, type MapMode, type VitalsMapContext } from "@/lib/coi/map-link"
+import { findVitalsContext, groupMapHref, mapModeOf, vitalsMapHref, type MapMode, type VitalsMapContext } from "@/lib/coi/map-link"
 import { PANEL_PARAM, type PanelItem } from "@/lib/coi/panel-trail"
 import { outputsByRecipe, productsMade } from "@/lib/coi/recipe-outputs"
 import type { LayoutBuilding, LayoutKind, LayoutTransport, MachineDetail, TerrainCell, VitalsLevel } from "@/lib/coi/types"
@@ -53,13 +54,14 @@ const TRANSPORT_COLOR: Record<TransportKind, Rgba> = {
   pipe: [56, 189, 248, 230],
   molten: [249, 115, 22, 240],
 }
-// The dashboard's status palette (globals.css --status-*).
+// The dashboard's status palette (globals.css --status-*). Working is faint, so problems stand out (Von Restorff); a
+// storage's own states get their own hues, so each colour means one thing.
 const STATUS_COLOR: Record<MachineStatus | StorageStatus, Rgba> = {
-  ok: [10, 172, 35, 220],
+  ok: [10, 172, 35, 90],
   backedUp: [251, 179, 21, 230],
-  full: [251, 179, 21, 230],
+  full: [139, 92, 246, 230],
   starved: [241, 138, 89, 230],
-  low: [241, 138, 89, 230],
+  low: [236, 72, 153, 230],
   idle: [241, 138, 89, 150],
   cannotWork: [220, 60, 61, 240],
   paused: [120, 120, 130, 180],
@@ -296,10 +298,12 @@ export function MapView() {
   )
 
   const counts = useMemo(() => {
-    const problems = buildings.filter((b) => {
-      const s = statusOf(b)
-      return s === "starved" || s === "backedUp" || s === "cannotWork" || s === "idle"
-    }).length
+    const problems = buildings
+      .filter((b) => {
+        const s = statusOf(b)
+        return s === "starved" || s === "backedUp" || s === "cannotWork" || s === "idle"
+      })
+      .map((b) => b.id)
     return {
       machines: buildings.filter((b) => b.kind === "machine").length,
       storages: buildings.filter((b) => b.kind === "storage").length,
@@ -338,9 +342,17 @@ export function MapView() {
         <StatCard
           loading={!data || !detail}
           label="Need a look"
-          value={counts.problems}
+          value={counts.problems.length}
           headline="Starved, output full or cannot work"
-          detail="Last month, colored on the map in status mode"
+          detail={
+            counts.problems.length > 0 ? (
+              <Link className={PANEL_LINK} href={groupMapHref(counts.problems, "Need a look")} scroll={false}>
+                Light them on the map
+              </Link>
+            ) : (
+              "Last month, none"
+            )
+          }
         />
       </SectionCards>
       <Section>
@@ -348,7 +360,7 @@ export function MapView() {
           <Card>
             <CardHeader>
               <CardTitle>Base map</CardTitle>
-              <CardDescription>Drag to pan, scroll to zoom. North is up. Click a building or belt for details.</CardDescription>
+              <CardDescription>Drag to pan, Ctrl + scroll to zoom. North is up. Click a building or belt for details.</CardDescription>
               {!litMode && (
                 <CardAction className="flex flex-wrap justify-end gap-2">
                   <TerrainSelect value={terrainChoice} ores={ores} loaded={!!terrain} onChange={setTerrainChoice} />
@@ -416,10 +428,6 @@ export function MapView() {
                   <Button type="submit" size="sm" variant="outline" aria-label="Find">
                     <SearchIcon />
                   </Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => setFocus((f) => ({ nonce: f.nonce + 1 }))} aria-label="Fit the whole base">
-                    <LocateFixedIcon />
-                    Fit
-                  </Button>
                   {terrain && (
                     <Button type="button" size="sm" variant="outline" onClick={() => setFocus((f) => ({ nonce: f.nonce + 1, whole: true }))}>
                       Whole map
@@ -436,6 +444,7 @@ export function MapView() {
                 <div className="grid gap-4 @5xl/main:grid-cols-[1fr_20rem]">
                   <div ref={mapBox} className="relative h-[70vh] min-h-96 overflow-hidden rounded-lg border bg-muted/40">
                     <MapDeck
+                      onFit={() => setFocus((f) => ({ nonce: f.nonce + 1 }))}
                       buildings={shownBuildings}
                       transports={shownTransports}
                       buildingColor={buildingColor}

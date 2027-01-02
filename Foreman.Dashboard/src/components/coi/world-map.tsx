@@ -8,18 +8,15 @@ import {
   HomeIcon,
   HouseIcon,
   MapPinIcon,
-  MaximizeIcon,
-  MinusIcon,
   PickaxeIcon,
-  PlusIcon,
   SailboatIcon,
   ShipIcon,
   SwordsIcon,
   type LucideIcon,
 } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
 import { CtrlZoomHint, useCtrlZoom } from "./ctrl-zoom"
+import { MapZoomButtons, ZOOM_STEP } from "./map-zoom-buttons"
 import type { MainShip, World } from "@/lib/coi/types"
 import { markerOf, routesOf, type Marker, type MarkerIcon, type MarkerTone } from "@/lib/coi/world-map"
 
@@ -50,7 +47,6 @@ type View = { x: number; y: number; w: number; h: number }
 const RADIUS = 13
 /** A name is drawn under a marker only when the nearest other marker is at least this far on screen (no overlap). */
 const LABEL_ROOM = 72
-const ZOOM_STEP = 1.25
 /** The view's width to height when fitted: about the map's box on a wide screen (narrower ones letterbox). */
 const ASPECT = 16 / 10
 
@@ -273,17 +269,7 @@ export function WorldMap({
         )}
       </svg>
       <CtrlZoomHint show={hint} />
-      <div className="absolute top-2 right-2 flex flex-col gap-1">
-        <Button size="icon" variant="outline" className="size-8" aria-label="Zoom in" onClick={() => zoom(ZOOM_STEP)}>
-          <PlusIcon />
-        </Button>
-        <Button size="icon" variant="outline" className="size-8" aria-label="Zoom out" onClick={() => zoom(1 / ZOOM_STEP)}>
-          <MinusIcon />
-        </Button>
-        <Button size="icon" variant="outline" className="size-8" aria-label="Fit all locations" onClick={() => setView(fit)}>
-          <MaximizeIcon />
-        </Button>
-      </div>
+      <MapZoomButtons onZoom={zoom} onFit={() => setView(fit)} fitLabel="Fit all locations" />
     </div>
   )
 }

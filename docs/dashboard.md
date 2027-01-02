@@ -128,9 +128,11 @@ game** and **When using an app in full-screen mode**.
 
 ![Map](images/map.png)
 
-Your buildings, belts and pipes from above. Color by **status** (working, starved, backed up, paused, not built) or by
-**type**. Search by building id or name (including names you gave in game), zoom with Ctrl + wheel, and click a
-building for its details.
+Your buildings, belts and pipes from above. Color by **status** or by **type**. In status colours a working building
+is faint and only the ones in trouble are bright (starved, output full, cannot work), and storages have their own
+colours (violet full, pink low), so each colour means one thing. A name shows where it fits; zoom in for the rest.
+Search by building id or name (including names you gave in game), zoom with Ctrl + wheel or the **+** / **−** buttons
+in the map's corner (the third button fits the whole base, as on the World map), and click a building for its details. **Light them on the map** under **Need a look** lights the buildings in trouble.
 
 **Show on map** on a Vitals card (next to why it is in trouble: "Diesel generator (1 of 2) paused") opens the map
 with those buildings lit in the card's colour and the rest of the base faded. A banner keeps what the card said, so

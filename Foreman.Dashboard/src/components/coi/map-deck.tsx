@@ -8,6 +8,7 @@ import DeckGL from "@deck.gl/react"
 import type { LayoutBuilding, LayoutTransport, MineTowerArea, Terrain, TerrainCell } from "@/lib/coi/types"
 
 import { CtrlZoomHint, useCtrlZoom } from "./ctrl-zoom"
+import { MapZoomButtons } from "./map-zoom-buttons"
 import { cellColor, cellTooltip, maxOreOf, type Ore } from "./terrain-shared"
 
 export type Rgba = [number, number, number, number]
@@ -20,7 +21,17 @@ export type MapFocus = { nonce: number; x?: number; y?: number; zoom?: number; b
 
 // x grows east and y grows north in the game, so the view keeps y pointing up.
 const VIEW = new OrthographicView({ id: "map", flipY: false, controller: true })
-const LABEL_ZOOM = 1.6 // labels only once a tile is about 3 pixels or more
+// A name is drawn only where it fits: inside its building's width, and at least this many pixels tall on screen, so
+// names never run into each other; zooming in brings the rest (progressive disclosure).
+const LABEL_MIN_PX = 8
+// Average glyph width per unit of font size (system-ui, semibold).
+const GLYPH_WIDTH = 0.6
+/** The label's size in tiles: about 28% of the footprint's narrow side, smaller when the name is too long for its width. */
+const labelSize = (b: LayoutBuilding) => {
+  const w = b.maxX - b.minX + 1
+  const h = b.maxY - b.minY + 1
+  return Math.min(Math.min(w, h) * 0.28, (w * 0.9) / (Math.max(1, (b.title ?? b.name).length) * GLYPH_WIDTH))
+}
 const BOX_MAX_ZOOM = 3.5 // fitting one small building should not fill the screen with it
 const PULSE_WIDTH = 10 // pixels: the outline of ringed buildings when they arrive, shrinking back to RING_WIDTH
 const RING_WIDTH = 3
@@ -51,6 +62,7 @@ export function MapDeck({
   terrain,
   ore,
   markedCell,
+  onFit,
 }: {
   buildings: LayoutBuilding[]
   transports: LayoutTransport[]
@@ -73,6 +85,8 @@ export function MapDeck({
   ore?: Ore
   /** A cell outlined (one picked in the richest cells table). */
   markedCell?: TerrainCell
+  /** The fit button: the same as the caller's own fit (the whole base). */
+  onFit: () => void
 }) {
   const box = useRef<HTMLDivElement>(null)
   const zoomHint = useCtrlZoom(box)
@@ -200,12 +214,12 @@ export function MapDeck({
       }),
     new TextLayer<LayoutBuilding>({
       id: "labels",
-      // Zoomed out, only the ringed buildings keep their names: they are what the player came to find.
-      data: buildings.filter((b) => (b.kind === "machine" || b.kind === "storage") && (zoom >= LABEL_ZOOM || ringed?.has(b.id))),
+      // Only names that fit at this zoom, the ringed buildings too: too small to read is noise, and the list beside the
+      // map names them.
+      data: buildings.filter((b) => (b.kind === "machine" || b.kind === "storage") && labelSize(b) * 2 ** zoom >= LABEL_MIN_PX),
       getPosition: (b) => [(b.minX + b.maxX + 1) / 2, (b.minY + b.maxY + 1) / 2],
       getText: (b) => b.title ?? b.name,
-      // About 40% of the footprint's narrow side, so a label fits its building.
-      getSize: (b) => Math.max(0.6, Math.min(b.maxX - b.minX + 1, b.maxY - b.minY + 1) * 0.28),
+      getSize: labelSize,
       sizeUnits: "common",
       sizeMaxPixels: 16,
       // With buildings ringed, the others' names step back too, so the eye reads the ringed ones first.
@@ -249,6 +263,13 @@ export function MapDeck({
         }}
       />
       <CtrlZoomHint show={zoomHint} />
+      <MapZoomButtons
+        // A plain new view, no transition: an animated one left deck.gl showing the old zoom while the labels followed the
+        // new one.
+        onZoom={(factor) => setViewState((v) => ({ target: v.target, zoom: (typeof v.zoom === "number" ? v.zoom : 0) + Math.log2(factor) }))}
+        onFit={onFit}
+        fitLabel="Fit the whole base"
+      />
     </div>
   )
 }
