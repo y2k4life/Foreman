@@ -62,6 +62,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Terrain ore amounts include the mining multiplier**: the map's Terrain layer, the Terrain page and the
+  Foreman Advisor's `live_terrain` now count ore as the game does, with the save's mining multiplier (difficulty,
+  research), instead of the base amount.
+
 - Going to the Overview (its menu link or the wrench) reloaded the whole dashboard, so a folded menu flashed open and
   shut: the game did not serve the Overview's page data (`/foreman.txt`). It now switches in place like every other page.
 
