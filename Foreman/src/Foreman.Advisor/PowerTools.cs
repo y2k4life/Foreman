@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text;
+using Foreman.Advisor.Extensions;
 using Foreman.Application.Domain.Network;
 using Foreman.Application.Domain.Power;
 using ModelContextProtocol.Server;
@@ -119,8 +120,9 @@ public static class PowerTools
                 var fed = turbines.Where(turbine => boilersByTurbine.GetValueOrDefault(turbine.Id)?.Contains(boiler) == true).Select(Label).ToList();
                 text.AppendLine($"  boiler {Label(boiler)} -> {string.Join(", ", fed)}: {boiler.State}"
                     + (boiler.LastMonth is { } boilerMonth
-                        ? $"; last month working {Fmt(boilerMonth.Working)}%, missing input {Fmt(boilerMonth.MissingInput)}%, "
-                            + $"full output {Fmt(boilerMonth.FullOutput)}%"
+                        ? boilerMonth.PausedThroughout ? "; paused all last month"
+                            : $"; last month working {Fmt(boilerMonth.Working)}%, missing input {Fmt(boilerMonth.MissingInput)}%, "
+                            + $"full output {Fmt(boilerMonth.FullOutput)}%" + boilerMonth.PausedSuffix
                         : ""));
             }
 
@@ -252,9 +254,14 @@ public static class PowerTools
             }
         }
 
-        if (turbine.LastMonth is { } month)
+        if (turbine.LastMonth is { PausedThroughout: true })
         {
-            line.Append($"; last month working {Fmt(month.Working)}%, no steam {Fmt(month.MissingInput)}%, shaft full {Fmt(month.FullOutput)}%");
+            line.Append("; paused all last month");
+        }
+        else if (turbine.LastMonth is { } month)
+        {
+            line.Append($"; last month working {Fmt(month.Working)}%, no steam {Fmt(month.MissingInput)}%, shaft full {Fmt(month.FullOutput)}%"
+                + month.PausedSuffix);
         }
 
         return line.ToString();

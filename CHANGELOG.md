@@ -62,6 +62,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Paused time since game 0.8.9**: the game no longer counts a paused machine's time in any state, so a machine
+  paused all month read 0 % working everywhere. It now says **Paused** (Machines, the machine panel, Research, the
+  Foreman Advisor), a partly paused month says how much ("of the time not paused, 40 % paused"), and a group's
+  average leaves out machines paused all month. The time to a research target counts only the labs running now (a
+  paused lab no longer speeds it up), and Research's "last month" steps count paused time. `/buildings`,
+  `/power` and `/research` give `paused` per month, `/wells` `pausedLastMonth` per pump.
 - **A belt or pipe placed but not built yet is no longer a working link**: the game joins the ports when it is
   placed, so `/network` walked through it as if goods moved. Links now carry `built: false` when they pass something
   not built yet (buildings too); the Foreman Advisor says "placed, not built yet: to …" instead of counting it as a

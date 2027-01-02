@@ -18,13 +18,15 @@
     "working": 38.1,
     "missingInput": 0,
     "fullOutput": 61.9,
-    "cannotWork": 0
+    "cannotWork": 0,
+    "paused": 0
    },
    "lastYear": {
     "working": 30,
     "missingInput": 0,
     "fullOutput": 70,
-    "cannotWork": 0
+    "cannotWork": 0,
+    "paused": 0
    }
   },
   {
@@ -45,13 +47,15 @@
     "working": 46.6,
     "missingInput": 0,
     "fullOutput": 53.4,
-    "cannotWork": 0
+    "cannotWork": 0,
+    "paused": 0
    },
    "lastYear": {
     "working": 44.4,
     "missingInput": 0,
     "fullOutput": 55.6,
-    "cannotWork": 0
+    "cannotWork": 0,
+    "paused": 0
    }
   },
   {
@@ -70,13 +74,15 @@
     "working": 0,
     "missingInput": 0,
     "fullOutput": 100,
-    "cannotWork": 0
+    "cannotWork": 0,
+    "paused": 0
    },
    "lastYear": {
     "working": 0,
     "missingInput": 0,
     "fullOutput": 100,
-    "cannotWork": 0
+    "cannotWork": 0,
+    "paused": 0
    }
   }
  ],
@@ -118,32 +124,37 @@
     "working": 93.3,
     "missingInput": 0,
     "fullOutput": 6.7,
-    "cannotWork": 0
+    "cannotWork": 0,
+    "paused": 0
    },
    "lastYear": {
     "working": 85.9,
     "missingInput": 0,
     "fullOutput": 14.1,
-    "cannotWork": 0
+    "cannotWork": 0,
+    "paused": 0
    },
    "months": [
     {
      "working": 80,
      "missingInput": 10,
      "fullOutput": 10,
-     "cannotWork": 0
+     "cannotWork": 0,
+     "paused": 0
     },
     {
      "working": 91.5,
      "missingInput": 0,
      "fullOutput": 8.5,
-     "cannotWork": 0
+     "cannotWork": 0,
+     "paused": 0
     },
     {
      "working": 93.3,
      "missingInput": 0,
      "fullOutput": 6.7,
-     "cannotWork": 0
+     "cannotWork": 0,
+     "paused": 0
     }
    ],
    "years": [
@@ -151,7 +162,8 @@
      "working": 85.9,
      "missingInput": 2.1,
      "fullOutput": 12,
-     "cannotWork": 0
+     "cannotWork": 0,
+     "paused": 0
     }
    ]
   },
@@ -169,13 +181,15 @@
     "working": 0,
     "missingInput": 0,
     "fullOutput": 100,
-    "cannotWork": 0
+    "cannotWork": 0,
+    "paused": 0
    },
    "lastYear": {
     "working": 6.9,
     "missingInput": 0,
     "fullOutput": 93.1,
-    "cannotWork": 0
+    "cannotWork": 0,
+    "paused": 0
    }
   },
   {
@@ -192,13 +206,15 @@
     "working": 61.8,
     "missingInput": 0,
     "fullOutput": 38.2,
-    "cannotWork": 0
+    "cannotWork": 0,
+    "paused": 0
    },
    "lastYear": {
     "working": 63.6,
     "missingInput": 0,
     "fullOutput": 36.4,
-    "cannotWork": 0
+    "cannotWork": 0,
+    "paused": 0
    }
   }
  ]

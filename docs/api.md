@@ -40,12 +40,12 @@ Paths below are relative to `/api/v1/mod/foreman/`.
 
 | Route | Parameters | What it returns |
 |---|---|---|
-| `buildings` | `detail=true` lists every machine | Machines grouped by building and recipes: counts, states and last month's productivity (working, missing input, full output, cannot work, in %). Other buildings counted by type |
+| `buildings` | `detail=true` lists every machine | Machines grouped by building and recipes: counts, states and last month's productivity (working, missing input, full output, cannot work, in % of the time not paused, as the game's own bar; `paused` in % of the whole month, 100 when paused throughout; a group's states average the machines that ran). Other buildings counted by type |
 | `network` | | Every building with ports, and which buildings each port sends to (`to`) and receives from (`from`), following belts, pipes, lifts and balancers. A link that passes a belt, pipe or building placed but not built yet has `built: false` (nothing moves yet), and so does such a building. Machines with recipes; storages with product, quantity and capacity; custom names; balancer priorities. Transports themselves are left out |
 | `maintenance` | | Per maintenance tier: stored, capacity, needed per month now and at most, produced and consumed last month, the biggest consumers by building type, every depot's output, and `monthsToWear`: game months until the first building of the tier falls under 75% of its own maintenance points (where breakdowns start) if nothing refills them, with `wearsFirst` |
 | `power` | `seconds` = 1-600 (default 60); `series=true` | The grid now (capacity, demand, consumed, wasted), per producer and consumer type, monthly averages. From per-step samples over `seconds`: steps short of power, lowest margin, shortage spells, and per turbine running %, auto-balance off %, restarts and shaft charge. `series=true` adds one row per second. Shafts with turbines, generators and flywheels; steam boilers |
 | `farms` | | Crop farms: state, crop with growth %, months to harvest and expected harvest, water (lacking, soil water, need per month), fertility and its target, crop rotation, average yield per year, crops waiting in the farm |
-| `wells` | | Underground reserves under well pumps (groundwater, crude oil): amount, capacity, % full, the pumps on each and what they draw, rain refill now and this year; the weather now and next |
+| `wells` | | Underground reserves under well pumps (groundwater, crude oil): amount, capacity, % full, the pumps on each and what they draw while running (`pausedLastMonth`: time paused last month), rain refill now and this year; the weather now and next |
 
 ### People and progress
 
@@ -53,7 +53,7 @@ Paths below are relative to `/api/v1/mod/foreman/`.
 |---|---|---|
 | `population` | | People, homeless, housing and free housing, free or missing workers, workers needed and assigned per building type; per settlement: months of food, starving, each food's consumption and stock, each need's % met |
 | `unity` | | Unity balance and cap, last month's change, generated and consumed by category |
-| `research` | `nodes=false` leaves the node list out | The node being researched, the queue, each lab (tier, state, steps per month, working %), and every node: state (`NotResearched`, `InProgress`, `Researched`), steps done, cost, parents, lab needed, whether it can be queued |
+| `research` | `nodes=false` leaves the node list out | The node being researched, the queue, each lab (tier, state, steps per month, working % of the time not paused, paused %), the steps made last month with paused time counted, and every node: state (`NotResearched`, `InProgress`, `Researched`), steps done, cost, parents, lab needed, whether it can be queued |
 
 ### World and map
 

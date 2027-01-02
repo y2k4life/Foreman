@@ -10,4 +10,7 @@ public sealed class LabTime
     public double Idle { get; set; }
 
     public double CannotWork { get; set; }
+
+    /// <summary>Time paused in % of the whole month; the other four are % of the time not paused.</summary>
+    public double Paused { get; set; }
 }

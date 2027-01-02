@@ -18,5 +18,9 @@ public sealed class PumpInfo
 
     public double? WorkingLastMonth { get; set; }
 
+    /// <summary>What it draws a month while it runs: last month's working share of the time not paused.</summary>
     public double? DrawPerMonth { get; set; }
+
+    /// <summary>Time paused last month, in % of the month; WorkingLastMonth is % of the time not paused.</summary>
+    public double? PausedLastMonth { get; set; }
 }

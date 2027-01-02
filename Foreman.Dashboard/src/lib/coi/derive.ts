@@ -100,7 +100,8 @@ export function groupsOf(buildings: { machines: MachineGroup[] }, span: "lastMon
 export function totalTime(groups: GroupView[]): Productivity & { machines: number } {
   const sum = { working: 0, missingInput: 0, fullOutput: 0, cannotWork: 0, machines: 0 }
   for (const g of groups) {
-    if (!g.time || g.active === 0 || g.disposal) continue
+    // Paused all month: its states are all 0 (0.8.9), which is not "never works".
+    if (!g.time || g.active === 0 || g.disposal || (g.time.paused ?? 0) >= 99.95) continue
     sum.working += g.time.working * g.active
     sum.missingInput += g.time.missingInput * g.active
     sum.fullOutput += g.time.fullOutput * g.active

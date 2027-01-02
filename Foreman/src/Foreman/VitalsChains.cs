@@ -6,6 +6,7 @@ using Foreman.Application.Domain.Maintenance;
 using Foreman.Application.Domain.Network;
 using Foreman.Application.Domain.Power;
 using Foreman.Application.Domain.Vitals;
+using Foreman.Application.Machines;
 using Foreman.Application.Vitals;
 using Mafi;
 using Mafi.Base;
@@ -435,13 +436,14 @@ internal sealed partial class VitalsReport
     private static bool IsSporadic(IEntityWithPorts maker) =>
         maker is Machine machine && LastMonth(machine) is Productivity lastMonth && lastMonth.MissingInput >= SporadicMissingPct;
 
-    /// <summary>A machine's last full month (working, missing input, full output, cannot work, in %); null before its first.</summary>
+    /// <summary>
+    /// A machine's last full month (working, missing input, full output, cannot work, in % of the time not paused); null
+    /// before its first, and for a month paused throughout, whose states say nothing (as before 0.8.9 counted it).
+    /// </summary>
     private static Productivity LastMonth(Machine machine)
     {
-        ProductivityCounterHistory history = machine.ProductivityCounterHistory;
-        return history.FullMonthlyRecordsCount > 0
-            ? history.MonthlyRecordsBuffer[history.MonthlyRecordsBufferIndex].ToProductivity()
-            : null;
+        Productivity? month = machine.ProductivityCounterHistory.LastMonth();
+        return month != null && !MachineTime.PausedThroughout(month.Paused) ? month : null;
     }
 
     /// <summary>What the buildings that make it burn, each with the makers that take it in: stored inputs only, water left out (it does not run out).</summary>

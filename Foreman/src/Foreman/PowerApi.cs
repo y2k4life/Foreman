@@ -249,8 +249,7 @@ internal sealed class PowerApi
                 MaxPowerKw = t.Prototype.MechPowerOutput.Value,
                 EfficiencyPct = Pct(t.Efficiency),
                 Input = string.Join(", ", t.Prototype.AllUserVisibleInputs.AsEnumerable().Select(i => i.Product.Id.Value)),
-                LastMonth = history.FullMonthlyRecordsCount > 0
-                    ? history.MonthlyRecordsBuffer[history.MonthlyRecordsBufferIndex].ToProductivity() : (Productivity?)null,
+                LastMonth = history.LastMonth(),
             };
             if (_sampler != null)
             {
@@ -348,8 +347,7 @@ internal sealed class PowerApi
                 Constructed = m.IsConstructed,
                 Paused = m.IsPaused,
                 State = m.CurrentState.ToString(),
-                LastMonth = history.FullMonthlyRecordsCount > 0
-                    ? history.MonthlyRecordsBuffer[history.MonthlyRecordsBufferIndex].ToProductivity() : (Productivity?)null,
+                LastMonth = history.LastMonth(),
             });
         }
 

@@ -11,6 +11,7 @@ import { Progress } from "@/components/ui/progress"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useResearch } from "@/hooks/use-coi"
 import { fmt, pct } from "@/lib/coi/derive"
+import { pausedThroughout } from "@/lib/coi/machine-history"
 import type { Research, ResearchLab, ResearchNode } from "@/lib/coi/types"
 
 import { SortableHead, TableSearch, matches, useSorted, type SortColumns } from "./data-table"
@@ -236,7 +237,7 @@ function LabsCard({ labs }: { labs: ResearchLab[] }) {
                 </TableCell>
                 <TableCell>{l.paused ? "Paused" : l.state}</TableCell>
                 <TableCell className="text-right tabular-nums">{fmt(l.stepsPerMonth, 2)}</TableCell>
-                <TableCell className="text-right tabular-nums">{l.lastMonth ? pct(l.lastMonth.working) : "–"}</TableCell>
+                <TableCell className="text-right tabular-nums">{l.lastMonth ? (pausedThroughout(l.lastMonth) ? "Paused" : pct(l.lastMonth.working)) : "–"}</TableCell>
                 <TableCell className="text-right tabular-nums">{l.lastMonth ? pct(l.lastMonth.missingInput) : "–"}</TableCell>
                 <TableCell className="text-right tabular-nums">{l.lastMonth ? pct(l.lastMonth.idle) : "–"}</TableCell>
                 <TableCell className="text-right tabular-nums">{l.lastMonth ? pct(l.lastMonth.cannotWork) : "–"}</TableCell>

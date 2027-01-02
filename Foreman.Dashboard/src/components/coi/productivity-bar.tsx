@@ -2,6 +2,7 @@
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { pct } from "@/lib/coi/derive"
+import { pausedThroughout } from "@/lib/coi/machine-history"
 import type { Productivity } from "@/lib/coi/types"
 import { cn } from "@/lib/utils"
 
@@ -14,6 +15,9 @@ import { TIME_STATES, TONE_BG } from "./status"
 export function ProductivityBar({ time, size = "thin", className }: { time?: Productivity; size?: "thin" | "tall"; className?: string }) {
   if (!time) {
     return <div className={cn("text-xs text-muted-foreground", className)}>No full month yet</div>
+  }
+  if (pausedThroughout(time)) {
+    return <div className={cn("text-xs text-muted-foreground", className)}>Paused all month</div>
   }
   const parts = TIME_STATES.filter((s) => time[s.key] > 0.05)
   const label = TIME_STATES.map((s) => `${s.label} ${pct(time[s.key])}`).join(", ")

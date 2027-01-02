@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.Text;
 using Foreman.Application.Domain.Recipes;
+using Foreman.Advisor.Extensions;
 using Foreman.Application.Domain.Research;
+using Foreman.Application.Machines;
 using ModelContextProtocol.Server;
 using static Foreman.Advisor.Planner;
 
@@ -65,10 +67,15 @@ public static class ResearchTools
         foreach (LabInfo lab in research.Labs)
         {
             string line = $"LAB {lab.Name} ({lab.Id}): {lab.State}" + (lab.Paused ? " PAUSED" : "") + $", {Fmt(lab.StepsPerMonth)} steps/month";
-            if (lab.LastMonth is { } month)
+            if (lab.LastMonth is { PausedThroughout: true })
+            {
+                line += "; paused all last month";
+            }
+            else if (lab.LastMonth is { } month)
             {
                 line += $"; last month working {Fmt(month.Working)}%, missing input {Fmt(month.MissingInput)}%, "
-                    + $"idle {Fmt(month.Idle)}%, cannot work {Fmt(month.CannotWork)}%";
+                    + $"idle {Fmt(month.Idle)}%, cannot work {Fmt(month.CannotWork)}%"
+                    + (month.Paused > 0 ? $" of the time not paused ({MachineTimeExtensions.PausedNote(month.Paused)})" : "");
             }
 
             text.AppendLine(line);
@@ -123,9 +130,16 @@ public static class ResearchTools
 
     private static long Remaining(ResearchNodeInfo node) => Math.Max(0, node.Cost - node.StepsDone);
 
-    /// <summary>Last month's real speed when the labs ran, else full speed.</summary>
-    private static double Speed(ResearchResponse research) =>
-        research.StepsPerMonthLastMonth > 0 ? research.StepsPerMonthLastMonth : research.StepsPerMonthAtFullSpeed;
+    /// <summary>
+    /// The labs running now, each at last month's working share of the time it was not paused (full speed before its
+    /// first month or after a month paused throughout); a lab paused now adds nothing.
+    /// </summary>
+    internal static double Speed(ResearchResponse research)
+    {
+        double speed = research.Labs.Where(lab => lab.Constructed && !lab.Paused)
+            .Sum(lab => lab.StepsPerMonth * (lab.LastMonth is { PausedThroughout: false } month ? month.Working / 100 : 1));
+        return speed > 0 ? speed : research.StepsPerMonthAtFullSpeed;
+    }
 
     private static string Minutes(double steps, double perMonth) => perMonth > 0 ? $"~{Fmt(steps / perMonth)} min" : "no lab working";
 

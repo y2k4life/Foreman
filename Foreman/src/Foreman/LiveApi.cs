@@ -4,6 +4,7 @@ using System.Linq;
 using Foreman.Application.Domain;
 using Foreman.Application.Domain.Buildings;
 using Foreman.Application.Http;
+using Foreman.Application.Machines;
 using Foreman.Application.Records;
 using Mafi;
 using Mafi.Collections.ImmutableCollections;
@@ -84,7 +85,7 @@ internal sealed class LiveApi
 
         var response = new BuildingsResponse
         {
-            Note = "productivity values are % of ticks; lastMonth is the last full month, lastYear the last 12 months",
+            Note = "working, missingInput, fullOutput and cannotWork are % of the time not paused (as the game's bar), paused is % of the whole period (100: paused throughout); a group's states average the machines that ran; lastMonth is the last full month, lastYear the last 12 full months",
             Machines = groups,
             Others = others,
             Detail = detail ? machines : null,
@@ -95,12 +96,6 @@ internal sealed class LiveApi
     private static MachineInfo Describe(Machine m)
     {
         ProductivityCounterHistory history = m.ProductivityCounterHistory;
-        Productivity? lastMonth = null;
-        if (history.FullMonthlyRecordsCount > 0)
-        {
-            lastMonth = history.MonthlyRecordsBuffer[history.MonthlyRecordsBufferIndex].ToProductivity();
-        }
-
         return new MachineInfo
         {
             Id = m.Id.Value,
@@ -110,15 +105,15 @@ internal sealed class LiveApi
             Constructed = m.IsConstructed,
             Paused = m.IsPaused,
             State = m.CurrentState.ToString(),
-            LastMonth = lastMonth,
-            LastYear = history.FullMonthlyRecordsCount > 0 ? history.YearlyRolling.ToProductivity() : null,
-            Months = Records(history.MonthlyRecordsBuffer, history.MonthlyRecordsBufferIndex, history.FullMonthlyRecordsCount),
-            Years = Records(history.YearlyRecordsBuffer, history.YearlyRecordsBufferIndex, history.FullYearlyRecordsCount),
+            LastMonth = history.LastMonth(),
+            LastYear = history.LastYear(),
+            Months = Records(history.MonthlyRecordsBuffer, history.MonthlyRecordsBufferIndex, history.FullMonthlyRecordsCount, MachineTime.TicksPerMonth),
+            Years = Records(history.YearlyRecordsBuffer, history.YearlyRecordsBufferIndex, history.FullYearlyRecordsCount, 12 * MachineTime.TicksPerMonth),
         };
     }
 
     /// <summary>The full records of one of the game's history buffers, oldest first; null when there are none yet.</summary>
-    private static List<Productivity>? Records(ReadOnlyArray<ProductivityCounterHistory.Data> buffer, int newestIndex, int fullCount)
+    private static List<Productivity>? Records(ReadOnlyArray<ProductivityCounterHistory.Data> buffer, int newestIndex, int fullCount, int periodTicks)
     {
         if (fullCount == 0)
         {
@@ -128,8 +123,8 @@ internal sealed class LiveApi
         var records = new Productivity[buffer.Length];
         for (int i = 0; i < buffer.Length; i++)
         {
-            // A month with no ticks recorded (not built yet) is all zeros, never a null in the list.
-            records[i] = buffer[i].ToProductivity() ?? new Productivity();
+            // A full record with nothing counted was paused throughout (paused 100).
+            records[i] = buffer[i].ToProductivity(periodTicks);
         }
 
         return RingRecords.OldestFirst(records, newestIndex, fullCount);
@@ -143,12 +138,15 @@ internal sealed class LiveApi
             return null;
         }
 
+        // The states of the machines that ran at all; a machine paused throughout has none, so it would read as 0 %.
+        var ran = list.Where(x => !MachineTime.PausedThroughout(x.Paused)).ToList();
         return new Productivity
         {
-            Working = Round(list.Average(x => x.Working)),
-            MissingInput = Round(list.Average(x => x.MissingInput)),
-            FullOutput = Round(list.Average(x => x.FullOutput)),
-            CannotWork = Round(list.Average(x => x.CannotWork)),
+            Working = ran.Count > 0 ? Round(ran.Average(x => x.Working)) : 0,
+            MissingInput = ran.Count > 0 ? Round(ran.Average(x => x.MissingInput)) : 0,
+            FullOutput = ran.Count > 0 ? Round(ran.Average(x => x.FullOutput)) : 0,
+            CannotWork = ran.Count > 0 ? Round(ran.Average(x => x.CannotWork)) : 0,
+            Paused = Round(list.Average(x => x.Paused)),
         };
     }
 
