@@ -430,15 +430,6 @@ export function reservesOf(wells: Wells): ReserveView[] {
   })
 }
 
-/** Same thresholds as live_world: 1.5x the enemy's battle score should win, at least equal is risky. */
-export type BattleOdds = "win" | "risky" | "stronger" | "unknown"
-export function battleOdds(myScore: number | undefined, enemyScore: number | undefined): BattleOdds {
-  if (myScore == null || enemyScore == null) return "unknown"
-  if (myScore >= enemyScore * 1.5) return "win"
-  if (myScore >= enemyScore) return "risky"
-  return "stronger"
-}
-
 /** Farms growing a product now, and whether stock lasts until the earliest harvest. */
 export type HarvestView = { product: string; farms: Farm[]; nextHarvest: number | null; minutesLeft: number | null; gap: boolean }
 export function harvestsOf(farms: Farm[], products: { id: string; stored: number; made: number; used: number }[]): HarvestView[] {

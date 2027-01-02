@@ -8,6 +8,7 @@ using Foreman.Application.Domain.Unity;
 using Foreman.Application.Domain.Wells;
 using Foreman.Application.Domain.World;
 using ModelContextProtocol.Server;
+using Foreman.Application.World;
 using static Foreman.Advisor.Planner;
 
 namespace Foreman.Advisor;
@@ -209,13 +210,15 @@ public static class BaseTools
             var text = new StringBuilder();
             MainShipInfo? ship = world.Ship;
             double myScore = ship?.BattleScore ?? 0;
+            double scoreNow = ship == null ? 0 : BattleRules.ScoreNow(myScore, ship.Hp, ship.MaxHp);
             if (ship != null)
             {
                 text.AppendLine($"MAIN SHIP {ship.Title}: {ship.Status}"
                     + (ship.AtHome ? " (at home)" : ship.LocationId is int location ? $" (at location {location})" : " (travelling)"));
                 text.AppendLine($"  HP {Fmt(ship.Hp)}/{Fmt(ship.MaxHp)} (needs {Fmt(ship.MinOperableHp)} to sail); "
                     + $"fuel {Fmt(ship.Fuel)}/{Fmt(ship.FuelCapacity)} {data.ProductName(ship.FuelProduct ?? "")}; "
-                    + $"crew {Fmt(ship.CrewRequired)}{(ship.HasCrew ? "" : " - NOT ENOUGH CREW")}; battle score {Fmt(myScore)}");
+                    + $"crew {Fmt(ship.CrewRequired)}{(ship.HasCrew ? "" : " - NOT ENOUGH CREW")}; battle score {Fmt(myScore)}"
+                    + (scoreNow < myScore ? $" at full HP, about {Fmt(scoreNow)} with the damage" : ""));
                 var weapons = ship.Weapons.Select(weapon => $"{weapon.Name} (dmg {weapon.Damage}, range {weapon.Range})").ToList();
                 text.AppendLine("  weapons: " + (weapons.Count > 0 ? string.Join("; ", weapons) : "none"));
                 text.AppendLine("  parts: " + string.Join(", ", ship.Parts));
@@ -236,7 +239,7 @@ public static class BaseTools
             text.AppendLine($"LOCATIONS you can see ({locations.Count}):");
             foreach (LocationInfo location in locations.OrderBy(location => location.RoundTrip?.Months ?? 999))
             {
-                text.AppendLine("  " + LocationLine(location, data, myScore));
+                text.AppendLine("  " + LocationLine(location, data, ship));
             }
 
             if (hidden.Count > 0)
@@ -403,7 +406,16 @@ public static class BaseTools
         _ => site.Name,
     };
 
-    private static string LocationLine(LocationInfo location, GameData data, double myScore)
+    private static string OddsText(BattleOdds odds, MainShipInfo? ship) => odds switch
+    {
+        BattleOdds.Win => "you should win",
+        BattleOdds.Risky => "close, risky",
+        BattleOdds.Stronger => "STRONGER THAN YOUR SHIP",
+        BattleOdds.NoWeapons => "YOUR SHIP HAS NO WEAPONS",
+        _ => $"YOUR SHIP CANNOT SAIL: repair it to {Fmt(ship?.MinOperableHp ?? 0)} HP first",
+    };
+
+    private static string LocationLine(LocationInfo location, GameData data, MainShipInfo? ship)
     {
         var parts = new List<string> { $"{location.Name} ({location.Id}) [{location.State}]" };
         if (location.Site is { } site)
@@ -435,11 +447,16 @@ public static class BaseTools
             if (enemy.Known)
             {
                 double score = enemy.BattleScore ?? 0;
-                string verdict = myScore <= 0 ? " - YOUR SHIP HAS NO WEAPONS"
-                    : myScore >= score * 1.5 ? " - you should win"
-                    : myScore >= score ? " - close, risky"
-                    : " - STRONGER THAN YOUR SHIP";
-                parts.Add($"ENEMY: battle score {Fmt(score)} vs yours {Fmt(myScore)}, {Fmt(enemy.Ships ?? 0)} ships, {Fmt(enemy.Hp ?? 0)} HP{verdict}");
+                double myScore = ship?.BattleScore ?? 0;
+                BattleVerdict v = BattleRules.VerdictOf(myScore, ship?.Hp ?? 0, ship?.MaxHp ?? 0, ship?.MinOperableHp ?? 0, score);
+                string verdict = " - " + OddsText(v.Odds, ship);
+                if (v.RepairChangesIt)
+                {
+                    verdict += $"; repaired: {OddsText(v.Repaired, ship)}";
+                }
+
+                string yours = v.ScoreNow < myScore ? $"{Fmt(myScore)} at full HP, about {Fmt(v.ScoreNow)} at {Fmt(v.HpPercent)} % HP" : Fmt(myScore);
+                parts.Add($"ENEMY: battle score {Fmt(score)} vs yours {yours}, {Fmt(enemy.Ships ?? 0)} ships, {Fmt(enemy.Hp ?? 0)} HP{verdict}");
             }
             else
             {

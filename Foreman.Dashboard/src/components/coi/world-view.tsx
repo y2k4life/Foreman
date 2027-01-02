@@ -8,7 +8,8 @@ import { SectionCards, StatCard } from "@/components/section-cards"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { useNames, useWorld } from "@/hooks/use-coi"
-import { battleOdds, fmt, readableId, type BattleOdds, type Names } from "@/lib/coi/derive"
+import { scoreNow, verdictOf, type BattleOdds, type BattleVerdict } from "@/lib/coi/battle"
+import { fmt, readableId, type Names } from "@/lib/coi/derive"
 import type { MainShip, WorldLocation, WorldSite } from "@/lib/coi/types"
 
 import { FilterSelect, SortableHead, TableSearch, matches, useSorted, type SortColumns } from "./data-table"
@@ -39,6 +40,8 @@ const ODDS: Record<BattleOdds, { label: string; tone?: Tone; icon: LucideIcon }>
   win: { label: "You should win", tone: "good", icon: CircleCheckIcon },
   risky: { label: "Close, risky", tone: "warning", icon: TriangleAlertIcon },
   stronger: { label: "Stronger than you", tone: "critical", icon: CircleAlertIcon },
+  noWeapons: { label: "Your ship has no weapons", tone: "critical", icon: CircleAlertIcon },
+  cannotSail: { label: "Repair to sail", tone: "serious", icon: CircleAlertIcon },
   unknown: { label: "Strength unknown", icon: CircleHelpIcon },
 }
 
@@ -79,8 +82,12 @@ export function WorldView() {
           loading={!data}
           label="Enemies"
           value={enemies.length}
-          headline={`${enemies.filter((l) => battleOdds(data?.ship?.battleScore, l.enemy?.battleScore) === "win").length} you should beat`}
-          detail="On locations you can see"
+          headline={`${enemies.filter((l) => verdictOf(data?.ship, l.enemy?.battleScore).odds === "win").length} you should beat`}
+          detail={
+            data?.ship && data.ship.hp < data.ship.maxHp
+              ? `With the ship at ${Math.round((100 * data.ship.hp) / Math.max(1, data.ship.maxHp))} % HP`
+              : "On locations you can see"
+          }
         />
         <StatCard
           loading={!data}
@@ -143,7 +150,7 @@ export function WorldView() {
                           </TableCell>
                         </TableRow>
                       ) : (
-                        sorted.rows.map((l) => <LocationRow key={l.id} location={l} myScore={data?.ship?.battleScore} names={names} />)
+                        sorted.rows.map((l) => <LocationRow key={l.id} location={l} ship={data?.ship} names={names} />)
                       )}
                     </TableBody>
                   </Table>
@@ -180,7 +187,10 @@ function ShipCard({ ship: s, names }: { ship: MainShip; names: Names }) {
           {s.exploring && s.explorationProgress != null && ` · exploring ${s.explorationProgress}%`}
         </CardDescription>
         <CardAction>
-          <StatusBadge icon={SwordsIcon}>Battle score {fmt(s.battleScore)}</StatusBadge>
+          <StatusBadge icon={SwordsIcon}>
+            Battle score {fmt(s.battleScore)}
+            {s.hp < s.maxHp && ` · about ${fmt(scoreNow(s.battleScore, s.hp, s.maxHp))} with the damage`}
+          </StatusBadge>
         </CardAction>
       </CardHeader>
       <CardContent className="grid grid-cols-1 gap-4 text-sm @xl/main:grid-cols-3">
@@ -219,9 +229,11 @@ function ShipCard({ ship: s, names }: { ship: MainShip; names: Names }) {
   )
 }
 
-function LocationRow({ location: l, myScore, names }: { location: WorldLocation; myScore?: number; names: Names }) {
+function LocationRow({ location: l, ship, names }: { location: WorldLocation; ship?: MainShip; names: Names }) {
   const s = l.site
-  const odds = l.enemy ? (l.enemy.known ? battleOdds(myScore, l.enemy.battleScore) : "unknown") : null
+  const verdict: BattleVerdict | null = l.enemy ? verdictOf(ship, l.enemy.known ? l.enemy.battleScore : undefined) : null
+  const odds = verdict?.odds ?? null
+  const myScore = ship?.battleScore
   return (
     <TableRow>
       <TableCell className="font-medium">
@@ -265,8 +277,12 @@ function LocationRow({ location: l, myScore, names }: { location: WorldLocation;
             <OddsBadge odds={odds} />
             {l.enemy?.known && (
               <span className="text-xs text-muted-foreground">
-                score {fmt(l.enemy.battleScore ?? 0)} vs {fmt(myScore ?? 0)} · {l.enemy.ships} ships
+                score {fmt(l.enemy.battleScore ?? 0)} vs {fmt(myScore ?? 0)}
+                {verdict && verdict.scoreNow < (myScore ?? 0) && ` (about ${fmt(verdict.scoreNow)} at ${verdict.hpPercent} % HP)`} · {l.enemy.ships} ships
               </span>
+            )}
+            {verdict?.repairChangesIt && (
+              <span className="text-xs text-status-warning">Repair first: {ODDS[verdict.repaired].label.toLowerCase()} with a full hull</span>
             )}
           </span>
         ) : (
