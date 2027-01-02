@@ -8,6 +8,14 @@ public sealed class WorldResponse
 
     public int? HomeId { get; set; }
 
+    /// <summary>The world map's size in its own units (x to the right, y up), as the game's map window draws it.</summary>
+    public int? MapWidth { get; set; }
+
+    public int? MapHeight { get; set; }
+
+    /// <summary>Routes between revealed locations.</summary>
+    public List<WorldRoute> Routes { get; set; } = new List<WorldRoute>();
+
     public MainShipInfo? Ship { get; set; }
 
     public List<LocationInfo> Locations { get; set; } = new List<LocationInfo>();

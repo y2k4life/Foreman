@@ -242,6 +242,9 @@ export type MainShip = {
   title?: string
   status?: string
   locationId?: number
+  /** Where the game's map draws the ship, also while it sails. */
+  x?: number
+  y?: number
   atHome: boolean
   atWorld: boolean
   docked: boolean
@@ -279,12 +282,25 @@ export type WorldLocation = {
   id: number
   name?: string
   state: "Hidden" | "NotExplored" | "Explored"
+  /** Where the game's world map draws it (x right, y up); left out while hidden. */
+  x?: number
+  y?: number
   site?: WorldSite
   enemy?: { known: boolean; battleScore?: number; hp?: number; ships?: number }
   hasLoot?: boolean
   roundTrip?: { distance: number; months: number; fuel: number }
 }
-export type World = { note: string; homeId?: number; ship?: MainShip; locations: WorldLocation[] }
+export type World = {
+  note: string
+  homeId?: number
+  /** The world map's size in its own units. */
+  mapWidth?: number
+  mapHeight?: number
+  /** Routes between revealed locations. */
+  routes?: { from: number; to: number }[]
+  ship?: MainShip
+  locations: WorldLocation[]
+}
 
 /** /api/v1/mod/foreman/wells: underground reserves under the well pumps (groundwater, crude oil) and the rain that refills them. */
 export type WellPump = {
