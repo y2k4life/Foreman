@@ -169,6 +169,10 @@ building to see its own months in the chart (✕ goes back to the average); **Sh
 panel, and so does a machine in a product's "Made by / Used by". The trail at the top shows how you got there: ← goes
 back one step, any name in it jumps back. The product flyout on Products and Vitals is the same panel.
 
+The open panel is part of the page's address (`?panel=`, e.g. `/machines?panel=product:Product_Copper`), so the
+browser's Back goes back one step like ←, and a bookmark, a reload or a link opens it again. On the map, a building's
+details link to its panel, and what it makes or stores to the product; a **Map** link inside the panel closes it.
+
 ### Products
 
 ![Products](images/products.png)

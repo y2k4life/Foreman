@@ -10,6 +10,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **The map opens the panel, and the panel is in the address**: a building clicked on the map links to its panel, and
+  what it makes or stores to the product's. The open panel is `?panel=<key>` on any page (e.g.
+  `/storages?panel=storage:806`), so the browser's Back steps back through it like ←, and a link or a reload opens
+  it. A Map link in the panel closes it, also on the map.
+
 - **Storages grouped by what they hold**, like Machines: one row per product (7 Coal storages are one row) with the
   count, the total fill and how many are Full, Empty or Low. Click it for the group's panel: totals, the tier mix,
   their belts' combined port limit, and each storage with its fill, what feeds it, what it feeds and a map pin.
