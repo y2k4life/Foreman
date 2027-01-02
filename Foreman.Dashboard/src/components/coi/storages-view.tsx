@@ -1,47 +1,57 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { TruckIcon } from "lucide-react"
+import { WarehouseIcon } from "lucide-react"
 
 import { Section } from "@/components/dashboard-shell"
 import { SectionCards, StatCard } from "@/components/section-cards"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table"
 import { useNames, useNetwork } from "@/hooks/use-coi"
-import { pct, storagesOf, type StorageStatus, type StorageView } from "@/lib/coi/derive"
-import type { NetworkNode } from "@/lib/coi/types"
+import { pct, storagesOf, type StorageStatus } from "@/lib/coi/derive"
+import { STORAGE_ORDER, storageGroupsOf, type StorageGroup } from "@/lib/coi/storage-groups"
 
 import { FilterSelect, SortableHead, TableSearch, matches, useSorted, type SortColumns } from "./data-table"
+import { usePanel } from "./detail-panel"
 import { FillMeter } from "./fill-meter"
 import { LiveState } from "./live-state"
-import { NodeLabel, ProtoIcon } from "./proto-icon"
-import { StatusBadge, StorageBadge } from "./status"
+import { PANEL_LINK } from "./node-link"
+import { ProtoIcon } from "./proto-icon"
+import { GroupStatus, groupKindName, tierMix } from "./storage-group-panel"
+import { StorageBadge } from "./status"
 
 type Filter = "attention" | "full" | "empty" | "low" | "all"
-const ORDER: Record<StorageStatus, number> = { empty: 0, full: 1, low: 2, ok: 3 }
 
+/** The worst state among a group's storages: what its row sorts and filters by first. */
+const worst = (g: StorageGroup): StorageStatus => (["empty", "full", "low", "ok"] as const).find((s) => g.counts[s] > 0) ?? "ok"
+const keeps = (g: StorageGroup, f: Filter) => (f === "all" ? true : f === "attention" ? worst(g) !== "ok" : g.counts[f] > 0)
+
+/**
+ * Storages grouped by what they hold, one row per product as Machines has one per building and recipe: 7 Coal storages
+ * are one row. What feeds each one and what it feeds are in the group's panel, a click away.
+ */
 export function StoragesView() {
   const { data: network, graph, error, isLoading } = useNetwork()
   const names = useNames()
   const [filter, setFilter] = useState<Filter>("attention")
   const [query, setQuery] = useState("")
-  const keeps = (s: StorageView, f: Filter) => (f === "all" ? true : f === "attention" ? s.status !== "ok" : s.status === f)
 
   const storages = useMemo(() => (network && graph ? storagesOf(network, graph) : []), [network, graph])
+  const groups = useMemo(() => storageGroupsOf(storages), [storages])
   const count = (s: StorageStatus) => storages.filter((x) => x.status === s).length
-  const rows = useMemo(
-    () =>
-      storages
-        .filter((s) => keeps(s, filter) && matches(query, s.node.title, s.node.name, names(s.node.product)))
-        .sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.fill - a.fill || names(a.node.product).localeCompare(names(b.node.product))),
-    [storages, filter, names, query],
-  )
-  const columns = useMemo<SortColumns<StorageView, "storage" | "holds" | "fill" | "status">>(
+  const rows = useMemo(() => {
+    const nameOf = (g: StorageGroup) => (g.product ? names(g.product) : "Nothing assigned")
+    return groups
+      .filter((g) => keeps(g, filter) && matches(query, nameOf(g), groupKindName(g), ...g.storages.map((s) => s.node.title)))
+      .sort((a, b) => STORAGE_ORDER[worst(a)] - STORAGE_ORDER[worst(b)] || b.fill - a.fill || nameOf(a).localeCompare(nameOf(b)))
+  }, [groups, filter, names, query])
+  const columns = useMemo<SortColumns<StorageGroup, "storage" | "holds" | "count" | "fill" | "status">>(
     () => ({
-      storage: (s) => s.node.title ?? s.node.name,
-      holds: (s) => (s.node.product ? names(s.node.product) : null),
-      fill: (s) => s.fill,
-      status: (s) => -ORDER[s.status],
+      storage: (g) => groupKindName(g),
+      holds: (g) => (g.product ? names(g.product) : null),
+      count: (g) => g.storages.length,
+      fill: (g) => g.fill,
+      status: (g) => -STORAGE_ORDER[worst(g)],
     }),
     [names],
   )
@@ -54,13 +64,19 @@ export function StoragesView() {
       ["low", "Low"],
       ["all", "All storages"],
     ] as const
-  ).map(([value, label]) => ({ value, label, count: storages.filter((s) => keeps(s, value)).length }))
+  ).map(([value, label]) => ({ value, label, count: groups.filter((g) => keeps(g, value)).length }))
   const average = storages.length ? storages.reduce((sum, s) => sum + Math.min(s.fill, 100), 0) / storages.length : 0
 
   return (
     <>
       <SectionCards offline={!!error && !network}>
-        <StatCard loading={!network} label="Storages" value={storages.length} headline={`${pct(average)} full on average`} detail="Built storages of every kind" />
+        <StatCard
+          loading={!network}
+          label="Storages"
+          value={storages.length}
+          headline={`${pct(average)} full on average`}
+          detail={`Holding ${groups.filter((g) => g.product).length} products`}
+        />
         <StatCard
           loading={!network}
           label="Full"
@@ -83,9 +99,9 @@ export function StoragesView() {
         <Card>
           <CardHeader>
             <CardTitle>Storages</CardTitle>
-            <CardDescription>Contents, fill and what each one is connected to by belt or pipe</CardDescription>
+            <CardDescription>By what they hold; click one for each storage, what feeds it and what it feeds</CardDescription>
             <CardAction className="flex flex-wrap justify-end gap-2">
-              <TableSearch value={query} onChange={setQuery} placeholder="Filter storage or product" />
+              <TableSearch value={query} onChange={setQuery} placeholder="Search storage or product" />
               <FilterSelect value={filter} onChange={setFilter} options={filters} label="Show" />
             </CardAction>
           </CardHeader>
@@ -101,25 +117,26 @@ export function StoragesView() {
                       <SortableHead sorter={sorted.sorter} column="holds">
                         Holds
                       </SortableHead>
+                      <SortableHead sorter={sorted.sorter} column="count" align="right">
+                        Count
+                      </SortableHead>
                       <SortableHead sorter={sorted.sorter} column="fill" className="w-64">
                         Fill
                       </SortableHead>
                       <SortableHead sorter={sorted.sorter} column="status">
                         Status
                       </SortableHead>
-                      <TableHead>Fed by</TableHead>
-                      <TableHead>Feeds</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {rows.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
+                        <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
                           No storages match this filter.
                         </TableCell>
                       </TableRow>
                     ) : (
-                      sorted.rows.map((s) => <StorageRow key={s.node.id} storage={s} names={names} />)
+                      sorted.rows.map((g) => <GroupRow key={g.product ?? ""} group={g} name={g.product ? names(g.product) : "Nothing assigned"} />)
                     )}
                   </TableBody>
                 </Table>
@@ -132,46 +149,41 @@ export function StoragesView() {
   )
 }
 
-function StorageRow({ storage: s, names }: { storage: StorageView; names: (id?: string) => string }) {
+/** One product's storages: the kind (opens the group's panel), the product (its panel), how many, their fill and states. */
+function GroupRow({ group: g, name }: { group: StorageGroup; name: string }) {
+  const { open } = usePanel()
   return (
     <TableRow>
-      <TableCell className="max-w-56">
-        <NodeLabel node={s.node} />
-      </TableCell>
       <TableCell>
-        <span className="inline-flex items-center gap-2">
-          {s.node.product && <ProtoIcon id={s.node.product} />}
-          <span className={s.node.product ? undefined : "text-muted-foreground"}>{s.node.product ? names(s.node.product) : "Nothing assigned"}</span>
+        <span className="flex items-center gap-2">
+          <ProtoIcon id={g.storages[0]?.node.building ?? ""} fallback={WarehouseIcon} />
+          <span className="flex min-w-0 flex-col">
+            <button type="button" className={`${PANEL_LINK} font-medium`} onClick={() => open({ kind: "storages", product: g.product, name })}>
+              {groupKindName(g)}
+            </button>
+            <span className="text-xs text-muted-foreground">{tierMix(g)}</span>
+          </span>
         </span>
       </TableCell>
       <TableCell>
-        <FillMeter quantity={s.node.quantity ?? 0} capacity={s.node.capacity ?? 0} />
+        {g.product ? (
+          <span className="inline-flex items-center gap-2">
+            <ProtoIcon id={g.product} />
+            <button type="button" className={PANEL_LINK} onClick={() => open({ kind: "product", id: g.product!, name })}>
+              {name}
+            </button>
+          </span>
+        ) : (
+          <span className="text-muted-foreground">Nothing assigned</span>
+        )}
+      </TableCell>
+      <TableCell className="text-right tabular-nums">{g.storages.length}</TableCell>
+      <TableCell>
+        <FillMeter quantity={g.quantity} capacity={g.capacity} />
       </TableCell>
       <TableCell>
-        <StorageBadge status={s.status} />
+        <GroupStatus group={g} />
       </TableCell>
-      <TableCell>{s.trucksOnly ? <TrucksOnly /> : <Links nodes={s.fedBy} />}</TableCell>
-      <TableCell>{s.trucksOnly ? null : <Links nodes={s.feeds} />}</TableCell>
     </TableRow>
-  )
-}
-
-function TrucksOnly() {
-  return (
-    <StatusBadge icon={TruckIcon}>Trucks only</StatusBadge>
-  )
-}
-
-/** Connected buildings, up to two by name and the rest as a count. */
-function Links({ nodes }: { nodes: NetworkNode[] }) {
-  if (nodes.length === 0) return <span className="text-muted-foreground">–</span>
-  const shown = nodes.slice(0, 2)
-  return (
-    <div className="flex max-w-64 flex-col gap-1">
-      {shown.map((n) => (
-        <NodeLabel key={n.id} node={n} className="text-sm" />
-      ))}
-      {nodes.length > shown.length && <span className="text-xs text-muted-foreground">+{nodes.length - shown.length} more</span>}
-    </div>
   )
 }

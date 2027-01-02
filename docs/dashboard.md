@@ -139,8 +139,17 @@ off on a map opened from Vitals. The old Terrain page (`/foreman/terrain`) opens
 
 ### Storages
 
-Every storage with its product, fill, and what feeds it and what it feeds. Storages that no belt or pipe reaches show
-as trucks only.
+Storages grouped by what they hold, one row per product as Machines has one per building and recipe: how many, their
+total fill, and how many are Full, Empty or Low (an empty one among full ones still shows). Click the storage kind for
+the group's panel: the totals, the tier mix, their belts' combined port limit, and each storage with its fill, what
+feeds it and what it feeds (click one to open it), with a **Map** pin; storages that no belt or pipe reaches show as
+trucks only.
+
+Click a storage in the group for its own panel: fill, the most its belts or pipes can bring in a minute (400 for tier I up to
+3,600 for tier IV, however many belts feed it), its power (only while moving goods; none for fluids), its share of
+the product's stock, what feeds it and what it feeds (click one to open it), the product's whole stock over the last
+12 months (the game keeps no history per storage) and **Show on map**. A product's panel lists where it is
+**Stored in**, emptiest first.
 
 ### Machines
 

@@ -6,10 +6,19 @@ export type PanelItem =
   // A page may pass the numbers it already shows, for the moment before the stats arrive.
   | { kind: "product"; id: string; name: string; stored?: number; made?: number; used?: number }
   | { kind: "machine"; building: string; recipes: string[]; name: string }
+  | { kind: "storage"; id: number; name: string }
+  // The storages holding one product (none: those with nothing assigned), as the Storages page groups them.
+  | { kind: "storages"; product?: string; name: string }
 
 /** The same thing whatever path led to it: a machine group is its building and recipes, in any order. */
 export const panelKey = (item: PanelItem) =>
-  item.kind === "product" ? `product:${item.id}` : `machine:${item.building}|${[...item.recipes].sort().join(",")}`
+  item.kind === "product"
+    ? `product:${item.id}`
+    : item.kind === "storage"
+      ? `storage:${item.id}`
+      : item.kind === "storages"
+        ? `storages:${item.product ?? ""}`
+        : `machine:${item.building}|${[...item.recipes].sort().join(",")}`
 
 /** Going to `item`: back to it when it is already in the trail (a loop), else one step further. */
 export function trailAfter<T extends PanelItem>(trail: readonly T[], item: T): T[] {
